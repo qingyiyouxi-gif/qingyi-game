@@ -723,8 +723,15 @@
     display: flex;
     gap: 12px;
     margin-top: 24px;
-    flex-wrap: wrap;
     flex-direction: column;
+    align-items: stretch;
+  }
+  .detail-links > * {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    flex: none;
+    box-sizing: border-box;
   }
 
   .detail-links a {
@@ -1536,8 +1543,8 @@
     .tab-btn { font-size: 15px; padding: 9px 17px; }
     .detail-head h2 { font-size: 30px; }
     .detail-head .avatar-wrap { width: 96px; height: 96px; }
-    .detail-links { flex-direction: row; }
-    .detail-links a { flex: 1; }
+    .detail-links { flex-direction: column; }
+    .detail-links > * { width: 100%; flex: none; box-sizing: border-box; }
     #contactList { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:14px; }
     #groupList { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:14px; }
   }
@@ -1876,6 +1883,83 @@
     font-size: 12px;
   }
 
+
+  /* 版本设定：按钮入口 + 弹出卡片 */
+  .version-settings-trigger-wrap { margin: 16px 0; }
+  .version-settings-trigger {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    width:100%; padding:15px 18px; border:1px solid rgba(174,151,255,.48);
+    border-radius:15px; color:#fff; cursor:pointer; text-align:left;
+    background:linear-gradient(115deg,rgba(93,67,166,.96),rgba(39,91,151,.96));
+    box-shadow:0 8px 22px rgba(8,10,35,.2); font-weight:700; font-size:15px;
+  }
+  .version-settings-trigger:hover { filter:brightness(1.12); transform:translateY(-1px); }
+  .version-settings-trigger small { display:block; margin-top:4px; color:#d9e4ff; font-size:11px; font-weight:400; }
+  .version-settings-trigger .trigger-icon { font-size:23px; }
+  .version-settings-source { display:none !important; }
+  .version-settings-modal {
+    display:none; position:fixed; inset:0; z-index:10020; padding:18px;
+    align-items:center; justify-content:center; background:rgba(5,7,22,.78);
+    backdrop-filter:blur(8px);
+  }
+  .version-settings-modal.show { display:flex; }
+  .version-settings-dialog {
+    position:relative; width:min(760px,100%); max-height:min(84vh,900px); overflow:auto;
+    padding:22px; border:1px solid rgba(174,151,255,.4); border-radius:20px;
+    background:linear-gradient(145deg,#171d3c,#21183d);
+    box-shadow:0 24px 80px rgba(0,0,0,.5);
+  }
+  .version-settings-dialog-title { margin:0 48px 16px 0; color:#ffe0a0; font-size:20px; }
+  .version-settings-dialog .version-settings { margin-top:0; }
+  .version-settings-dialog-close {
+    position:sticky; float:right; top:0; margin:-8px -8px 0 0; z-index:2;
+    width:38px; height:38px; border:1px solid rgba(255,255,255,.25);
+    border-radius:50%; background:rgba(255,255,255,.12); color:#fff;
+    font-size:24px; cursor:pointer;
+  }
+  @media(max-width:600px) {
+    .version-settings-modal { padding:10px; }
+    .version-settings-dialog { padding:16px; max-height:88vh; border-radius:16px; }
+    .version-settings-dialog-title { font-size:18px; }
+  }
+
+
+  /* 兑换码：按钮入口 + 弹出卡片 */
+  .redeem-trigger-wrap { margin:16px 0; }
+  .redeem-trigger {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    width:100%; padding:15px 18px; border:1px solid rgba(255,190,112,.48);
+    border-radius:15px; color:#fff; cursor:pointer; text-align:left;
+    background:linear-gradient(115deg,rgba(153,79,120,.96),rgba(137,91,49,.96));
+    box-shadow:0 8px 22px rgba(8,10,35,.2); font-weight:700; font-size:15px;
+  }
+  .redeem-trigger:hover { filter:brightness(1.12); transform:translateY(-1px); }
+  .redeem-trigger small { display:block; margin-top:4px; color:#ffe7d0; font-size:11px; font-weight:400; }
+  .redeem-trigger .trigger-icon { font-size:23px; }
+  .redeem-codes-source { display:none !important; }
+  .redeem-codes-modal {
+    display:none; position:fixed; inset:0; z-index:10021; padding:18px;
+    align-items:center; justify-content:center; background:rgba(5,7,22,.8);
+    backdrop-filter:blur(8px);
+  }
+  .redeem-codes-modal.show { display:flex; }
+  .redeem-codes-dialog {
+    position:relative; width:min(760px,100%); max-height:min(86vh,920px); overflow:auto;
+    padding:22px; border:1px solid rgba(255,190,112,.42); border-radius:20px;
+    background:linear-gradient(145deg,#171d3c,#2a1d36); box-shadow:0 24px 80px rgba(0,0,0,.5);
+  }
+  .redeem-codes-dialog-title { margin:0 48px 16px 0; color:#ffe0a0; font-size:20px; }
+  .redeem-codes-dialog-close {
+    position:sticky; float:right; top:0; margin:-8px -8px 0 0; z-index:2;
+    width:38px; height:38px; border:1px solid rgba(255,255,255,.25);
+    border-radius:50%; background:rgba(255,255,255,.12); color:#fff; font-size:24px; cursor:pointer;
+  }
+  @media(max-width:600px) {
+    .redeem-codes-modal { padding:10px; }
+    .redeem-codes-dialog { padding:15px; max-height:88vh; border-radius:16px; }
+    .redeem-codes-dialog-title { font-size:18px; }
+  }
+
 </style>
 </head>
 <body>
@@ -2032,6 +2116,23 @@
 
 <button id="backToTop" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">↑</button>
 
+
+<div id="versionSettingsModal" class="version-settings-modal" role="dialog" aria-modal="true" aria-labelledby="versionSettingsDialogTitle" onclick="closeVersionSettings()">
+  <div class="version-settings-dialog" onclick="event.stopPropagation()">
+    <button class="version-settings-dialog-close" type="button" aria-label="关闭版本设定" onclick="closeVersionSettings()">×</button>
+    <h3 id="versionSettingsDialogTitle" class="version-settings-dialog-title">📘 版本设定</h3>
+    <div id="versionSettingsModalBody"></div>
+  </div>
+</div>
+
+<div id="redeemCodesModal" class="redeem-codes-modal" role="dialog" aria-modal="true" aria-labelledby="redeemCodesDialogTitle" onclick="closeRedeemCodes()">
+  <div class="redeem-codes-dialog" onclick="event.stopPropagation()">
+    <button class="redeem-codes-dialog-close" type="button" aria-label="关闭兑换码" onclick="closeRedeemCodes()">×</button>
+    <h3 id="redeemCodesDialogTitle" class="redeem-codes-dialog-title">🎁 游戏兑换码</h3>
+    <div id="redeemCodesModalBody"></div>
+  </div>
+</div>
+
 <div id="imageModal" class="image-modal" role="dialog" aria-modal="true" aria-label="图片预览" onclick="closeImage()">
   <button class="image-modal-close" type="button" aria-label="关闭图片预览" onclick="event.stopPropagation();closeImage()">×</button>
   <img id="modalImg" src="" alt="放大图片" onclick="event.stopPropagation()">
@@ -2164,7 +2265,14 @@ function showDetail(gameId) {
         ${content}${items}${note}
       </section>`;
     }).join('');
-    versionSettingsHtml = `<div class="section-title">📘 版本设定</div><div class="version-settings">${versionBlocks}</div>`;
+    versionSettingsHtml = `
+      <div class="version-settings-trigger-wrap">
+        <button class="version-settings-trigger" type="button" onclick="openVersionSettings()">
+          <span>📘 版本设定<small>点击查看本游戏的版本内容、活动安排与福利说明</small></span>
+          <span class="trigger-icon">✦　›</span>
+        </button>
+        <div id="versionSettingsSource" class="version-settings-source"><div class="version-settings">${versionBlocks}</div></div>
+      </div>`;
   }
 
 
@@ -2246,6 +2354,16 @@ function showDetail(gameId) {
       ? `<button type="button" class="copy-all-codes" data-copy-all-codes="${escapeHtml(game.id)}">一键复制全部兑换码（${codes.length}）</button>` : '';
     codesSection = `<div class="section-title code-section-heading"><span>游戏兑换码（${codes.length}）</span>${copyAllButton}</div><div class="code">${codeHtml}</div>`;
   }
+  const codeCountLabel = game.id === 'games11'
+    ? `普通 ${codes.filter(item => item.copyGroup !== 'exclusive').length} 个 · 五选一 ${codes.filter(item => item.copyGroup === 'exclusive').length} 个`
+    : `${codes.length} 个`;
+  codesSection = `<div class="redeem-trigger-wrap">
+    <button class="redeem-trigger" type="button" onclick="openRedeemCodes()">
+      <span>🎁 游戏兑换码<small>${codeCountLabel} · 点击查看奖励与复制兑换码</small></span>
+      <span class="trigger-icon">✦　›</span>
+    </button>
+    <div id="redeemCodesSource" class="redeem-codes-source">${codesSection}</div>
+  </div>`;
 
   document.getElementById('detailContent').innerHTML = `
     <div class="detail-head">
@@ -2315,6 +2433,41 @@ function updateCountdowns() {
   });
 }
 
+
+function openVersionSettings() {
+  const source = document.getElementById('versionSettingsSource');
+  const modal = document.getElementById('versionSettingsModal');
+  const body = document.getElementById('versionSettingsModalBody');
+  if (!source || !modal || !body) return;
+  body.innerHTML = source.innerHTML;
+  modal.classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeVersionSettings() {
+  const modal = document.getElementById('versionSettingsModal');
+  if (!modal) return;
+  modal.classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+function openRedeemCodes() {
+  const source = document.getElementById('redeemCodesSource');
+  const modal = document.getElementById('redeemCodesModal');
+  const body = document.getElementById('redeemCodesModalBody');
+  if (!source || !modal || !body) return;
+  body.innerHTML = source.innerHTML;
+  modal.classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeRedeemCodes() {
+  const modal = document.getElementById('redeemCodesModal');
+  if (!modal) return;
+  modal.classList.remove('show');
+  document.body.style.overflow = '';
+}
+
 function openImage(src) {
   const modal = document.getElementById('imageModal');
   const img = document.getElementById('modalImg');
@@ -2333,7 +2486,7 @@ function closeImage() {
 }
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') closeImage();
+  if (event.key === 'Escape') { closeImage(); closeVersionSettings(); closeRedeemCodes(); }
 });
 
 function createSmallCard(game) {

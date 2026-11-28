@@ -2022,6 +2022,34 @@
     .redeem-codes-dialog-title { font-size:18px; }
   }
 
+
+/* ===== Supabase 游戏评分与账号系统 ===== */
+.review-section{margin-top:28px;padding:20px;border:1px solid rgba(108,140,255,.28);border-radius:16px;background:rgba(15,20,34,.82)}
+.review-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.review-heading h3{font-size:18px;color:#eaf0ff}
+.review-summary{color:#ffd479;font-size:14px}
+.review-auth-box,.review-form{margin-top:15px;padding:15px;border-radius:12px;background:rgba(8,12,23,.62);border:1px solid var(--border)}
+.review-auth-box p,.review-hint{font-size:13px;color:var(--sub);margin-bottom:10px}
+.review-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.review-fields input,.review-form textarea,.review-form select{width:100%;padding:10px 12px;border-radius:8px;border:1px solid #39415b;background:#111827;color:#fff;outline:none}
+.review-fields input:focus,.review-form textarea:focus{border-color:var(--accent)}
+.review-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+.review-btn{border:1px solid rgba(108,140,255,.45);border-radius:8px;padding:9px 14px;background:rgba(108,140,255,.18);color:#eaf0ff;cursor:pointer}
+.review-btn.primary{background:var(--accent);color:#fff}
+.review-btn:disabled{opacity:.55;cursor:not-allowed}
+.review-stars{display:flex;gap:5px;margin:8px 0 12px}
+.review-star{border:0;background:transparent;color:#596078;font-size:27px;cursor:pointer;padding:0 2px}
+.review-star.active{color:#ffd479}
+.review-list{display:grid;gap:10px;margin-top:14px}
+.review-item{padding:13px 14px;border-radius:11px;background:rgba(24,30,48,.82);border:1px solid rgba(255,255,255,.07)}
+.review-item-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.review-item-name{font-weight:700;color:#e8edff}
+.review-item-stars{color:#ffd479;letter-spacing:1px}
+.review-item-date{font-size:11px;color:var(--sub)}
+.review-item-comment{white-space:pre-wrap;overflow-wrap:anywhere;color:#cbd4eb;font-size:13px;margin-top:7px}
+.review-status{font-size:13px;color:#9dccff;margin-top:8px}
+@media(max-width:600px){.review-section{padding:14px}.review-fields{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -2210,6 +2238,7 @@
   <button class="image-modal-close" type="button" aria-label="关闭图片预览" onclick="event.stopPropagation();closeImage()">×</button>
   <img id="modalImg" src="" alt="放大图片" onclick="event.stopPropagation()">
 </div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 let globalData = { games: [], contact: {} };
 let currentFilter = 'all';
@@ -2495,6 +2524,22 @@ function showDetail(gameId) {
     ${versionSettingsHtml}
     ${codesSection}
 
+    <section class="review-section" id="gameReviewSection">
+      <div class="review-heading">
+        <h3>⭐ 玩家评分与评价</h3>
+        <div class="review-summary" id="reviewSummary">评分统计加载中…</div>
+      </div>
+      <div id="reviewAuthArea" class="review-auth-box">
+        <p>无需注册或登录，填写昵称即可评价。评分和评论将公开显示。</p>
+        <div class="review-fields">
+          <input id="reviewDisplayName" type="text" maxlength="24" autocomplete="nickname" placeholder="你的昵称（2–24字）">
+        </div>
+      </div>
+      <div id="reviewFormArea"></div>
+      <div class="review-status" id="reviewAuthStatus" aria-live="polite"></div>
+      <div class="review-list" id="reviewList"><div class="review-hint">正在读取玩家评价…</div></div>
+    </section>
+
     <div class="detail-links">
       ${linkOrDisabled(game.downloadUrl, "立即下载")}
       ${linkOrDisabled(game.registerUrl, "注册账号", true)}
@@ -2507,6 +2552,117 @@ function showDetail(gameId) {
 
   updateCountdowns();
 }
+
+// ===== Supabase 游客昵称评分与公开评价 =====
+const SUPABASE_URL = "https://hwyadcaynmsyfqrhiazn.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_jerGWcURUJKY2FF6vKlJ-Q__lZyqFwd";
+const qySupabase = window.supabase?.createClient
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+  : null;
+let selectedReviewRating = 5;
+
+function reviewStatus(message, isError=false) {
+  const el = document.getElementById('reviewAuthStatus');
+  if (el) {
+    el.textContent = message;
+    el.style.color = isError ? '#ff9b9b' : '#9dccff';
+  }
+}
+
+function renderReviewForm() {
+  const host = document.getElementById('reviewFormArea');
+  if (!host) return;
+  host.innerHTML = `
+    <div class="review-form">
+      <strong>写下你的游戏评价</strong>
+      <div class="review-stars" role="radiogroup" aria-label="选择评分">
+        ${[1,2,3,4,5].map(n => `<button type="button" class="review-star ${n <= selectedReviewRating ? 'active' : ''}" aria-label="${n} 星" aria-pressed="${n === selectedReviewRating}" onclick="setReviewRating(${n})">★</button>`).join('')}
+      </div>
+      <textarea id="reviewComment" rows="4" maxlength="1000" placeholder="分享你的游戏体验（最多 1000 字）"></textarea>
+      <div class="review-actions">
+        <button class="review-btn primary" id="submitReviewButton" type="button" onclick="submitGameReview()">发布评价</button>
+      </div>
+      <div class="review-hint">每次提交都会公开显示。请勿填写邮箱、电话等个人隐私信息，也请保持文明交流。</div>
+    </div>`;
+}
+
+function setReviewRating(value) {
+  selectedReviewRating = Math.max(1, Math.min(5, Number(value) || 5));
+  document.querySelectorAll('#reviewFormArea .review-star').forEach((star, index) => {
+    star.classList.toggle('active', index < selectedReviewRating);
+    star.setAttribute('aria-pressed', index + 1 === selectedReviewRating ? 'true' : 'false');
+  });
+}
+
+async function loadGameReviews(gameId) {
+  const list = document.getElementById('reviewList');
+  const summary = document.getElementById('reviewSummary');
+  if (!list || !summary) return;
+  if (!qySupabase) {
+    summary.textContent = '评分暂不可用';
+    list.innerHTML = '<div class="review-hint">Supabase SDK 加载失败，请刷新页面后重试。</div>';
+    return;
+  }
+  list.innerHTML = '<div class="review-hint">正在读取玩家评价…</div>';
+  const { data, error } = await qySupabase.from('game_reviews')
+    .select('id, game_id, display_name, rating, comment, created_at')
+    .eq('game_id', gameId).order('created_at', { ascending: false }).limit(100);
+  if (error) {
+    summary.textContent = '评分暂不可用';
+    list.innerHTML = `<div class="review-hint">读取失败：${escapeHtml(error.message)}。请检查 Supabase 表权限和 RLS 设置。</div>`;
+    return;
+  }
+  const reviews = data || [];
+  const average = reviews.length ? reviews.reduce((sum, row) => sum + Number(row.rating), 0) / reviews.length : 0;
+  summary.textContent = reviews.length
+    ? `⭐ ${average.toFixed(1)} / 5 · ${reviews.length} 条评价`
+    : '暂无评分 · 欢迎成为第一位评价者';
+  renderReviewForm();
+  list.innerHTML = reviews.length ? reviews.map(row => `
+    <article class="review-item">
+      <div class="review-item-top">
+        <span class="review-item-name">${escapeHtml(row.display_name || '玩家')}</span>
+        <span class="review-item-stars" aria-label="${Number(row.rating)} 星">${'★'.repeat(Number(row.rating))}${'☆'.repeat(5-Number(row.rating))}</span>
+      </div>
+      <div class="review-item-date">${new Date(row.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}</div>
+      <div class="review-item-comment">${escapeHtml(row.comment || '（未填写文字评价）')}</div>
+    </article>`).join('') : '<div class="review-hint">目前还没有玩家评价。</div>';
+}
+
+async function submitGameReview() {
+  if (!qySupabase) return reviewStatus('Supabase 未初始化，请检查网络或配置。', true);
+  const game = globalData.games.find(item => item.id === currentDetailGameId);
+  if (!game) return;
+  const displayName = document.getElementById('reviewDisplayName')?.value.trim() || '';
+  const comment = document.getElementById('reviewComment')?.value.trim() || '';
+  if (displayName.length < 2 || displayName.length > 24) return reviewStatus('昵称请填写 2–24 个字符。', true);
+  if (!comment) return reviewStatus('请填写文字评价后再发布。', true);
+  if (comment.length > 1000) return reviewStatus('评价不能超过 1000 字。', true);
+
+  // 轻量本机提交间隔，主要减少误操作；并非可靠的身份验证或防刷机制。
+  const cooldownKey = `qy_review_cooldown_${game.id}`;
+  const lastSubmit = Number(localStorage.getItem(cooldownKey) || 0);
+  const waitMs = 60 * 1000 - (Date.now() - lastSubmit);
+  if (waitMs > 0) return reviewStatus(`请稍等 ${Math.ceil(waitMs / 1000)} 秒后再提交。`, true);
+
+  const button = document.getElementById('submitReviewButton');
+  if (button) { button.disabled = true; button.textContent = '正在发布…'; }
+  const payload = {
+    game_id: game.id,
+    user_id: null,
+    display_name: displayName,
+    rating: selectedReviewRating,
+    comment
+  };
+  const { error } = await qySupabase.from('game_reviews').insert(payload);
+  if (button) { button.disabled = false; button.textContent = '发布评价'; }
+  if (error) return reviewStatus(`发布失败：${error.message}`, true);
+  localStorage.setItem(cooldownKey, String(Date.now()));
+  document.getElementById('reviewComment').value = '';
+  reviewStatus('评价已发布，感谢你的分享！');
+  await loadGameReviews(game.id);
+}
+
 function statusText(status) {
   return ({
     public: '已公测',

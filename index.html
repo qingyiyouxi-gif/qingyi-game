@@ -928,6 +928,22 @@
     #backToTop { bottom: 20px; right: 20px; width: 40px; height: 40px; }
   }
 
+  /* Global account controls */
+  .brand-header{position:relative;padding-right:190px}
+  .global-account{position:absolute;right:22px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;z-index:25}
+  .global-account button{border:1px solid rgba(130,155,255,.4);border-radius:999px;padding:9px 15px;background:rgba(39,52,91,.82);color:#eef3ff;font-weight:700;cursor:pointer}
+  .global-account .global-register{background:linear-gradient(110deg,#5868df,#8a53c7);border:0}
+  .global-account .global-user{display:none;align-items:center;gap:8px;border:1px solid rgba(130,155,255,.35);border-radius:999px;padding:6px 12px;background:rgba(39,52,91,.82);color:#fff;cursor:pointer;max-width:190px}
+  .global-user-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:115px}
+  .account-modal{display:none;position:fixed;inset:0;z-index:1000;background:rgba(3,6,18,.78);backdrop-filter:blur(7px);align-items:center;justify-content:center;padding:18px}
+  .account-modal.open{display:flex}
+  .account-dialog{width:min(430px,100%);padding:24px;border:1px solid rgba(135,155,255,.35);border-radius:20px;background:linear-gradient(145deg,#151d38,#21183d);box-shadow:0 22px 70px #0009;color:#f2f5ff;position:relative}
+  .account-dialog h2{margin:0 0 8px}.account-dialog p{color:#b8c5e7;line-height:1.6;margin:0 0 16px}
+  .account-dialog input{box-sizing:border-box;width:100%;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #46557f;background:#0d152b;color:#fff}
+  .account-dialog-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.account-dialog-actions button{flex:1;min-width:120px;padding:11px;border-radius:10px;border:1px solid #6577b7;background:#29385f;color:#fff;font-weight:700;cursor:pointer}.account-dialog-actions .primary{background:linear-gradient(110deg,#5868df,#8a53c7);border:0}
+  .account-modal-status{min-height:24px;margin-top:12px;color:#9dccff;font-size:.9rem;line-height:1.5}.account-close{position:absolute;right:15px;top:12px;border:0;background:transparent;color:#cbd6f5;font-size:25px;cursor:pointer}
+  @media(max-width:600px){.brand-header{padding:12px 130px 12px 8px;min-height:86px;justify-content:flex-start;gap:8px}.brand-logo{width:62px;height:62px}.brand-header h1{font-size:21px;letter-spacing:1px}.global-account{right:8px;gap:5px}.global-account button{padding:8px 10px;font-size:12px}.global-account .global-user{padding:6px 8px;max-width:125px}.global-user-name{max-width:70px}}
+
   /* Qingyi brand + navigation */
   .brand-header {
     padding: 8px 16px;
@@ -2050,6 +2066,16 @@
 .review-status{font-size:13px;color:#9dccff;margin-top:8px}
 @media(max-width:600px){.review-section{padding:14px}.review-fields{grid-template-columns:1fr}}
 
+
+/* ===== 青衣游戏玩家社区 ===== */
+.community-forum{margin:26px 0 12px;padding:22px;border:1px solid rgba(133,155,255,.22);border-radius:20px;background:linear-gradient(145deg,rgba(17,25,53,.94),rgba(26,18,55,.92));box-shadow:0 14px 40px rgba(0,0,0,.2)}
+.community-forum-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}.community-forum-head h3{margin:0;font-size:1.35rem}.community-sub{color:#aeb9d8;font-size:.9rem;margin-top:5px}
+.community-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}.community-toolbar input,.community-toolbar select,.community-compose input,.community-compose textarea,.community-compose select,.community-comment-form textarea{background:#10182e;color:#edf2ff;border:1px solid #39466b;border-radius:10px;padding:11px;min-width:0}.community-toolbar input{flex:1;min-width:180px}.community-toolbar select{min-width:140px}
+.community-btn{border:1px solid #6577b7;background:#26345d;color:#fff;border-radius:10px;padding:10px 15px;cursor:pointer;font-weight:600}.community-btn.primary{background:linear-gradient(110deg,#5868df,#8a53c7);border:0}.community-btn.danger{background:#6d2c49;border-color:#a44d70}.community-btn:disabled{opacity:.45;cursor:not-allowed}
+.community-compose{display:grid;gap:10px;padding:16px;margin:14px 0 20px;border:1px solid rgba(130,151,255,.22);border-radius:15px;background:rgba(8,14,32,.5)}.community-compose-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.community-compose textarea{min-height:120px;resize:vertical}.community-login-hint,.community-empty,.community-note{padding:14px;border-radius:12px;background:rgba(87,105,164,.12);color:#b9c7e8;line-height:1.7}
+.community-post{padding:17px;margin:14px 0;border:1px solid rgba(129,149,222,.2);border-radius:16px;background:rgba(10,17,37,.72)}.community-post-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.community-post-title{font-size:1.08rem;font-weight:700;color:#f0f3ff}.community-post-meta{font-size:.82rem;color:#99a8ce;margin:7px 0 12px}.community-tag{display:inline-block;padding:3px 9px;border-radius:30px;background:#27365d;color:#cbd7ff;font-size:.76rem;margin-right:6px}.community-post-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;color:#e1e7f8}.community-post-images{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.community-post-images img{width:min(180px,30%);max-height:180px;object-fit:cover;border-radius:10px;border:1px solid #46547b;cursor:zoom-in}.community-post-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.community-comments{border-top:1px solid rgba(142,157,205,.16);margin-top:14px;padding-top:12px}.community-comment{padding:9px 0;border-bottom:1px solid rgba(142,157,205,.1)}.community-comment-meta{font-size:.8rem;color:#9eafd6;margin-bottom:4px}.community-comment-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.community-comment-form{display:flex;gap:8px;margin-top:12px;align-items:flex-end}.community-comment-form textarea{flex:1;min-height:48px;resize:vertical}.community-admin-tools{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.community-status{font-size:.85rem;color:#9eb9ff;min-height:1.2em}.community-pager{text-align:center;margin:18px}
+@media(max-width:650px){.community-forum{padding:14px}.community-compose-row{grid-template-columns:1fr}.community-post-images img{width:46%}.community-comment-form{flex-direction:column;align-items:stretch}}
+
 </style>
 </head>
 <body>
@@ -2064,7 +2090,32 @@
 <header class="brand-header" onclick="showHome()" aria-label="青衣游戏首页">
   <img class="brand-logo" src="images/qingyi-scholar.png" alt="青衣书生">
   <h1>青衣游戏</h1>
+  <div class="global-account" onclick="event.stopPropagation()">
+    <button type="button" onclick="openAccountModal('login')" id="globalLoginBtn">登录</button>
+    <button type="button" class="global-register" onclick="openAccountModal('register')" id="globalRegisterBtn">注册</button>
+    <button type="button" class="global-user" id="globalUserBtn" onclick="toggleGlobalUserMenu()"><span>👤</span><span class="global-user-name" id="globalUserName">玩家</span>⌄</button>
+  </div>
 </header>
+<div class="account-modal" id="accountModal" onclick="if(event.target===this)closeAccountModal()">
+  <div class="account-dialog" role="dialog" aria-modal="true" aria-labelledby="accountModalTitle">
+    <button class="account-close" type="button" onclick="closeAccountModal()" aria-label="关闭">×</button>
+    <h2 id="accountModalTitle">登录青衣游戏</h2>
+    <p id="accountModalIntro">登录后即可参与游戏评分和玩家社区互动。</p>
+    <input id="accountModalEmail" type="email" autocomplete="email" placeholder="电子邮箱">
+    <input id="accountModalPassword" type="password" autocomplete="current-password" placeholder="密码（至少 6 位）">
+    <input id="accountModalDisplayName" type="text" maxlength="24" placeholder="公开显示的昵称（注册时填写）" style="display:none">
+    <div class="account-dialog-actions">
+      <button class="primary" id="accountModalSubmit" type="button" onclick="submitAccountModal()">登录</button>
+      <button type="button" id="accountModalSwitch" onclick="switchAccountModal()">创建账号</button>
+    </div>
+    <div class="account-modal-status" id="accountModalStatus" aria-live="polite"></div>
+  </div>
+</div>
+<div id="globalUserMenu" style="display:none;position:fixed;z-index:1001;right:18px;top:105px;background:#192342;border:1px solid #526493;border-radius:12px;padding:12px;box-shadow:0 12px 35px #0008;min-width:150px" onclick="event.stopPropagation()">
+  <div id="globalMenuEmail" style="font-size:12px;color:#aebde0;padding:5px 8px;max-width:220px;overflow-wrap:anywhere"></div>
+  <button type="button" onclick="showPage('community');document.getElementById('globalUserMenu').style.display='none'" style="display:block;width:100%;padding:9px;background:transparent;color:white;border:0;text-align:left;cursor:pointer">💬 我的社区</button>
+  <button type="button" onclick="logoutReviewAccount();document.getElementById('globalUserMenu').style.display='none'" style="display:block;width:100%;padding:9px;background:transparent;color:#ffb5c1;border:0;text-align:left;cursor:pointer">退出登录</button>
+</div>
 
 <div class="ticker">
   <div class="ticker-track" id="tickerTrack"></div>
@@ -2184,6 +2235,19 @@
     </div>
     <div class="contact-list" id="groupList"></div>
     </div>
+    <section class="community-forum" aria-label="玩家论坛">
+      <div class="community-forum-head"><div><h3>✨ 青衣玩家论坛</h3><div class="community-sub">Bug 反馈 · 游戏建议 · 讨论交流 · 攻略分享 · 游戏动态</div></div><div id="communityAccountState" class="community-status">正在检查登录状态…</div></div>
+      <div class="community-toolbar">
+        <input id="communitySearch" type="search" placeholder="搜索帖子标题或内容…" oninput="communitySearchChanged()">
+        <select id="communityCategory" onchange="loadCommunityPosts()"><option value="all">全部分类</option><option value="bug">Bug 反馈</option><option value="suggestion">游戏建议</option><option value="discussion">游戏讨论</option><option value="guide">攻略分享</option><option value="news">游戏动态</option></select>
+        <select id="communityGame" onchange="loadCommunityPosts()"><option value="all">全部游戏</option></select>
+        <select id="communitySort" onchange="loadCommunityPosts()"><option value="new">最新发布</option><option value="hot">最多点赞</option></select>
+      </div>
+      <div id="communityComposerArea"></div>
+      <div id="communityPosts"><div class="community-empty">正在加载社区帖子…</div></div>
+      <div class="community-pager"><button class="community-btn" id="communityLoadMore" onclick="loadCommunityPosts(true)" style="display:none">加载更多</button></div>
+      <div class="community-note">游客可以浏览、搜索和筛选帖子；登录后才能发布、上传图片、评论和点赞。请勿发布违法、侵权、广告或个人隐私内容。</div>
+    </section>
   </section>
 </div>
 
@@ -2299,6 +2363,7 @@ function showPage(page, navButton) {
   });
 
   if (navButton) navButton.classList.add('active');
+  if (page === 'community') { refreshCommunityAccount(); loadCommunityPosts(); }
 
   window.scrollTo(0, 0);
 }
@@ -2530,13 +2595,20 @@ function showDetail(gameId) {
         <div class="review-summary" id="reviewSummary">评分统计加载中…</div>
       </div>
       <div id="reviewAuthArea" class="review-auth-box">
-        <p>无需注册或登录，填写昵称即可评价。评分和评论将公开显示。</p>
+        <p>使用电邮注册并完成邮箱验证后，即可为这款游戏评分和发表评论。</p>
         <div class="review-fields">
-          <input id="reviewDisplayName" type="text" maxlength="24" autocomplete="nickname" placeholder="你的昵称（2–24字）">
+          <input id="reviewEmail" type="email" autocomplete="email" placeholder="电子邮箱">
+          <input id="reviewPassword" type="password" autocomplete="current-password" placeholder="密码（至少 6 位）">
+          <input id="reviewDisplayName" type="text" maxlength="24" placeholder="公开显示的昵称（注册时填写）">
         </div>
+        <div class="review-actions">
+          <button class="review-btn primary" type="button" onclick="registerReviewAccount()">📧 注册并发送验证邮件</button>
+          <button class="review-btn" type="button" onclick="loginReviewAccount()">登录</button>
+          <button class="review-btn" type="button" onclick="logoutReviewAccount()">退出登录</button>
+        </div>
+        <div class="review-status" id="reviewAuthStatus">尚未登录</div>
       </div>
       <div id="reviewFormArea"></div>
-      <div class="review-status" id="reviewAuthStatus" aria-live="polite"></div>
       <div class="review-list" id="reviewList"><div class="review-hint">正在读取玩家评价…</div></div>
     </section>
 
@@ -2553,36 +2625,136 @@ function showDetail(gameId) {
   updateCountdowns();
 }
 
-// ===== Supabase 游客昵称评分与公开评价 =====
+// ===== Supabase 登录与游戏评价 =====
 const SUPABASE_URL = "https://hwyadcaynmsyfqrhiazn.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_jerGWcURUJKY2FF6vKlJ-Q__lZyqFwd";
 const qySupabase = window.supabase?.createClient
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
   : null;
+let reviewUser = null;
 let selectedReviewRating = 5;
 
 function reviewStatus(message, isError=false) {
   const el = document.getElementById('reviewAuthStatus');
-  if (el) {
-    el.textContent = message;
-    el.style.color = isError ? '#ff9b9b' : '#9dccff';
+  if (el) { el.textContent = message; el.style.color = isError ? '#ff9b9b' : '#9dccff'; }
+  const modalStatus=document.getElementById('accountModalStatus'); if(modalStatus){modalStatus.textContent=message;modalStatus.style.color=isError?'#ff9b9b':'#9dccff';}
+}
+
+let accountModalMode='login';
+function openAccountModal(mode='login'){
+  accountModalMode=mode; const modal=document.getElementById('accountModal'); if(!modal)return;
+  modal.classList.add('open'); document.getElementById('accountModalTitle').textContent=mode==='register'?'创建青衣游戏账号':'登录青衣游戏';
+  document.getElementById('accountModalIntro').textContent=mode==='register'?'注册后请到邮箱点击验证链接，完成验证即可登录。':'登录后即可参与游戏评分、发布帖子、评论和点赞。';
+  document.getElementById('accountModalDisplayName').style.display=mode==='register'?'block':'none';
+  document.getElementById('accountModalSubmit').textContent=mode==='register'?'注册并发送验证邮件':'登录';
+  document.getElementById('accountModalSwitch').textContent=mode==='register'?'已有账号？登录':'创建账号';
+  document.getElementById('accountModalStatus').textContent='';
+  setTimeout(()=>document.getElementById('accountModalEmail')?.focus(),50);
+}
+function closeAccountModal(){document.getElementById('accountModal')?.classList.remove('open');}
+function switchAccountModal(){openAccountModal(accountModalMode==='login'?'register':'login');}
+function submitAccountModal(){if(accountModalMode==='register') registerReviewAccount(); else loginReviewAccount();}
+function toggleGlobalUserMenu(){const m=document.getElementById('globalUserMenu');if(m)m.style.display=m.style.display==='block'?'none':'block';}
+
+async function refreshReviewUser() {
+  if (!qySupabase) { reviewStatus('Supabase SDK 加载失败，请刷新页面后重试。', true); return; }
+  const { data, error } = await qySupabase.auth.getSession();
+  if (error) reviewStatus(error.message, true);
+  reviewUser = data?.session?.user || null;
+  const area = document.getElementById('reviewAuthArea');
+  if (area) {
+    const displayName = reviewUser?.user_metadata?.display_name || '';
+    area.querySelector('p').textContent = reviewUser
+      ? `已登录：${reviewUser.email}（${displayName || '尚未设置昵称'}）`
+      : '使用电邮注册并完成邮箱验证后，即可为这款游戏评分和发表评论。';
+    const nameInput = document.getElementById('reviewDisplayName');
+    if (nameInput) nameInput.style.display = reviewUser ? 'none' : '';
+    const emailInput = document.getElementById('reviewEmail');
+    const passwordInput = document.getElementById('reviewPassword');
+    if (emailInput) emailInput.style.display = reviewUser ? 'none' : '';
+    if (passwordInput) passwordInput.style.display = reviewUser ? 'none' : '';
+    const registerBtn = area.querySelector('button[onclick="registerReviewAccount()"]');
+    const loginBtn = area.querySelector('button[onclick="loginReviewAccount()"]');
+    const logoutBtn = area.querySelector('button[onclick="logoutReviewAccount()"]');
+    if (registerBtn) registerBtn.style.display = reviewUser ? 'none' : '';
+    if (loginBtn) loginBtn.style.display = reviewUser ? 'none' : '';
+    if (logoutBtn) logoutBtn.style.display = reviewUser ? '' : 'none';
+  }
+  const loginBtn=document.getElementById('globalLoginBtn'), registerBtn=document.getElementById('globalRegisterBtn'), userBtn=document.getElementById('globalUserBtn');
+  if(loginBtn) loginBtn.style.display=reviewUser?'none':'';
+  if(registerBtn) registerBtn.style.display=reviewUser?'none':'';
+  if(userBtn){userBtn.style.display=reviewUser?'inline-flex':'none';}
+  const globalName=document.getElementById('globalUserName'); if(globalName) globalName.textContent=reviewUser?.user_metadata?.display_name || reviewUser?.email?.split('@')[0] || '玩家';
+  const menuEmail=document.getElementById('globalMenuEmail'); if(menuEmail) menuEmail.textContent=reviewUser?.email || '';
+  if(reviewUser) closeAccountModal();
+  renderReviewForm();
+}
+
+async function registerReviewAccount() {
+  if (!qySupabase) return reviewStatus('Supabase 未初始化，请检查网络或配置。', true);
+  const email = (document.getElementById('accountModalEmail')?.value || document.getElementById('reviewEmail')?.value || '').trim();
+  const password = document.getElementById('accountModalPassword')?.value || document.getElementById('reviewPassword')?.value || '';
+  const displayName = (document.getElementById('accountModalDisplayName')?.value || document.getElementById('reviewDisplayName')?.value || '').trim();
+  if (!email || !password || !displayName) return reviewStatus('请填写邮箱、密码和公开昵称。', true);
+  if (password.length < 6) return reviewStatus('密码至少需要 6 位。', true);
+  const { data, error } = await qySupabase.auth.signUp({
+    email, password,
+    options: {
+      data: { display_name: displayName },
+      emailRedirectTo: window.location.origin
+    }
+  });
+  if (error) return reviewStatus(error.message, true);
+  if (data.session) {
+    reviewUser = data.user;
+    reviewStatus('注册成功，账号已登录。'); await refreshReviewUser();
+  } else {
+    reviewStatus('注册申请已提交！请打开邮箱，点击 Supabase 发来的验证链接，再回来登录。');
   }
 }
 
-function renderReviewForm() {
+async function loginReviewAccount() {
+  if (!qySupabase) return reviewStatus('Supabase 未初始化，请检查网络或配置。', true);
+  const email = (document.getElementById('accountModalEmail')?.value || document.getElementById('reviewEmail')?.value || '').trim();
+  const password = document.getElementById('accountModalPassword')?.value || document.getElementById('reviewPassword')?.value || '';
+  if (!email || !password) return reviewStatus('请填写邮箱和密码。', true);
+  const { data, error } = await qySupabase.auth.signInWithPassword({ email, password });
+  if (error) return reviewStatus(error.message, true);
+  reviewUser = data.user;
+  reviewStatus('登录成功。');
+  await refreshReviewUser();
+  if (currentDetailGameId) await loadGameReviews(currentDetailGameId);
+}
+
+async function logoutReviewAccount() {
+  if (!qySupabase) return;
+  const { error } = await qySupabase.auth.signOut();
+  if (error) return reviewStatus(error.message, true);
+  reviewUser = null;
+  reviewStatus('已退出登录。');
+  await refreshReviewUser();
+  if (currentDetailGameId) await loadGameReviews(currentDetailGameId);
+}
+
+function renderReviewForm(existing=null) {
   const host = document.getElementById('reviewFormArea');
   if (!host) return;
+  if (!reviewUser) {
+    host.innerHTML = '<div class="review-hint">登录后即可提交评分和评论。所有公开评价都能被访客查看。</div>';
+    return;
+  }
+  selectedReviewRating = existing?.rating || 5;
   host.innerHTML = `
     <div class="review-form">
-      <strong>写下你的游戏评价</strong>
+      <strong>${existing ? '修改我的评价' : '写下你的游戏评价'}</strong>
       <div class="review-stars" role="radiogroup" aria-label="选择评分">
-        ${[1,2,3,4,5].map(n => `<button type="button" class="review-star ${n <= selectedReviewRating ? 'active' : ''}" aria-label="${n} 星" aria-pressed="${n === selectedReviewRating}" onclick="setReviewRating(${n})">★</button>`).join('')}
+        ${[1,2,3,4,5].map(n => `<button type="button" class="review-star ${n <= selectedReviewRating ? 'active' : ''}" aria-label="${n} 星" onclick="setReviewRating(${n})">★</button>`).join('')}
       </div>
-      <textarea id="reviewComment" rows="4" maxlength="1000" placeholder="分享你的游戏体验（最多 1000 字）"></textarea>
+      <textarea id="reviewComment" rows="4" maxlength="1000" placeholder="分享你的游戏体验（最多 1000 字）">${escapeHtml(existing?.comment || '')}</textarea>
       <div class="review-actions">
-        <button class="review-btn primary" id="submitReviewButton" type="button" onclick="submitGameReview()">发布评价</button>
+        <button class="review-btn primary" type="button" onclick="submitGameReview()">${existing ? '保存修改' : '发布评价'}</button>
       </div>
-      <div class="review-hint">每次提交都会公开显示。请勿填写邮箱、电话等个人隐私信息，也请保持文明交流。</div>
+      <div class="review-hint">评价会公开显示，请勿填写邮箱、电话等个人隐私信息。</div>
     </div>`;
 }
 
@@ -2590,26 +2762,20 @@ function setReviewRating(value) {
   selectedReviewRating = Math.max(1, Math.min(5, Number(value) || 5));
   document.querySelectorAll('#reviewFormArea .review-star').forEach((star, index) => {
     star.classList.toggle('active', index < selectedReviewRating);
-    star.setAttribute('aria-pressed', index + 1 === selectedReviewRating ? 'true' : 'false');
   });
 }
 
 async function loadGameReviews(gameId) {
   const list = document.getElementById('reviewList');
   const summary = document.getElementById('reviewSummary');
-  if (!list || !summary) return;
-  if (!qySupabase) {
-    summary.textContent = '评分暂不可用';
-    list.innerHTML = '<div class="review-hint">Supabase SDK 加载失败，请刷新页面后重试。</div>';
-    return;
-  }
+  if (!list || !summary || !qySupabase) return;
   list.innerHTML = '<div class="review-hint">正在读取玩家评价…</div>';
   const { data, error } = await qySupabase.from('game_reviews')
-    .select('id, game_id, display_name, rating, comment, created_at')
-    .eq('game_id', gameId).order('created_at', { ascending: false }).limit(100);
+    .select('id, game_id, user_id, display_name, rating, comment, created_at, updated_at')
+    .eq('game_id', gameId).order('created_at', { ascending: false });
   if (error) {
     summary.textContent = '评分暂不可用';
-    list.innerHTML = `<div class="review-hint">读取失败：${escapeHtml(error.message)}。请检查 Supabase 表权限和 RLS 设置。</div>`;
+    list.innerHTML = `<div class="review-hint">读取失败：${escapeHtml(error.message)}。请确认已执行 Supabase 数据库 SQL 和 RLS 策略。</div>`;
     return;
   }
   const reviews = data || [];
@@ -2617,51 +2783,119 @@ async function loadGameReviews(gameId) {
   summary.textContent = reviews.length
     ? `⭐ ${average.toFixed(1)} / 5 · ${reviews.length} 条评价`
     : '暂无评分 · 欢迎成为第一位评价者';
-  renderReviewForm();
+  const mine = reviewUser ? reviews.find(row => row.user_id === reviewUser.id) : null;
+  renderReviewForm(mine || null);
   list.innerHTML = reviews.length ? reviews.map(row => `
     <article class="review-item">
       <div class="review-item-top">
         <span class="review-item-name">${escapeHtml(row.display_name || '玩家')}</span>
-        <span class="review-item-stars" aria-label="${Number(row.rating)} 星">${'★'.repeat(Number(row.rating))}${'☆'.repeat(5-Number(row.rating))}</span>
+        <span class="review-item-stars">${'★'.repeat(Number(row.rating))}${'☆'.repeat(5-Number(row.rating))}</span>
       </div>
-      <div class="review-item-date">${new Date(row.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}</div>
+      <div class="review-item-date">${new Date(row.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}${row.user_id === reviewUser?.id ? ' · 我的评价' : ''}</div>
       <div class="review-item-comment">${escapeHtml(row.comment || '（未填写文字评价）')}</div>
     </article>`).join('') : '<div class="review-hint">目前还没有玩家评价。</div>';
 }
 
 async function submitGameReview() {
-  if (!qySupabase) return reviewStatus('Supabase 未初始化，请检查网络或配置。', true);
+  if (!qySupabase || !reviewUser) return reviewStatus('请先登录后再发布评价。', true);
   const game = globalData.games.find(item => item.id === currentDetailGameId);
   if (!game) return;
-  const displayName = document.getElementById('reviewDisplayName')?.value.trim() || '';
   const comment = document.getElementById('reviewComment')?.value.trim() || '';
-  if (displayName.length < 2 || displayName.length > 24) return reviewStatus('昵称请填写 2–24 个字符。', true);
-  if (!comment) return reviewStatus('请填写文字评价后再发布。', true);
   if (comment.length > 1000) return reviewStatus('评价不能超过 1000 字。', true);
-
-  // 轻量本机提交间隔，主要减少误操作；并非可靠的身份验证或防刷机制。
-  const cooldownKey = `qy_review_cooldown_${game.id}`;
-  const lastSubmit = Number(localStorage.getItem(cooldownKey) || 0);
-  const waitMs = 60 * 1000 - (Date.now() - lastSubmit);
-  if (waitMs > 0) return reviewStatus(`请稍等 ${Math.ceil(waitMs / 1000)} 秒后再提交。`, true);
-
-  const button = document.getElementById('submitReviewButton');
-  if (button) { button.disabled = true; button.textContent = '正在发布…'; }
+  const displayName = String(reviewUser.user_metadata?.display_name || '玩家').trim().slice(0,24);
   const payload = {
     game_id: game.id,
-    user_id: null,
+    user_id: reviewUser.id,
     display_name: displayName,
     rating: selectedReviewRating,
     comment
   };
-  const { error } = await qySupabase.from('game_reviews').insert(payload);
-  if (button) { button.disabled = false; button.textContent = '发布评价'; }
+  const { error } = await qySupabase.from('game_reviews').upsert(payload, { onConflict: 'game_id,user_id' });
   if (error) return reviewStatus(`发布失败：${error.message}`, true);
-  localStorage.setItem(cooldownKey, String(Date.now()));
-  document.getElementById('reviewComment').value = '';
-  reviewStatus('评价已发布，感谢你的分享！');
+  reviewStatus('评价已保存并公开显示。');
   await loadGameReviews(game.id);
 }
+
+
+// ===== 青衣游戏社区：帖子、图片、评论、点赞与管理 =====
+const COMMUNITY_PAGE_SIZE = 12;
+let communityOffset = 0;
+let communityHasMore = false;
+let communityLoading = false;
+let communityProfile = null;
+let communitySearchTimer = null;
+let communityPostCache = [];
+const COMMUNITY_CATEGORY_NAMES = {bug:'Bug 反馈',suggestion:'游戏建议',discussion:'游戏讨论',guide:'攻略分享',news:'游戏动态'};
+const COMMUNITY_STATUS_NAMES = {normal:'待处理',in_progress:'处理中',fixed:'已修复',adopted:'已采纳',not_adopted:'暂不采纳'};
+function communityEsc(v){return escapeHtml(String(v??''));}
+function communityUserName(){return reviewUser?.user_metadata?.display_name || communityProfile?.display_name || (reviewUser?.email?.split('@')[0]) || '玩家';}
+function communitySetStatus(msg,error=false){const el=document.getElementById('communityAccountState');if(el){el.textContent=msg;el.style.color=error?'#ff9b9b':'#9eb9ff';}}
+function communityIsAdmin(){return communityProfile?.role==='admin';}
+function communityIsBanned(){return !!communityProfile?.is_banned;}
+async function refreshCommunityAccount(){
+  const area=document.getElementById('communityComposerArea');if(!area)return;
+  if(!qySupabase){communitySetStatus('连接服务暂不可用',true);area.innerHTML='<div class="community-login-hint">暂时无法连接社区服务，请刷新页面后重试。</div>';return;}
+  if(!reviewUser){communityProfile=null;communitySetStatus('游客浏览模式');area.innerHTML='<div class="community-login-hint">👋 你目前以游客身份浏览。请前往任意游戏详情页，使用现有账号登录后即可发帖、评论和点赞。</div>';return;}
+  const {data,error}=await qySupabase.from('qy_profiles').select('id,display_name,role,is_banned').eq('id',reviewUser.id).maybeSingle();
+  if(error){communitySetStatus('账号资料读取失败',true);area.innerHTML=`<div class="community-login-hint">读取账号权限失败：${communityEsc(error.message)}</div>`;return;}
+  communityProfile=data||{id:reviewUser.id,display_name:communityUserName(),role:'user',is_banned:false};
+  if(communityIsBanned()){communitySetStatus('账号已被限制发言',true);area.innerHTML='<div class="community-login-hint">你的账号目前被限制参与社区互动。如有疑问，请联系管理员。</div>';return;}
+  communitySetStatus(`${communityIsAdmin()?'管理员':'已登录'}：${communityEsc(communityUserName())}`);
+  area.innerHTML=`<form class="community-compose" id="communityPostForm" onsubmit="submitCommunityPost(event)">
+    <strong>✍️ 发布新帖子</strong>
+    <div class="community-compose-row"><select id="communityNewCategory" required><option value="bug">Bug 反馈</option><option value="suggestion">游戏建议</option><option value="discussion">游戏讨论</option><option value="guide">攻略分享</option><option value="news">游戏动态</option></select><select id="communityNewGame"><option value="">不指定游戏 / 综合讨论</option>${(globalData.games||[]).map(g=>`<option value="${communityEsc(g.id)}">${communityEsc(g.name)}</option>`).join('')}</select></div>
+    <input id="communityNewTitle" maxlength="100" placeholder="帖子标题（最多 100 字）" required>
+    <textarea id="communityNewContent" maxlength="5000" placeholder="写下你的内容…（最多 5000 字）" required></textarea>
+    <label>添加图片（最多 4 张，单张不超过 5MB） <input id="communityNewImages" type="file" accept="image/*" multiple></label>
+    <div class="community-status" id="communityComposeStatus"></div><div><button class="community-btn primary" type="submit" id="communityPublishBtn">发布帖子</button></div>
+  </form>`;
+}
+function communitySearchChanged(){clearTimeout(communitySearchTimer);communitySearchTimer=setTimeout(()=>loadCommunityPosts(),350);}
+function communityGameName(id){const g=(globalData.games||[]).find(x=>String(x.id)===String(id));return g?.name||'综合讨论';}
+async function loadCommunityPosts(append=false){
+  const host=document.getElementById('communityPosts');if(!host||!qySupabase||communityLoading)return;
+  if(!append){communityOffset=0;host.innerHTML='<div class="community-empty">正在加载帖子…</div>';}
+  else if(!communityHasMore)return;
+  communityLoading=true;
+  const category=document.getElementById('communityCategory')?.value||'all';const game=document.getElementById('communityGame')?.value||'all';const search=document.getElementById('communitySearch')?.value.trim()||'';const sort=document.getElementById('communitySort')?.value||'new';
+  let query=qySupabase.from('community_posts').select('id,author_id,game_id,category,title,content,image_urls,status,is_locked,created_at,updated_at').range(communityOffset,communityOffset+COMMUNITY_PAGE_SIZE-1);
+  if(category!=='all')query=query.eq('category',category);if(game!=='all')query=query.eq('game_id',game);if(search)query=query.or(`title.ilike.%${search.replace(/[,%()]/g,' ')}%,content.ilike.%${search.replace(/[,%()]/g,' ')}%`);
+  query=query.order('created_at',{ascending:false});
+  const {data,error}=await query;
+  if(error){host.innerHTML=`<div class="community-empty">帖子读取失败：${communityEsc(error.message)}</div>`;communityLoading=false;return;}
+  const posts=data||[];communityHasMore=posts.length===COMMUNITY_PAGE_SIZE;communityOffset+=posts.length;
+  let likes={};let comments={};let profiles={};
+  const ids=posts.map(p=>p.id);const authors=[...new Set(posts.map(p=>p.author_id))];
+  if(ids.length){const [lr,cr,pr]=await Promise.all([qySupabase.from('community_likes').select('post_id,user_id').in('post_id',ids),qySupabase.from('community_comments').select('post_id').in('post_id',ids),authors.length?qySupabase.from('qy_profiles').select('id,display_name,role').in('id',authors):Promise.resolve({data:[]})]);(lr.data||[]).forEach(x=>{likes[x.post_id]??={count:0,mine:false};likes[x.post_id].count++;if(x.user_id===reviewUser?.id)likes[x.post_id].mine=true;});(cr.data||[]).forEach(x=>comments[x.post_id]=(comments[x.post_id]||0)+1);(pr.data||[]).forEach(x=>profiles[x.id]=x);}
+  if(sort==='hot')posts.sort((a,b)=>(likes[b.id]?.count||0)-(likes[a.id]?.count||0)||new Date(b.created_at)-new Date(a.created_at));
+  const html=posts.map(p=>renderCommunityPost(p,likes[p.id]||{count:0,mine:false},comments[p.id]||0,profiles[p.author_id])).join('');
+  if(!append)host.innerHTML=html||'<div class="community-empty">还没有符合条件的帖子，来发布第一篇吧！</div>';else host.insertAdjacentHTML('beforeend',html);
+  const more=document.getElementById('communityLoadMore');if(more)more.style.display=communityHasMore?'':'none';
+  communityLoading=false;
+}
+function renderCommunityPost(p,like,commentCount,author){
+  const own=reviewUser?.id===p.author_id;const admin=communityIsAdmin();const locked=!!p.is_locked;const mayManage=admin||(!locked&&own);const images=Array.isArray(p.image_urls)?p.image_urls:[];
+  return `<article class="community-post" id="community-post-${p.id}"><div class="community-post-top"><div><span class="community-tag">${communityEsc(COMMUNITY_CATEGORY_NAMES[p.category]||'玩家交流')}</span><span class="community-tag">${communityEsc(communityGameName(p.game_id))}</span>${locked?'<span class="community-tag">🔒 已锁定</span>':''}<div class="community-post-title">${communityEsc(p.title)}</div></div><span class="community-tag">${communityEsc(COMMUNITY_STATUS_NAMES[p.status]||'待处理')}</span></div>
+  <div class="community-post-meta">${communityEsc(author?.display_name||'玩家')} · ${new Date(p.created_at).toLocaleString('zh-CN',{hour12:false})}</div><div class="community-post-body">${communityEsc(p.content)}</div>${images.length?`<div class="community-post-images">${images.map(url=>`<img src="${communityEsc(url)}" alt="帖子图片" loading="lazy" onclick="openImage('${String(url).replace(/'/g,'%27')}')">`).join('')}</div>`:''}
+  <div class="community-post-actions"><button class="community-btn" onclick="toggleCommunityLike('${p.id}')" ${!reviewUser||communityIsBanned()?'disabled':''}>${like.mine?'♥':'♡'} ${like.count} 点赞</button><button class="community-btn" onclick="toggleCommunityComments('${p.id}')">💬 ${commentCount} 评论</button>${mayManage?`<button class="community-btn" onclick="editCommunityPost('${p.id}')">编辑</button><button class="community-btn danger" onclick="deleteCommunityPost('${p.id}')">删除</button>`:''}</div>
+  ${admin?`<div class="community-admin-tools"><button class="community-btn" onclick="toggleCommunityLock('${p.id}',${!locked})">${locked?'解锁帖子':'锁定帖子'}</button><select aria-label="更新帖子状态" onchange="updateCommunityStatus('${p.id}',this.value)"><option value="">更新处理状态…</option>${Object.entries(COMMUNITY_STATUS_NAMES).map(([k,v])=>`<option value="${k}" ${p.status===k?'selected':''}>${v}</option>`).join('')}</select></div>`:''}
+  <div class="community-comments" id="community-comments-${p.id}" data-locked="${locked?'1':'0'}" style="display:none"><div class="community-comment-list">正在读取评论…</div>${locked?'<div class="community-login-hint">该帖子已被管理员锁定，暂时不能继续回复。</div>':reviewUser&&!communityIsBanned()?`<form class="community-comment-form" onsubmit="submitCommunityComment(event,'${p.id}')"><textarea maxlength="2000" required placeholder="写下你的回复…"></textarea><button class="community-btn primary">回复</button></form>`:'<div class="community-login-hint">登录后即可回复。'}</div></div></article>`;
+}
+async function uploadCommunityImages(files){const urls=[];for(const file of [...files].slice(0,4)){if(!file.type.startsWith('image/'))throw new Error('只能上传图片文件');if(file.size>5*1024*1024)throw new Error('单张图片不能超过 5MB');const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`${reviewUser.id}/${crypto.randomUUID()}.${ext}`;const {error}=await qySupabase.storage.from('community-images').upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;const {data}=qySupabase.storage.from('community-images').getPublicUrl(path);urls.push(data.publicUrl);}return urls;}
+async function submitCommunityPost(e){e.preventDefault();if(!reviewUser||communityIsBanned())return;const status=document.getElementById('communityComposeStatus');const btn=document.getElementById('communityPublishBtn');const title=document.getElementById('communityNewTitle').value.trim();const content=document.getElementById('communityNewContent').value.trim();if(!title||!content)return;if(btn){btn.disabled=true;btn.textContent='正在发布…';}try{const files=document.getElementById('communityNewImages').files;status.textContent='正在上传图片…';const image_urls=await uploadCommunityImages(files);const payload={author_id:reviewUser.id,game_id:document.getElementById('communityNewGame').value||null,category:document.getElementById('communityNewCategory').value,title,content,image_urls};const {error}=await qySupabase.from('community_posts').insert(payload);if(error)throw error;status.textContent='发布成功！';document.getElementById('communityPostForm').reset();await loadCommunityPosts();}catch(err){status.textContent='发布失败：'+(err.message||'未知错误');}finally{if(btn){btn.disabled=false;btn.textContent='发布帖子';}}}
+async function toggleCommunityLike(postId){if(!reviewUser||communityIsBanned())return;const {data,error}=await qySupabase.from('community_likes').select('post_id').eq('post_id',postId).eq('user_id',reviewUser.id).maybeSingle();if(error)return alert(error.message);const result=data?await qySupabase.from('community_likes').delete().eq('post_id',postId).eq('user_id',reviewUser.id):await qySupabase.from('community_likes').insert({post_id:postId,user_id:reviewUser.id});if(result.error)alert(result.error.message);else loadCommunityPosts();}
+async function toggleCommunityComments(postId){const box=document.getElementById('community-comments-'+postId);if(!box)return;const opening=box.style.display==='none';box.style.display=opening?'block':'none';if(opening)await loadCommunityComments(postId);}
+async function loadCommunityComments(postId){const box=document.querySelector(`#community-comments-${postId} .community-comment-list`);if(!box)return;box.innerHTML='正在读取评论…';const {data,error}=await qySupabase.from('community_comments').select('id,post_id,author_id,content,created_at,updated_at').eq('post_id',postId).order('created_at',{ascending:true});if(error){box.textContent='评论读取失败：'+error.message;return;}const authors=[...new Set((data||[]).map(c=>c.author_id))];let names={};if(authors.length){const r=await qySupabase.from('qy_profiles').select('id,display_name,role').in('id',authors);(r.data||[]).forEach(x=>names[x.id]=x);}box.innerHTML=(data||[]).length?(data||[]).map(c=>{const own=reviewUser?.id===c.author_id;const admin=communityIsAdmin();const locked=document.getElementById('community-comments-'+postId)?.dataset.locked==='1';return `<div class="community-comment"><div class="community-comment-meta">${communityEsc(names[c.author_id]?.display_name||'玩家')} · ${new Date(c.created_at).toLocaleString('zh-CN',{hour12:false})}</div><div class="community-comment-body">${communityEsc(c.content)}</div>${(admin||(own&&!locked))?`<div class="community-admin-tools">${own&&!locked?`<button class="community-btn" onclick="editCommunityComment('${c.id}','${postId}')">编辑</button>`:''}<button class="community-btn danger" onclick="deleteCommunityComment('${c.id}','${postId}')">删除</button></div>`:''}</div>`;}).join(''):'<div class="community-empty">还没有评论。</div>';}
+async function submitCommunityComment(e,postId){e.preventDefault();if(!reviewUser||communityIsBanned())return;const ta=e.currentTarget.querySelector('textarea');const content=ta.value.trim();if(!content)return;const {error}=await qySupabase.from('community_comments').insert({post_id:postId,author_id:reviewUser.id,content});if(error)return alert('回复失败：'+error.message);ta.value='';await loadCommunityComments(postId);await loadCommunityPosts();}
+async function editCommunityPost(id){const {data,error}=await qySupabase.from('community_posts').select('title,content,category,game_id').eq('id',id).single();if(error)return alert(error.message);const title=prompt('修改帖子标题：',data.title);if(title===null)return;const content=prompt('修改帖子内容：',data.content);if(content===null)return;if(!title.trim()||!content.trim())return alert('标题和内容不能为空');const {error:err}=await qySupabase.from('community_posts').update({title:title.trim(),content:content.trim()}).eq('id',id);if(err)alert('修改失败：'+err.message);else loadCommunityPosts();}
+async function deleteCommunityPost(id){if(!confirm('确定删除这篇帖子及其相关互动吗？'))return;const {error}=await qySupabase.from('community_posts').delete().eq('id',id);if(error)alert('删除失败：'+error.message);else loadCommunityPosts();}
+async function editCommunityComment(id,postId){const {data,error}=await qySupabase.from('community_comments').select('content').eq('id',id).single();if(error)return alert(error.message);const content=prompt('修改评论：',data.content);if(content===null||!content.trim())return;const {error:err}=await qySupabase.from('community_comments').update({content:content.trim()}).eq('id',id);if(err)alert('修改失败：'+err.message);else loadCommunityComments(postId);}
+async function deleteCommunityComment(id,postId){if(!confirm('确定删除这条评论？'))return;const {error}=await qySupabase.from('community_comments').delete().eq('id',id);if(error)alert('删除失败：'+error.message);else loadCommunityComments(postId);}
+async function toggleCommunityLock(id,locked){const {error}=await qySupabase.from('community_posts').update({is_locked:locked,locked_at:locked?new Date().toISOString():null,locked_by:locked?reviewUser.id:null}).eq('id',id);if(error)alert('操作失败：'+error.message);else loadCommunityPosts();}
+async function updateCommunityStatus(id,status){if(!status||!communityIsAdmin())return;const {error}=await qySupabase.from('community_posts').update({status}).eq('id',id);if(error)alert('更新失败：'+error.message);else loadCommunityPosts();}
+// 游戏筛选项使用现有 data.json，不改变原游戏资料
+function initCommunityGameFilter(){const el=document.getElementById('communityGame');if(!el)return;const selected=el.value;el.innerHTML='<option value="all">全部游戏</option>'+(globalData.games||[]).map(g=>`<option value="${communityEsc(g.id)}">${communityEsc(g.name)}</option>`).join('');el.value=selected||'all';}
+if(qySupabase){qySupabase.auth.onAuthStateChange(()=>{setTimeout(()=>{refreshReviewUser().then(()=>{refreshCommunityAccount();loadCommunityPosts();});},0);});}
 
 function statusText(status) {
   return ({
@@ -3205,6 +3439,7 @@ async function init() {
     renderContact(data.contact || {});
     renderHome();
     renderAnnouncements();
+    initCommunityGameFilter();
     startLatestAnnouncementRotation();
 
   } catch (err) {
@@ -3214,6 +3449,7 @@ async function init() {
 }
 
 init();
+refreshReviewUser().then(()=>refreshCommunityAccount());
 
 setInterval(updateCountdowns, 1000);
 </script>

@@ -1264,13 +1264,57 @@
     border-radius: 11px;
   }
   .section-title { color: #a9bad5; border-bottom-color: rgba(128,160,210,.18); }
+  /* 公告列表：放大字号、强化发布时间与标题层级 */
   .announcement {
-    background: rgba(18, 31, 52, .86);
-    border: 1px solid rgba(128,160,210,.15);
-    border-left: 3px solid #609eff;
-    border-radius: 12px; padding: 16px; margin-bottom: 12px;
+    background: rgba(18, 31, 52, .90);
+    border: 1px solid rgba(128,160,210,.20);
+    border-left: 4px solid #609eff;
+    border-radius: 14px;
+    padding: 20px 22px;
+    margin-bottom: 16px;
+    font-size: 16px;
+    line-height: 1.85;
+    color: #d2def2;
   }
-  .announcement strong { color: #edf3ff; }
+  .announcement strong {
+    display: block;
+    color: #f2f6ff;
+    font-size: 19px;
+    line-height: 1.55;
+    font-weight: 750;
+    margin-bottom: 9px;
+  }
+  .announcement-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    color: #91bdff;
+    font-size: 14px;
+    line-height: 1.7;
+    margin-bottom: 10px;
+  }
+  .announcement-publish-time {
+    color: #ffd98a;
+    font-weight: 650;
+  }
+  .announcement-content {
+    color: #d5deee;
+    font-size: 16px;
+    line-height: 1.9;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .announcement-source {
+    margin-top: 9px;
+    color: #9eafca;
+    font-size: 13px;
+  }
+  @media (max-width: 600px) {
+    .announcement { padding: 16px; font-size: 15px; }
+    .announcement strong { font-size: 17px; }
+    .announcement-meta { font-size: 13px; }
+    .announcement-content { font-size: 15px; }
+  }
   .detail-links a { border-radius: 11px; }
   footer { background: rgba(7, 13, 25, .9); border-top-color: rgba(128,160,210,.15); }
 
@@ -1642,9 +1686,7 @@ function showDetail(gameId) {
       ${linkOrDisabled(game.downloadUrl, "立即下载")}
       ${linkOrDisabled(game.registerUrl, "注册账号", true)}
       ${game.shopUrl ? linkOrDisabled(game.shopUrl, "进入玩家商城", false, "shop-btn") : ''}
-      ${game.adminUrl && /^https?:\/\//i.test(String(game.adminUrl).trim())
-        ? `<div id="secretAdminBtn" class="admin-secret-btn" style="display:none" onclick="window.open('${escapeHtml(String(game.adminUrl).trim())}', '_blank', 'noopener')">⚙️ 进入后台管理</div>`
-        : `<div id="secretAdminBtn" class="admin-secret-btn" style="display:none;cursor:default;opacity:.75" onclick="alert('这款游戏暂未配置后台地址')">⚙️ 后台地址未配置</div>`}
+      <div id="secretAdminBtn" class="admin-secret-btn" style="display:none;${game.adminUrl && /^https?:\/\//i.test(String(game.adminUrl).trim()) ? "" : "cursor:default;opacity:.75"}" onclick="${game.adminUrl && /^https?:\/\//i.test(String(game.adminUrl).trim()) ? `window.open('${escapeHtml(String(game.adminUrl).trim())}', '_blank', 'noopener')` : "alert('这款游戏暂未配置后台地址')"}">${game.adminUrl && /^https?:\/\//i.test(String(game.adminUrl).trim()) ? "⚙️ 进入后台管理" : "⚙️ 后台地址未配置"}</div>
     </div>`;
 
   const secretBtn = document.getElementById('secretAdminBtn');
@@ -1869,16 +1911,38 @@ function collectAllAnnouncements() {
       if (!categories.includes(category)) category = "公告";
 
       items.push({
-        gameName: game.name || "未知游戏",
+        gameName: item.gameName || game.name || "未知游戏",
         date: item.date || "日期待定",
+        publishTime: item.publishTime || "",
         title: item.title || "未命名公告",
         content: item.content || "",
-        category
+        source: item.source || "",
+        category,
+        // 记录原始添加顺序：同一天发布时，后添加的公告视为更新
+        originalOrder: items.length
       });
     });
   });
 
-  items.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  // 按发布时间从新到旧排序：先比较日期，再比较时分。
+  // 同一发布时间时，后添加到 data.json 的公告排在前面。
+  // 没有填写发布时间的公告按当天 00:00 处理。
+  items.sort((a, b) => {
+    const validTime = value => /^\d{2}:\d{2}$/.test(value || "") ? value : "00:00";
+    const dateTimeA = a.date !== "日期待定"
+      ? Date.parse(`${a.date}T${validTime(a.publishTime)}:00+08:00`)
+      : NaN;
+    const dateTimeB = b.date !== "日期待定"
+      ? Date.parse(`${b.date}T${validTime(b.publishTime)}:00+08:00`)
+      : NaN;
+    const validA = Number.isFinite(dateTimeA);
+    const validB = Number.isFinite(dateTimeB);
+
+    if (validA && validB && dateTimeA !== dateTimeB) return dateTimeB - dateTimeA;
+    if (validA && !validB) return -1;
+    if (!validA && validB) return 1;
+    return b.originalOrder - a.originalOrder;
+  });
   return items;
 }
 
@@ -1905,7 +1969,7 @@ function renderLatestAnnouncement() {
   bar.disabled = false;
 
   const item = latestAnnouncementItems[latestAnnouncementIndex % latestAnnouncementItems.length];
-  dateEl.textContent = item.date;
+  dateEl.textContent = item.publishTime ? `${item.date} ${item.publishTime}` : item.date;
   titleEl.textContent = `[${item.category}] ${item.title}`;
   contentEl.textContent = item.content || `所属游戏：${item.gameName}`;
 }
@@ -1960,13 +2024,15 @@ function renderAnnouncements() {
   container.innerHTML = visibleAnnouncements.length
     ? visibleAnnouncements.map(item => `
         <div class="announcement">
-          <strong>${escapeHtml(item.date)}　${escapeHtml(item.title)}</strong>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;color:var(--accent);font-size:12px;margin-bottom:6px;">
+          <strong>${escapeHtml(item.title)}</strong>
+          <div class="announcement-meta">
+            <span>发布日期：${escapeHtml(item.date)}</span>
+            <span class="announcement-publish-time">发布时间（北京时间）：${item.publishTime ? escapeHtml(item.publishTime) : "待补充"}</span>
             <span>所属游戏：${escapeHtml(item.gameName)}</span>
             <span>分类：${escapeHtml(item.category)}</span>
           </div>
-          <div>${escapeHtml(item.content).replace(/\n/g, "<br>")}</div>
-          ${item.source ? `<div style="margin-top:6px;font-size:11px;color:var(--sub);">来源：${escapeHtml(item.source)}</div>` : ""}
+          <div class="announcement-content">${escapeHtml(item.content).replace(/\n/g, "<br>")}</div>
+          ${item.source ? `<div class="announcement-source">来源：${escapeHtml(item.source)}</div>` : ""}
         </div>
       `).join("")
     : '<div class="empty">该分类目前暂无公告</div>';

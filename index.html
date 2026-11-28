@@ -27,7 +27,7 @@
     background-color: var(--bg);
     background-image:
       linear-gradient(rgba(5, 12, 27, 0.48), rgba(5, 12, 27, 0.62)),
-      url("images/shouye.jpg");
+      url("images/anime-bg.png");
     background-size: cover;
     background-position: center center;
     background-repeat: no-repeat;
@@ -43,7 +43,7 @@
   body.detail-background {
     background-image:
       linear-gradient(rgba(5, 12, 27, 0.55), rgba(5, 12, 27, 0.68)),
-      url("images/youxixiangqing.jpg");
+      url("images/anime-bg.png");
     background-size: cover;
     background-position: center center;
     background-repeat: no-repeat;
@@ -1061,7 +1061,7 @@
       radial-gradient(ellipse at 12% 4%, rgba(51, 110, 210, .22), transparent 34%),
       radial-gradient(ellipse at 88% 20%, rgba(111, 76, 190, .16), transparent 32%),
       linear-gradient(180deg, rgba(7, 12, 24, .86), rgba(7, 12, 24, .96)),
-      url("images/shouye.jpg");
+      url("images/anime-bg.png");
     background-size: cover;
     background-position: center top;
     background-attachment: fixed;
@@ -1069,7 +1069,7 @@
   body.detail-background {
     background-image:
       linear-gradient(rgba(5, 10, 22, .78), rgba(5, 10, 22, .92)),
-      url("images/youxixiangqing.jpg");
+      url("images/anime-bg.png");
   }
   .bg-grid { opacity: .42; }
   .glow-1 { background: #328cff; opacity: .12; }
@@ -1484,6 +1484,210 @@
     .code-section-heading { align-items: center; }
     #backToTop { right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 40px; height: 40px; }
     .contact-item { padding: 14px 15px; }
+  }
+
+
+
+  /* ===== 青衣游戏 · Anime Pop UI Theme ===== */
+  :root {
+    --bg: #100d24;
+    --card: rgba(29, 22, 57, .88);
+    --text: #fff5ff;
+    --sub: #c2b4df;
+    --accent: #ff70c8;
+    --border: rgba(185, 144, 255, .30);
+    --gold: #ffe18a;
+    --surface: rgba(37, 27, 72, .88);
+    --anime-cyan: #72edff;
+    --anime-pink: #ff70c8;
+    --anime-purple: #a78bff;
+  }
+  body {
+    color: var(--text);
+    background-color: #100d24;
+    background-image:
+      radial-gradient(ellipse at 8% 8%, rgba(76, 167, 255, .26), transparent 31%),
+      radial-gradient(ellipse at 92% 12%, rgba(255, 91, 190, .24), transparent 30%),
+      radial-gradient(ellipse at 50% 95%, rgba(137, 91, 255, .20), transparent 42%),
+      linear-gradient(180deg, rgba(12, 9, 30, .68), rgba(12, 9, 30, .88)),
+      url("images/anime-bg.png");
+    background-size: cover;
+    background-position: center top;
+    background-attachment: fixed;
+  }
+  body.detail-background {
+    background-image:
+      radial-gradient(ellipse at 8% 8%, rgba(76, 167, 255, .19), transparent 32%),
+      radial-gradient(ellipse at 92% 12%, rgba(255, 91, 190, .18), transparent 30%),
+      linear-gradient(180deg, rgba(12, 9, 30, .72), rgba(12, 9, 30, .91)),
+      url("images/anime-bg.png");
+  }
+  .bg-grid {
+    opacity: .32;
+    background-image:
+      linear-gradient(to right, rgba(178, 155, 255, .075) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(178, 155, 255, .075) 1px, transparent 1px);
+  }
+  .glow-1 { background: #55dfff; opacity: .18; }
+  .glow-2 { background: #ff59bd; opacity: .16; }
+
+  .brand-header {
+    background: linear-gradient(100deg, rgba(17, 13, 39, .94), rgba(43, 23, 72, .88), rgba(19, 22, 55, .94));
+    border-bottom: 1px solid rgba(255, 125, 211, .30);
+    box-shadow: 0 8px 32px rgba(4, 2, 18, .28);
+  }
+  .brand-logo { filter: drop-shadow(0 0 12px rgba(114, 237, 255, .32)); }
+  .brand-header h1 {
+    background: linear-gradient(100deg, #fff8ff 0%, #ff9bdc 42%, #8ceeff 82%, #d5b7ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 2px 10px rgba(255, 112, 200, .24));
+  }
+  .brand-header::after { color: #cbb9ef; }
+  .ticker {
+    color: #ffe7a5;
+    background: linear-gradient(90deg, rgba(50, 28, 78, .88), rgba(26, 28, 67, .88), rgba(67, 28, 76, .84));
+    border-bottom: 1px solid rgba(255, 133, 213, .20);
+  }
+  .main-nav {
+    background: rgba(17, 13, 39, .88);
+    border-bottom: 1px solid rgba(158, 128, 255, .24);
+  }
+  .main-nav button {
+    color: #d0c2eb;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    transition: transform .2s ease, color .2s ease, background .2s ease, box-shadow .2s ease;
+  }
+  .main-nav button:hover { transform: translateY(-2px); }
+  .main-nav button:hover, .main-nav button.active {
+    color: #fff;
+    border-color: rgba(255, 126, 213, .50);
+    background: linear-gradient(120deg, rgba(255, 93, 190, .22), rgba(112, 133, 255, .22), rgba(91, 224, 255, .14));
+    box-shadow: 0 0 18px rgba(255, 93, 190, .14), inset 0 0 14px rgba(137, 155, 255, .08);
+  }
+  main { position: relative; }
+  section h2 {
+    color: #fff4ff;
+    border-left: 4px solid #ff80cf;
+    text-shadow: 0 0 18px rgba(255, 112, 200, .22);
+  }
+  section h2::after {
+    content: "✦";
+    display: inline-block;
+    margin-left: 9px;
+    color: #82eaff;
+    font-size: .78em;
+    vertical-align: 2px;
+  }
+  .home-hero {
+    border: 1px solid rgba(255, 139, 218, .40);
+    border-radius: 26px;
+    background:
+      radial-gradient(ellipse at 88% 16%, rgba(255, 118, 206, .30), transparent 34%),
+      radial-gradient(ellipse at 72% 100%, rgba(91, 224, 255, .20), transparent 42%),
+      linear-gradient(115deg, rgba(39, 25, 77, .96), rgba(31, 32, 83, .94) 54%, rgba(73, 31, 83, .93));
+    box-shadow: 0 20px 55px rgba(7, 3, 24, .35), 0 0 32px rgba(179, 107, 255, .10);
+  }
+  .home-hero::before, .home-hero::after {
+    border-color: rgba(142, 233, 255, .24);
+    box-shadow: 0 0 26px rgba(255, 111, 203, .10);
+  }
+  .hero-eyebrow {
+    color: #a5f3ff;
+    border-color: rgba(114, 237, 255, .42);
+    background: linear-gradient(100deg, rgba(91, 224, 255, .13), rgba(255, 112, 200, .13));
+    box-shadow: 0 0 18px rgba(114, 237, 255, .08);
+  }
+  .hero-copy h2 {
+    color: #fff7ff;
+    text-shadow: 0 3px 24px rgba(255, 112, 200, .25);
+  }
+  .hero-copy p { color: #d7c9f1; }
+
+  .game-card, .detail-card, .announcement-card, .notice-card, .panel, .content-card {
+    background: linear-gradient(145deg, rgba(38, 29, 72, .94), rgba(22, 25, 59, .94));
+    border-color: rgba(174, 143, 255, .27);
+    box-shadow: 0 12px 32px rgba(5, 3, 20, .22);
+  }
+  .game-card {
+    border-radius: 18px;
+    overflow: hidden;
+    transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+  }
+  .game-card:hover {
+    transform: translateY(-5px);
+    border-color: rgba(255, 125, 211, .66);
+    box-shadow: 0 16px 38px rgba(5, 3, 20, .35), 0 0 22px rgba(255, 112, 200, .14);
+  }
+  .game-card h3, .game-card h4 { color: #fff5ff; }
+  .game-card p, .detail-card p { color: #c9bfdf; }
+  .detail-card { border-radius: 22px; }
+  .detail-head h2 { color: #fff5ff; }
+  .detail-meta-item {
+    background: linear-gradient(135deg, rgba(88, 62, 139, .28), rgba(35, 49, 93, .42));
+    border: 1px solid rgba(166, 145, 255, .20);
+    border-radius: 13px;
+  }
+  .detail-meta-item span { color: #bfb0e1; }
+  .detail-meta-item strong { color: #fff2ff; }
+  .detail-links a, button, .btn {
+    transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
+  }
+  .detail-links a:hover, button:hover, .btn:hover { filter: brightness(1.10); }
+  .detail-links a:not(.alt):not(.disabled):not(.shop-btn), .primary-btn {
+    background: linear-gradient(110deg, #ff69bd, #a678ff 58%, #6bdff5);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,.18);
+    box-shadow: 0 7px 20px rgba(174, 91, 220, .22);
+  }
+  .detail-links a.alt {
+    background: linear-gradient(110deg, rgba(101, 126, 255, .28), rgba(104, 221, 245, .18));
+    border: 1px solid rgba(114, 237, 255, .28);
+    color: #e8faff;
+  }
+  .detail-links a.shop-btn {
+    color: #fff0b8;
+    background: rgba(255, 202, 112, .13);
+    border: 1px solid rgba(255, 218, 139, .32);
+  }
+  .detail-links a.disabled { background: rgba(80, 73, 105, .65); }
+  input, select, textarea {
+    color: #fff5ff;
+    background: rgba(20, 16, 47, .88);
+    border: 1px solid rgba(172, 145, 255, .32);
+    border-radius: 11px;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: rgba(114, 237, 255, .72);
+    box-shadow: 0 0 0 3px rgba(114, 237, 255, .12);
+  }
+  .tag, .badge, .game-tag {
+    border: 1px solid rgba(255, 130, 211, .30);
+    background: rgba(255, 112, 200, .12);
+    color: #ffd8f1;
+    border-radius: 999px;
+  }
+  .announcement-card, .announcement-item {
+    border-left: 3px solid #ff79c9;
+    border-radius: 15px;
+  }
+  footer {
+    color: #b7a9d5;
+    border-top: 1px solid rgba(174, 143, 255, .20);
+  }
+  a { text-decoration-color: rgba(114, 237, 255, .35); }
+  a:hover { color: #a5f3ff; }
+  @media (max-width: 700px) {
+    body { background-attachment: scroll; }
+    .home-hero { border-radius: 19px; padding: 24px 20px; }
+    .brand-header { background: rgba(17, 13, 39, .94); }
+    .main-nav { background: rgba(17, 13, 39, .96); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 
 </style>

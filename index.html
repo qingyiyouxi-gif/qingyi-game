@@ -3,11 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<!-- SEO 优化 -->
 <title>青衣游戏 - 游戏资讯分享站</title>
-<meta name="description" content="青衣游戏为您提供最新最全的游戏资讯、年度最佳游戏推荐、游戏测评、下载链接及专属兑换码。找游戏，就上青衣游戏！" />
-<meta name="keywords" content="青衣游戏,游戏资讯,游戏下载,游戏兑换码,游戏测评,无尽冬日" />
-
+<meta name="description" content="青衣游戏为您提供最新最全的游戏资讯、编辑精选推荐、游戏测评、下载链接及专属兑换码。" />
 <style>
   :root {
     --bg: #0f1117;
@@ -30,73 +27,46 @@
     overflow-x: hidden;
   }
 
-  /* 电竞动态背景层 */
+  /* 背景层 */
   .bg-grid {
     position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -2;
     background-size: 40px 40px;
-    background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+    background-image: linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
     mask-image: radial-gradient(circle at center, black 30%, transparent 80%);
     -webkit-mask-image: radial-gradient(circle at center, black 30%, transparent 80%);
   }
-  .bg-glow {
-    position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1;
-    overflow: hidden; pointer-events: none;
-  }
+  .bg-glow { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
   .glow-circle { position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.35; }
   .glow-1 { width: 50vw; height: 50vw; max-width: 600px; max-height: 600px; background: #6c8cff; top: -10%; left: -10%; animation: float1 15s infinite alternate ease-in-out; }
   .glow-2 { width: 60vw; height: 60vw; max-width: 700px; max-height: 700px; background: #a855f7; bottom: -20%; right: -10%; animation: float2 20s infinite alternate ease-in-out; }
   @keyframes float1 { 0% { transform: translate(0, 0); } 100% { transform: translate(100px, 100px); } }
   @keyframes float2 { 0% { transform: translate(0, 0); } 100% { transform: translate(-100px, -100px); } }
 
-  header {
-    padding: 20px 16px 10px; text-align: center; border-bottom: 1px solid var(--border);
-    cursor: pointer; background: rgba(15, 17, 23, 0.6); backdrop-filter: blur(5px);
-  }
+  header { padding: 20px 16px 10px; text-align: center; border-bottom: 1px solid var(--border); cursor: pointer; background: rgba(15, 17, 23, 0.6); backdrop-filter: blur(5px); }
   header h1 { font-size: 28px; letter-spacing: 2px; text-shadow: 0 0 10px rgba(108,140,255,0.4); }
   header p { color: var(--sub); font-size: 13px; margin-top: 4px; }
 
-  .ticker {
-    overflow: hidden; white-space: nowrap; background: rgba(20, 23, 34, 0.8);
-    border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 14px; color: var(--gold); backdrop-filter: blur(5px);
-  }
+  .ticker { overflow: hidden; white-space: nowrap; background: rgba(20, 23, 34, 0.8); border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 14px; color: var(--gold); backdrop-filter: blur(5px); }
   .ticker-track { display: inline-block; padding-left: 100%; animation: scroll 22s linear infinite; }
   .ticker-track span { margin-right: 60px; }
   @keyframes scroll { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
 
   main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 60px; position: relative; z-index: 1; }
-
   .page-section { display: none; }
   .page-section.active { display: block; animation: fadeIn 0.3s; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
   section { margin-bottom: 40px; }
-  section h2 {
-    font-size: 20px; margin-bottom: 14px; padding-left: 10px; border-left: 4px solid var(--accent);
-    display: flex; align-items: center; justify-content: space-between; text-shadow: 0 2px 4px rgba(0,0,0,0.5);
-  }
+  section h2 { font-size: 20px; margin-bottom: 14px; padding-left: 10px; border-left: 4px solid var(--accent); display: flex; align-items: center; justify-content: space-between; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
 
-  /* 方向四：搜索框 */
-  .search-box {
-    width: 100%; max-width: 400px; margin-bottom: 20px; padding: 10px 16px;
-    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
-    color: var(--text); font-size: 14px; outline: none; backdrop-filter: blur(10px);
-    transition: border-color 0.2s;
-  }
+  .search-box { width: 100%; max-width: 400px; margin-bottom: 20px; padding: 10px 16px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 14px; outline: none; backdrop-filter: blur(10px); transition: border-color 0.2s; }
   .search-box:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(108,140,255,0.2); }
 
   .small-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
-  .small-card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
-    display: flex; align-items: center; gap: 12px; cursor: pointer; transition: transform .2s, border-color .2s, box-shadow .2s; backdrop-filter: blur(10px);
-  }
+  .small-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: transform .2s, border-color .2s, box-shadow .2s; backdrop-filter: blur(10px); }
   .small-card:hover { transform: translateY(-3px); border-color: var(--accent); box-shadow: 0 5px 20px rgba(108, 140, 255, 0.2); }
   
-  .avatar-wrap {
-    width: 60px; height: 60px; border-radius: 12px; overflow: hidden; flex-shrink: 0; background: #2a2e3d;
-    display: flex; align-items: center; justify-content: center;
-  }
+  .avatar-wrap { width: 60px; height: 60px; border-radius: 12px; overflow: hidden; flex-shrink: 0; background: #2a2e3d; display: flex; align-items: center; justify-content: center; }
   .avatar-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .avatar-fallback { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 600; color: #c9d2ff; }
   
@@ -105,45 +75,28 @@
   .small-card-info p { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 4px; }
 
   .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
-  .tab-btn {
-    background: rgba(26, 29, 39, 0.6); color: var(--sub); border: 1px solid var(--border);
-    padding: 6px 16px; border-radius: 999px; font-size: 14px; cursor: pointer; transition: .2s; backdrop-filter: blur(5px);
-  }
+  .tab-btn { background: rgba(26, 29, 39, 0.6); color: var(--sub); border: 1px solid var(--border); padding: 6px 16px; border-radius: 999px; font-size: 14px; cursor: pointer; transition: .2s; backdrop-filter: blur(5px); }
   .tab-btn:hover { color: #fff; border-color: var(--accent); }
   .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 0 15px rgba(108, 140, 255, 0.4); }
 
-  .back-btn {
-    background: transparent; color: var(--accent); border: none; font-size: 14px;
-    cursor: pointer; margin-bottom: 16px; padding: 0; display: flex; align-items: center; gap: 4px;
-  }
+  .back-btn { background: transparent; color: var(--accent); border: none; font-size: 14px; cursor: pointer; margin-bottom: 16px; padding: 0; display: flex; align-items: center; gap: 4px; }
   .back-btn:hover { text-decoration: underline; }
   
-  .detail-card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px;
-    max-width: 800px; margin: 0 auto; backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-  }
-  .detail-head { display: flex; gap: 20px; align-items: center; margin-bottom: 20px; }
+  .detail-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; max-width: 800px; margin: 0 auto; backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+  .detail-head { display: flex; gap: 20px; align-items: center; margin-bottom: 20px; cursor: pointer; }
   .detail-head .avatar-wrap { width: 80px; height: 80px; border-radius: 16px; }
   .detail-head h2 { border: none; padding: 0; font-size: 24px; display: block; }
   .meta-tags { display: flex; gap: 8px; margin-top: 8px; font-size: 13px; flex-wrap: wrap; }
-  .score {
-    display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 212, 121, .12);
-    color: var(--gold); padding: 2px 8px; border-radius: 999px; font-weight: 600;
-  }
+  .score { display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 212, 121, .12); color: var(--gold); padding: 2px 8px; border-radius: 999px; font-weight: 600; }
   
   .section-title { font-size: 15px; color: var(--sub); margin-bottom: 8px; margin-top: 24px; border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
   
-  /* 游戏简介与截图 */
   .game-desc { font-size: 14px; color: #c9d2ff; line-height: 1.7; background: rgba(13, 15, 22, 0.5); padding: 12px; border-radius: 8px;}
   .media-grid { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin;}
-  .media-grid img, .media-grid iframe { height: 160px; border-radius: 8px; border: 1px solid var(--border); object-fit: cover;}
-  .media-grid iframe { width: 280px; }
+  .media-grid img { height: 180px; border-radius: 8px; border: 1px solid var(--border); object-fit: cover; cursor: zoom-in; transition: transform 0.2s;}
+  .media-grid img:hover { transform: scale(1.02); border-color: var(--accent);}
 
-  /* 兑换码 */
-  .code {
-    background: rgba(13, 15, 22, 0.8); border: 1px dashed #3a4057; border-radius: 8px; padding: 10px 14px;
-    font-size: 14px; display: flex; flex-direction: column; gap: 12px;
-  }
+  .code { background: rgba(13, 15, 22, 0.8); border: 1px dashed #3a4057; border-radius: 8px; padding: 10px 14px; font-size: 14px; display: flex; flex-direction: column; gap: 12px; }
   .code-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px; }
   .code-item:last-child { border-bottom: none; padding-bottom: 0; }
   .code-text { display: flex; flex-direction: column; gap: 6px; }
@@ -152,48 +105,36 @@
   .code button { background: rgba(108, 140, 255, 0.1); color: var(--accent); border: 1px solid rgba(108, 140, 255, 0.3); border-radius: 6px; cursor: pointer; font-size: 13px; flex-shrink: 0; padding: 4px 12px; transition: all 0.2s; }
   .code button:hover { background: var(--accent); color: #fff; }
 
-  /* 开区时间表 */
-  .server-schedule {
-    background: rgba(13, 15, 22, 0.8); border: 1px solid var(--border); border-radius: 8px;
-    padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
-  }
+  .server-schedule { background: rgba(13, 15, 22, 0.8); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
   .server-row { display: flex; justify-content: space-between; font-size: 13px; border-bottom: 1px dashed rgba(255,255,255,0.05); padding-bottom: 6px; }
   .server-row:last-child { border-bottom: none; padding-bottom: 0; }
   .server-name { color: #c9d2ff; font-weight: 500; }
   .server-time { color: #8ef0b0; font-family: monospace; }
 
-  /* 公告 */
-  .announcement {
-    font-size: 13px; color: var(--sub); background: rgba(18, 21, 30, 0.8);
-    border-radius: 8px; padding: 12px; margin-bottom: 8px; border-left: 2px solid var(--border);
-  }
+  .announcement { font-size: 13px; color: var(--sub); background: rgba(18, 21, 30, 0.8); border-radius: 8px; padding: 12px; margin-bottom: 8px; border-left: 2px solid var(--border); }
   .announcement strong { color: #c9d2ff; display: block; margin-bottom: 4px; }
 
   /* 底部按钮区 */
-  .detail-links { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
-  .detail-links a {
-    flex: 1; text-align: center; padding: 12px 0; border-radius: 10px; min-width: 120px;
-    font-size: 15px; text-decoration: none; color: #fff; background: var(--accent); transition: opacity .2s, box-shadow .2s;
-  }
+  .detail-links { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; flex-direction: column; }
+  .detail-links a { width: 100%; text-align: center; padding: 12px 0; border-radius: 10px; font-size: 15px; text-decoration: none; color: #fff; background: var(--accent); transition: opacity .2s, box-shadow .2s; }
   .detail-links a:hover { opacity: .85; box-shadow: 0 0 15px rgba(108, 140, 255, 0.4); }
   .detail-links a.alt { background: #2f3547; }
   .detail-links a.disabled { background: #2a2e3d; color: #666; pointer-events: none; box-shadow: none; }
-  
-  /* 玩家商城按钮专属样式 */
-  .detail-links a.shop-btn {
-    background: rgba(255, 212, 121, 0.1);
-    color: var(--gold);
-    border: 1px solid var(--gold);
-  }
+  .detail-links a.shop-btn { background: rgba(255, 212, 121, 0.1); color: var(--gold); border: 1px solid var(--gold); }
   .detail-links a.shop-btn:hover { background: var(--gold); color: #000; box-shadow: 0 0 15px rgba(255, 212, 121, 0.4); }
+
+  /* 隐藏的后台按钮 */
+  .admin-secret-btn {
+    display: none; /* 默认隐藏 */
+    background: #1a1d27; color: #ff4d4f; border: 1px dashed #ff4d4f;
+    text-align: center; padding: 10px; border-radius: 10px; cursor: pointer; font-size: 14px;
+    margin-top: 10px; animation: fadeIn 0.3s;
+  }
+  .admin-secret-btn:hover { background: rgba(255, 77, 79, 0.1); }
 
   /* 客服与交流群 */
   .contact-list { display: flex; flex-direction: column; gap: 12px; max-width: 400px; }
-  .contact-item {
-    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-    padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;
-    font-size: 14px; backdrop-filter: blur(5px);
-  }
+  .contact-item { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; backdrop-filter: blur(5px); }
   .contact-item .label { color: var(--sub); font-size: 13px; margin-right: 8px; }
   .contact-item button { background: transparent; color: var(--accent); border: none; cursor: pointer; font-size: 12px; }
   .tag-wechat { color: #07c160; font-weight: bold; }
@@ -201,23 +142,15 @@
   .tag-discord { color: #5865F2; font-weight: bold; }
 
   .empty { color: var(--sub); font-size: 14px; text-align: center; padding: 20px; }
+  footer { text-align: center; padding: 24px 16px 40px; color: var(--sub); font-size: 12px; border-top: 1px solid var(--border); background: rgba(15, 17, 23, 0.8); backdrop-filter: blur(5px); position: relative; z-index: 1; }
 
-  footer {
-    text-align: center; padding: 24px 16px 40px; color: var(--sub); font-size: 12px; border-top: 1px solid var(--border);
-    background: rgba(15, 17, 23, 0.8); backdrop-filter: blur(5px); position: relative; z-index: 1;
-  }
-
-  /* 方向二：返回顶部按钮 */
-  #backToTop {
-    display: none; position: fixed; bottom: 30px; right: 30px; z-index: 99;
-    background: var(--card); color: var(--accent); border: 1px solid var(--border);
-    width: 44px; height: 44px; border-radius: 50%; font-size: 20px;
-    cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.5); transition: all 0.3s;
-    backdrop-filter: blur(10px); align-items: center; justify-content: center;
-  }
+  #backToTop { display: none; position: fixed; bottom: 30px; right: 30px; z-index: 99; background: var(--card); color: var(--accent); border: 1px solid var(--border); width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.5); transition: all 0.3s; backdrop-filter: blur(10px); align-items: center; justify-content: center; }
   #backToTop:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
 
-  /* 方向三：手机端适配 */
+  .image-modal { display: none; position: fixed; z-index: 999; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0, 0, 0, 0.9); align-items: center; justify-content: center; backdrop-filter: blur(5px); }
+  .image-modal img { max-width: 95vw; max-height: 95vh; border-radius: 8px; box-shadow: 0 0 30px rgba(255,255,255,0.1); animation: zoomIn 0.3s ease-out; }
+  @keyframes zoomIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
   @media (max-width: 600px) {
     header h1 { font-size: 24px; }
     .small-grid { grid-template-columns: 1fr; }
@@ -225,11 +158,54 @@
     .detail-head { flex-direction: column; text-align: center; gap: 10px; }
     .meta-tags { justify-content: center; }
     .tabs { justify-content: center; }
-    .detail-links { flex-direction: column; }
-    .media-grid img, .media-grid iframe { height: 120px; }
-    .media-grid iframe { width: 220px; }
+    .media-grid img { height: 220px; }
     #backToTop { bottom: 20px; right: 20px; width: 40px; height: 40px; }
   }
+
+  /* Qingyi brand + navigation */
+  .brand-header { padding: 8px 16px; min-height: 104px; display:flex; align-items:center; justify-content:center; gap:14px; border-bottom:1px solid var(--border); background:rgba(15,17,23,.78); }
+  .brand-logo { display:block; width:88px; height:88px; object-fit:contain; object-position:center; }
+  .brand-header h1 { font-size:28px; letter-spacing:3px; text-shadow:0 0 12px rgba(108,140,255,.45); }
+  .main-nav { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; padding:10px 14px; background:rgba(20,23,34,.92); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; backdrop-filter:blur(12px); }
+  .main-nav button { color:var(--sub); background:transparent; border:1px solid transparent; border-radius:999px; padding:7px 16px; cursor:pointer; font-size:14px; }
+  .main-nav button:hover, .main-nav button.active { color:#fff; border-color:rgba(108,140,255,.45); background:rgba(108,140,255,.14); }
+  .section-count { color:var(--sub); font-size:13px; font-weight:400; border:0!important; }
+  .detail-meta-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:18px 0 8px; }
+  .detail-meta-item { background:rgba(13,15,22,.55); border:1px solid var(--border); border-radius:10px; padding:10px 12px; min-width:0; }
+  .detail-meta-item span { display:block; color:var(--sub); font-size:12px; margin-bottom:3px; }
+  .detail-meta-item strong { font-size:14px; font-weight:600; overflow-wrap:anywhere; }
+  .server-status { font-size:11px; padding:3px 8px; border-radius:999px; white-space:nowrap; }
+  .server-status.open { color:#8ef0b0; background:rgba(62,190,120,.12); }
+  .server-status.soon { color:#8fb0ff; background:rgba(108,140,255,.14); }
+  .server-status.past { color:#aab0c2; background:rgba(150,160,180,.12); }
+  .server-row { align-items:center; gap:12px; flex-wrap:wrap; }
+  .server-time-wrap { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+  .server-countdown { color:var(--sub); font-size:11px; }
+  .code-expiry { color:var(--sub); font-size:11px; }
+  .code-expiry.unknown { color:#e9c16c; }
+  .code-meta { display:flex; gap:8px; flex-wrap:wrap; }
+  .nav-page { max-width:900px; margin:0 auto; }
+  .nav-page .contact-list { max-width:none; }
+  .review-panel { margin-top:22px; padding:14px; background:rgba(13,15,22,.55); border:1px solid var(--border); border-radius:12px; }
+  .review-stars { display:flex; gap:8px; margin:10px 0; }
+  .review-stars button { border:0; background:transparent; color:#697087; font-size:26px; cursor:pointer; padding:0 2px; }
+  .review-stars button.selected { color:var(--gold); }
+  .review-panel textarea { width:100%; min-height:78px; resize:vertical; color:var(--text); background:#10131c; border:1px solid var(--border); border-radius:8px; padding:10px; font:inherit; }
+  .review-panel .review-submit { margin-top:8px; padding:8px 14px; color:#fff; background:var(--accent); border:0; border-radius:8px; cursor:pointer; }
+  .review-note { color:var(--sub); font-size:11px; margin-top:8px; }
+  .review-entry { border-top:1px solid var(--border); padding:10px 0; font-size:13px; }
+  .review-entry strong { color:var(--gold); }
+  .detail-score-label { font-size:11px; color:var(--sub); margin-left:4px; }
+  @media(max-width:600px) {
+    .brand-header { min-height:82px; padding:6px 12px; gap:10px; }
+    .brand-logo { width:70px; height:70px; }
+    .brand-header h1 { font-size:24px; }
+    .main-nav { gap:5px; justify-content:space-around; }
+    .main-nav button { padding:7px 10px; font-size:12px; }
+    .detail-meta-grid { grid-template-columns:1fr 1fr; }
+    .server-time-wrap { justify-content:flex-start; }
+  }
+
 </style>
 </head>
 <body>
@@ -240,29 +216,30 @@
   <div class="glow-circle glow-2"></div>
 </div>
 
-<header onclick="showHome()">
-  <h1>青衣游戏</h1>
-  <p>游戏资讯 · 测评评分 · 兑换码 · 下载注册</p>
-</header>
+<header class="brand-header" onclick="showHome()" aria-label="青衣游戏首页"><img class="brand-logo" src="images/qingyi-scholar.png" alt="青衣书生"><h1>青衣游戏</h1></header>
 
 <div class="ticker">
   <div class="ticker-track" id="tickerTrack"></div>
 </div>
+<nav class="main-nav" aria-label="主导航">
+  <button class="active" data-page="home" onclick="showPage('home', this)">首页</button>
+  <button data-page="support" onclick="showPage('support', this)">游戏售后客服</button>
+  <button data-page="community" onclick="showPage('community', this)">玩家社区</button>
+</nav>
 
 <main>
   <div id="view-home" class="page-section active">
     <section>
-      <h2>年度最佳游戏 <span style="font-size:13px; color:var(--sub); font-weight:normal; border:none;" id="bestCount"></span></h2>
+      <h2>编辑精选 <span style="font-size:13px; color:var(--sub); font-weight:normal; border:none;" id="bestCount"></span></h2>
       <div class="small-grid" id="bestGrid"></div>
     </section>
 
     <section>
       <h2>游戏大厅</h2>
-      <!-- 搜索框 -->
       <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜索游戏名字..." oninput="handleSearch()">
       
       <div class="tabs" id="tabsContainer">
-        <button class="tab-btn active" data-filter="all">所有游戏</button>
+        <button class="tab-btn active" data-filter="all">所有游戏 <span id="allGameCount">(0)</span></button>
         <button class="tab-btn" data-filter="public">已公测游戏</button>
         <button class="tab-btn" data-filter="beta">内测中游戏</button>
         <button class="tab-btn" data-filter="preparing">准备中游戏</button>
@@ -271,28 +248,36 @@
       <div class="small-grid" id="hallGrid"></div>
     </section>
 
-    <section>
-      <h2>客服售后联系方式</h2>
-      <div class="contact-list" id="contactList" style="margin-bottom: 30px;"></div>
-      <h2>玩家交流群</h2>
-      <div class="contact-list" id="groupList"></div>
-    </section>
   </div>
 
   <div id="view-detail" class="page-section">
     <button class="back-btn" onclick="showHome()">← 返回游戏大厅</button>
     <div class="detail-card" id="detailContent"></div>
   </div>
+
+  <div id="view-support" class="page-section nav-page">
+    <section><h2>游戏售后客服</h2><div class="contact-list" id="contactList"></div></section>
+  </div>
+  <div id="view-community" class="page-section nav-page">
+    <section><h2>玩家社区</h2><div class="contact-list" id="groupList"></div></section>
+  </div>
+
 </main>
 
 <footer>© 2026 青衣游戏 · 本站仅作资讯分享，游戏版权归各自厂商所有</footer>
 
-<!-- 返回顶部按钮 -->
 <button id="backToTop" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">↑</button>
+
+<div id="imageModal" class="image-modal" onclick="closeImage()">
+  <img id="modalImg" src="" alt="放大图片">
+</div>
 
 <script>
 let globalData = { games: [], contact: {} };
 let currentFilter = 'all';
+let clickCount = 0;
+let clickTimer = null;
+let currentDetailGameId = null;
 
 function escapeHtml(str) {
   return String(str ?? "").replace(/[&<>"']/g, s => ({
@@ -319,100 +304,205 @@ function renderAvatar(game) {
   return `<div class="avatar-wrap"><div class="avatar-fallback">${initial}</div></div>`;
 }
 
-function showHome() {
-  document.getElementById('view-home').classList.add('active');
-  document.getElementById('view-detail').classList.remove('active');
+function showHome() { showPage('home'); }
+
+function showPage(page, navButton) {
+  ['home','detail','support','community'].forEach(name => {
+    const el = document.getElementById('view-' + name);
+    if (el) el.classList.toggle('active', name === page);
+  });
+  document.querySelectorAll('.main-nav button').forEach(btn => btn.classList.toggle('active', btn.dataset.page === page));
+  if (navButton) navButton.classList.add('active');
   window.scrollTo(0, 0);
+}
+
+// 触发后门的方法（连点头像5次）
+function handleSecretClick(gameId) {
+  clickCount++;
+  if (clickCount === 1) {
+    clickTimer = setTimeout(() => { clickCount = 0; }, 2000); // 2秒内没点满5次就重置
+  }
+  
+  if (clickCount >= 5) {
+    clearTimeout(clickTimer);
+    clickCount = 0;
+    // 显示隐藏的后台按钮
+    const btn = document.getElementById('secretAdminBtn');
+    if (btn) {
+      btn.style.display = 'block';
+    }
+  }
 }
 
 function showDetail(gameId) {
   const game = globalData.games.find(g => g.id === gameId);
   if (!game) return;
+  currentDetailGameId = gameId;
+  clickCount = 0;
+  showPage('detail');
 
-  document.getElementById('view-home').classList.remove('active');
-  document.getElementById('view-detail').classList.add('active');
-  window.scrollTo(0, 0);
-
-  // 1. 渲染游戏简介和截图
   let descHtml = '';
+  const meta = [
+    ['游戏类型', game.typeLabel || (game.type || '').split('/')[0].trim() || '未填写'],
+    ['游戏状态', game.statusLabel || statusText(game.status)],
+    ['运营地区', game.region || '待补充'],
+    ['支持平台', Array.isArray(game.platforms) ? game.platforms.join(' / ') : (game.platforms || '待补充')],
+    ['游戏语言', game.language || '待补充'],
+    ['更新时间', game.updatedAt || '待更新']
+  ];
+  const metaHtml = `<div class="detail-meta-grid">${meta.map(([k,v]) => `<div class="detail-meta-item"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}</div>`;
+
   if (game.longDescription) {
     descHtml += `<div class="section-title">游戏简介</div><div class="game-desc">${escapeHtml(game.longDescription).replace(/\n/g, '<br>')}</div>`;
   }
   if (Array.isArray(game.screenshots) && game.screenshots.length > 0) {
-    const mediaHtml = game.screenshots.map(url => {
-      // 如果是视频链接（比如mp4），用 video 标签；如果是 bilibili 链接，用 iframe；这里简单起见，全用 img 标签
-      return `<img src="${escapeHtml(url)}" alt="游戏截图">`;
-    }).join('');
+    const mediaHtml = game.screenshots.map(url => `<img src="${escapeHtml(url)}" onclick="openImage('${escapeHtml(url)}')" alt="游戏截图">`).join('');
     descHtml += `<div class="section-title">游戏截图</div><div class="media-grid">${mediaHtml}</div>`;
   }
 
-  // 2. 渲染开区时间表
   let scheduleHtml = '';
   if (Array.isArray(game.serverSchedule) && game.serverSchedule.length > 0) {
-    const rows = game.serverSchedule.map(item => `
-      <div class="server-row">
+    const rows = game.serverSchedule.map((item, index) => {
+      const date = item.opensAt ? new Date(item.opensAt) : parseLegacyServerTime(item.time);
+      const now = Date.now();
+      const validDate = date && !Number.isNaN(date.getTime());
+      const opened = validDate && date.getTime() <= now;
+      const status = !validDate ? '时间待确认' : opened ? '已开服' : '即将开放';
+      const cls = !validDate ? 'past' : opened ? 'open' : 'soon';
+      const countdown = validDate && !opened ? `<span class="server-countdown" data-countdown="${date.toISOString()}">计算中…</span>` : '';
+      return `<div class="server-row">
         <span class="server-name">${escapeHtml(item.server)}</span>
-        <span class="server-time">${escapeHtml(item.time)}</span>
-      </div>
-    `).join('');
-    scheduleHtml = `<div class="section-title">开区时间表</div><div class="server-schedule">${rows}</div>`;
-  }
-
-  // 3. 渲染兑换码
-  let codeHtml = '';
-  if (game.redeemCode) {
-    const codeArray = String(game.redeemCode).split(',');
-    codeHtml = codeArray.map(item => {
-      const parts = item.split('|');
-      const code = parts[0].trim();
-      const desc = parts[1] ? parts[1].trim() : '';
-      return `
-        <div class="code-item">
-          <div class="code-text">
-            <span class="code-val">${escapeHtml(code)}</span>
-            ${desc ? `<span class="code-desc">${escapeHtml(desc)}</span>` : ''}
-          </div>
-          <button data-code="${escapeHtml(code)}">复制</button>
-        </div>
-      `;
+        <div class="server-time-wrap"><span class="server-time">${escapeHtml(item.time)}</span><span class="server-status ${cls}">${status}</span>${countdown}</div>
+      </div>`;
     }).join('');
-    codeHtml = `<div class="section-title">游戏兑换码</div><div class="code">${codeHtml}</div>`;
-  } else {
-    codeHtml = `<div class="section-title">游戏兑换码</div><div class="code"><div class="code-item"><span class="code-val" style="color:var(--sub); font-weight:normal;">暂无兑换码</span></div></div>`;
+    scheduleHtml = `<div class="section-title">开服时间表（马来西亚时间 UTC+8）</div><div class="server-schedule">${rows}</div>`;
   }
 
-  // 4. 渲染公告
+  let codes = Array.isArray(game.redeemCodes) ? game.redeemCodes : [];
+  if (!codes.length && game.redeemCode) {
+    codes = String(game.redeemCode).split(',').map(item => {
+      const parts = item.split('|');
+      return {code:(parts[0] || '').trim(), reward:(parts[1] || '').trim(), expiresAt:null, source:'待确认'};
+    });
+  }
+  const codeHtml = codes.length ? codes.map(item => {
+    const expiry = item.expiresAt ? new Date(item.expiresAt) : null;
+    const expired = expiry && !Number.isNaN(expiry.getTime()) && expiry.getTime() < Date.now();
+    const expiryText = expiry && !Number.isNaN(expiry.getTime()) ? `有效期至：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Kuala_Lumpur',hour12:false})}` : '有效期：官方未注明 / 待确认';
+    return `<div class="code-item">
+      <div class="code-text"><span class="code-val">${escapeHtml(item.code)}</span>
+        <span class="code-desc">${escapeHtml(item.reward || '')}</span>
+        <div class="code-meta"><span class="code-expiry ${expiry ? '' : 'unknown'}">${escapeHtml(expiryText)}</span><span class="code-expiry">来源：${escapeHtml(item.source || '待确认')}</span></div>
+      </div>
+      <button data-code="${escapeHtml(item.code)}">复制</button>
+    </div>`;
+  }).join('') : `<div class="code-item"><span class="code-val" style="color:var(--sub);font-weight:normal;">暂无兑换码</span></div>`;
+  const codesSection = `<div class="section-title">游戏兑换码</div><div class="code">${codeHtml}</div>`;
+
   const annList = Array.isArray(game.announcements) ? game.announcements : [];
-  const annHtml = annList.length 
-    ? annList.map(a => `<div class="announcement"><strong>${escapeHtml(a.date)} ${escapeHtml(a.title)}</strong>${escapeHtml(a.content)}</div>`).join("")
+  const annHtml = annList.length
+    ? annList.map(a => `<div class="announcement"><strong>${escapeHtml(a.date)} ${escapeHtml(a.title)}${a.source ? ' · '+escapeHtml(a.source) : ''}</strong>${escapeHtml(a.content)}</div>`).join("")
     : `<div class="empty">暂无公告</div>`;
 
-  // 5. 组装页面
   document.getElementById('detailContent').innerHTML = `
-    <div class="detail-head">
+    <div class="detail-head" onclick="handleSecretClick('${escapeHtml(game.id)}')">
       ${renderAvatar(game)}
-      <div>
-        <h2>${escapeHtml(game.name)}</h2>
-        <div class="meta-tags">
-          <span style="background:#2a2e3d; padding:2px 8px; border-radius:999px;">${escapeHtml(game.type || "未分类")}</span>
-          <span class="score">⭐ ${escapeHtml(game.score ?? "暂无")} 分</span>
-        </div>
+      <div><h2>${escapeHtml(game.name)}</h2>
+        <div class="meta-tags"><span style="background:#2a2e3d;padding:2px 8px;border-radius:999px;">${escapeHtml(game.type || "未分类")}</span>
+        <span class="score">⭐ ${escapeHtml(game.score ?? "暂无")} 分 <small class="detail-score-label">${escapeHtml(game.scoreLabel || '青衣评分')}</small></span></div>
       </div>
     </div>
-
+    ${metaHtml}
     ${descHtml}
     ${scheduleHtml}
-    ${codeHtml}
-
-    <div class="section-title">游戏公告 (${annList.length})</div>
-    ${annHtml}
-
+    ${codesSection}
+    <div class="section-title">游戏公告 (${annList.length})</div>${annHtml}
+    <div class="review-panel">
+      <div class="section-title" style="margin-top:0">玩家体验评分</div>
+      <div id="reviewSummary"></div>
+      <div class="review-stars" id="reviewStars" aria-label="选择评分">
+        ${[1,2,3,4,5].map(n=>`<button type="button" data-star="${n}" aria-label="${n}星">★</button>`).join('')}
+      </div>
+      <textarea id="reviewText" maxlength="300" placeholder="分享你的游戏体验（最多300字）"></textarea>
+      <button class="review-submit" onclick="submitLocalReview('${escapeHtml(game.id)}')">提交本机评价</button>
+      <div class="review-note">免费静态版本：评价仅保存在当前浏览器/设备，不会同步给其他访客，也不会上传服务器。暂不显示为全站玩家评分。</div>
+      <div id="reviewList"></div>
+    </div>
     <div class="detail-links">
       ${linkOrDisabled(game.downloadUrl, "立即下载")}
       ${linkOrDisabled(game.registerUrl, "注册账号", true)}
-      ${linkOrDisabled(game.shopUrl, "进入玩家商城", false, "shop-btn")}
-    </div>
-  `;
+      ${game.shopUrl ? linkOrDisabled(game.shopUrl, "进入玩家商城", false, "shop-btn") : ''}
+      <div id="secretAdminBtn" class="admin-secret-btn" onclick="window.open('http://43.248.191.130:39110/')">⚙️ 进入后台管理</div>
+    </div>`;
+  const secretBtn = document.getElementById('secretAdminBtn');
+  if (secretBtn) secretBtn.style.display = 'none';
+  updateCountdowns();
+  reviewStarsValue = 0;
+  renderLocalReviews(game.id);
+  bindReviewStars();
+}
+
+function statusText(status) {
+  return ({public:'已公测', beta:'内测中', preparing:'准备中', closing:'准备停服/已停服'})[status] || '待确认';
+}
+function parseLegacyServerTime(value) {
+  if (!value) return null;
+  const match = String(value).match(/(\d{1,2})-(\d{1,2})\s+(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const year = new Date().getFullYear();
+  return new Date(`${year}-${match[1].padStart(2,'0')}-${match[2].padStart(2,'0')}T${match[3].padStart(2,'0')}:${match[4]}:00+08:00`);
+}
+function updateCountdowns() {
+  document.querySelectorAll('[data-countdown]').forEach(el => {
+    const target = new Date(el.dataset.countdown).getTime();
+    const diff = target - Date.now();
+    if (diff <= 0) { el.textContent = '即将开放'; return; }
+    const days = Math.floor(diff / 86400000);
+    const hours = Math.floor((diff % 86400000) / 3600000);
+    const mins = Math.floor((diff % 3600000) / 60000);
+    const secs = Math.floor((diff % 60000) / 1000);
+    el.textContent = `倒计时 ${days}天 ${hours}时 ${mins}分 ${secs}秒`;
+  });
+}
+let reviewStarsValue = 0;
+function bindReviewStars() {
+  document.querySelectorAll('#reviewStars button').forEach(btn => btn.addEventListener('click', () => {
+    reviewStarsValue = Number(btn.dataset.star);
+    document.querySelectorAll('#reviewStars button').forEach(b => b.classList.toggle('selected', Number(b.dataset.star) <= reviewStarsValue));
+  }));
+}
+function reviewStorageKey(gameId) { return `qingyi-local-reviews-${gameId}`; }
+function renderLocalReviews(gameId) {
+  const reviews = JSON.parse(localStorage.getItem(reviewStorageKey(gameId)) || '[]');
+  const summary = document.getElementById('reviewSummary');
+  const list = document.getElementById('reviewList');
+  if (summary) summary.textContent = `本机已保存 ${reviews.length} 条评价`;
+  if (list) list.innerHTML = reviews.map(r => `<div class="review-entry"><strong>${'★'.repeat(r.stars)}${'☆'.repeat(5-r.stars)}</strong><div>${escapeHtml(r.text || '未填写文字评价')}</div></div>`).join('');
+}
+function submitLocalReview(gameId) {
+  if (!reviewStarsValue) { alert('请先选择星级'); return; }
+  const text = document.getElementById('reviewText').value.trim();
+  const reviews = JSON.parse(localStorage.getItem(reviewStorageKey(gameId)) || '[]');
+  reviews.unshift({stars:reviewStarsValue,text,createdAt:new Date().toISOString()});
+  localStorage.setItem(reviewStorageKey(gameId), JSON.stringify(reviews.slice(0,20)));
+  reviewStarsValue = 0;
+  document.getElementById('reviewText').value = '';
+  document.querySelectorAll('#reviewStars button').forEach(b=>b.classList.remove('selected'));
+  renderLocalReviews(gameId);
+}
+
+function openImage(src) {
+  const modal = document.getElementById('imageModal');
+  const img = document.getElementById('modalImg');
+  img.src = src;
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeImage() {
+  const modal = document.getElementById('imageModal');
+  modal.style.display = 'none';
+  document.body.style.overflow = '';
 }
 
 function createSmallCard(game) {
@@ -430,31 +520,23 @@ function createSmallCard(game) {
 
 function renderHome() {
   const bestGames = globalData.games.filter(g => g.isBest);
-  document.getElementById('bestCount').textContent = `共 (${bestGames.length}) 款`;
-  document.getElementById('bestGrid').innerHTML = bestGames.length ? bestGames.map(createSmallCard).join("") : `<div class="empty" style="grid-column:1/-1;">暂无年度最佳游戏</div>`;
+  document.getElementById('bestCount').textContent = `共 ${bestGames.length} 款`;
+  document.getElementById('bestGrid').innerHTML = bestGames.length ? bestGames.map(createSmallCard).join("") : `<div class="empty" style="grid-column:1/-1;">暂无编辑精选</div>`;
+  const countEl = document.getElementById('allGameCount'); if (countEl) countEl.textContent = `(${globalData.games.length})`;
   filterHall(currentFilter);
 }
 
 function filterHall(filter) {
   currentFilter = filter;
   document.querySelectorAll('.tab-btn').forEach(btn => { btn.classList.toggle('active', btn.dataset.filter === filter); });
-  handleSearch(); // 结合搜索框
+  handleSearch(); 
 }
 
-// 处理搜索过滤
 function handleSearch() {
   const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
   let list = globalData.games;
-  
-  // 先按分类过滤
-  if (currentFilter !== 'all') {
-    list = list.filter(g => g.status === currentFilter);
-  }
-  // 再按关键字过滤
-  if (keyword) {
-    list = list.filter(g => g.name.toLowerCase().includes(keyword));
-  }
-
+  if (currentFilter !== 'all') list = list.filter(g => g.status === currentFilter);
+  if (keyword) list = list.filter(g => g.name.toLowerCase().includes(keyword));
   document.getElementById('hallGrid').innerHTML = list.length ? list.map(createSmallCard).join("") : `<div class="empty" style="grid-column:1/-1;">没有找到相关游戏</div>`;
 }
 
@@ -507,14 +589,10 @@ function bindCopy() {
   });
 }
 
-// 方向二：滚动显示返回顶部按钮
 window.addEventListener('scroll', () => {
   const btn = document.getElementById('backToTop');
-  if (window.scrollY > 300) {
-    btn.style.display = 'flex';
-  } else {
-    btn.style.display = 'none';
-  }
+  if (window.scrollY > 300) btn.style.display = 'flex';
+  else btn.style.display = 'none';
 });
 
 async function init() {
@@ -535,6 +613,7 @@ async function init() {
 }
 
 init();
+setInterval(updateCountdowns, 1000);
 </script>
 </body>
 </html>

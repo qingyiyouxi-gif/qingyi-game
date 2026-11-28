@@ -2126,6 +2126,7 @@
   <button data-page="announcements" onclick="showPage('announcements', this)">📢 公告</button>
   <button data-page="support" onclick="showPage('support', this)">🛟 游戏售后客服</button>
   <button data-page="community" onclick="showPage('community', this)">💬 玩家社区</button>
+  <button data-page="forum" onclick="showPage('forum', this)">🗨️ 玩家论坛</button>
 </nav>
 
 <main>
@@ -2235,6 +2236,13 @@
     </div>
     <div class="contact-list" id="groupList"></div>
     </div>
+  </section>
+</div>
+
+
+<div id="view-forum" class="page-section nav-page">
+  <section>
+    <h2>🗨️ 玩家论坛</h2>
     <section class="community-forum" aria-label="玩家论坛">
       <div class="community-forum-head"><div><h3>✨ 青衣玩家论坛</h3><div class="community-sub">Bug 反馈 · 游戏建议 · 讨论交流 · 攻略分享 · 游戏动态</div></div><div id="communityAccountState" class="community-status">正在检查登录状态…</div></div>
       <div class="community-toolbar">
@@ -2350,7 +2358,7 @@ function showHome() {
 }
 
 function showPage(page, navButton) {
-  ['home', 'detail', 'support', 'community', 'announcements'].forEach(name => {
+  ['home', 'detail', 'support', 'community', 'forum', 'announcements'].forEach(name => {
     const el = document.getElementById('view-' + name);
     if (el) el.classList.toggle('active', name === page);
   });
@@ -2363,7 +2371,8 @@ function showPage(page, navButton) {
   });
 
   if (navButton) navButton.classList.add('active');
-  if (page === 'community') { refreshCommunityAccount(); loadCommunityPosts(); }
+  if (page === 'community') { refreshCommunityAccount(); }
+  if (page === 'forum') { refreshCommunityAccount(); loadCommunityPosts(); }
 
   window.scrollTo(0, 0);
 }

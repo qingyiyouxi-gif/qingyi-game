@@ -117,27 +117,62 @@
     },
     {
       "id": "games02",
-      "name": "像素英雄",
-      "avatar": "",
-      "type": "卡牌",
+      "name": "仗剑传说国际服",
+      "avatar": "images/zjcs.png",
+      "type": "放置 / 轻冒险",
       "score": 8.0,
-      "status": "beta",
-      "description": "轻松休闲的像素风放置游戏",
+      "status": "public",
+      "description": "异世界轻冒险放置手游，探索坎斯汀大陆，体验轻松养成与多样技能流派。",
       "isBest": false,
-      "longDescription": "",
+      "longDescription": "《杖剑传说》是一款异世界轻冒险放置手游。玩家将踏上魔法与剑交织的“坎斯汀”大陆，体验“睡觉也能变强”的护肝养成，自由探索迷雾地图、搭配超 200 种技能流派，开启轻松又个性的奇幻之旅。\n\n游戏融合了“轻松放置”与“轻度 MMO 社交”玩法，主打战法双职业自由转职与超 200 种技能组合，搭配解放双手的 AI 自走式战斗。在这里，你可以拨开地图迷雾寻宝解谜，也可以在浮空岛小木屋里躺平挂机，与伙伴组队挑战神秘圣兽。\n\n每日签到福利：星之愿×30、传说女神牌×88、时间结晶×2。",
       "screenshots": [],
       "serverSchedule": [],
-      "redeemCode": "",
-      "downloadUrl": "",
-      "registerUrl": "",
-      "shopUrl": "",
+      "serverScheduleNote": "每天北京时间 12:00 和 21:00 开放新区；如有延误或提前，会发布公告通知。",
+      "redeemCode": "VIP111|代金券1888+时间结晶x10, VIP222|奇迹女神牌x88+传说女神牌x188+星之契x88+星之愿x188, VIP333|随机3阶宝石盒x50+随机史诗古遗物碎片x288+随机传说古遗物碎片x188+随机奇迹古遗物碎片x88, VIP444|历战精华x166666+罗拉88万+粗炼石18.8万+粗锻石x8888, VIP555|自选技能碎片箱x188+结缘绳x88",
+      "downloadUrl": "https://zjcs.ylzt.me/ZJCS.html",
+      "registerUrl": "http://shop.zjcsgame.com:22222/shop/game-landing.php?agent=auXhDv",
+      "shopUrl": "http://zjcs.gjfgame.com/shop/register.html?agent=auXhDv",
       "announcements": [],
-      "region": "",
-      "platforms": [],
-      "language": "",
-      "updatedAt": "",
-      "statusLabel": "测试中",
-      "redeemCodes": []
+      "region": "中国",
+      "platforms": [
+        "Android",
+        "iOS"
+      ],
+      "language": "中文",
+      "updatedAt": "2026-11-28",
+      "statusLabel": "已公测",
+      "redeemCodes": [
+        {
+          "code": "VIP111",
+          "reward": "代金券1888+时间结晶×10",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
+        },
+        {
+          "code": "VIP222",
+          "reward": "奇迹女神牌×88+传说女神牌×188+星之契×88+星之愿×188",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
+        },
+        {
+          "code": "VIP333",
+          "reward": "随机3阶宝石盒×50+随机史诗古遗物碎片×288+随机传说古遗物碎片×188+随机奇迹古遗物碎片×88",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
+        },
+        {
+          "code": "VIP444",
+          "reward": "历战精华×166666+罗拉88万+粗炼石18.8万+粗锻石×8888",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
+        },
+        {
+          "code": "VIP555",
+          "reward": "自选技能碎片箱×188+结缘绳×88",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
+        }
+      ]
     }
   ]
 }

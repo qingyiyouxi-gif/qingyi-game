@@ -2104,6 +2104,107 @@ img{max-width:100%}
   .community-post-images img{max-width:100%;height:auto;object-fit:contain}
 }
 
+
+
+/* ===== 手机端专项修复：品牌栏、账号菜单、版本设定与兑换码 ===== */
+@media (max-width: 650px) {
+  .brand-header {
+    box-sizing: border-box;
+    min-height: 0 !important;
+    height: auto;
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: center !important;
+    align-items: center;
+    gap: 5px 9px !important;
+    padding: 12px 12px 10px !important;
+  }
+  .brand-header .brand-logo {
+    flex: 0 0 48px;
+    width: 48px !important;
+    height: 48px !important;
+  }
+  .brand-header h1 {
+    flex: 0 1 auto;
+    margin: 0;
+    font-size: 21px !important;
+    line-height: 1.25;
+    letter-spacing: 1px !important;
+    white-space: nowrap;
+  }
+  .brand-header::after { display: none !important; }
+  .global-account {
+    position: static !important;
+    transform: none !important;
+    inset: auto !important;
+    flex: 1 0 100%;
+    width: 100%;
+    justify-content: center;
+    gap: 8px !important;
+    margin: 5px 0 0;
+  }
+  .global-account button { min-height: 40px; padding: 8px 14px !important; font-size: 13px !important; }
+  .global-account .global-user { max-width: min(230px, calc(100vw - 36px)) !important; }
+  .global-user-name { max-width: min(150px, calc(100vw - 130px)) !important; }
+
+  #globalUserMenu {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    width: max-content;
+    max-width: calc(100vw - 24px) !important;
+    max-height: calc(100dvh - 24px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+  }
+  #globalUserMenu button { min-height: 42px; white-space: normal; }
+
+  .version-settings-modal,
+  .redeem-codes-modal {
+    box-sizing: border-box;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+    align-items: center;
+    overflow: hidden;
+  }
+  .version-settings-dialog,
+  .redeem-codes-dialog {
+    box-sizing: border-box;
+    width: 100% !important;
+    max-width: 100%;
+    max-height: 88dvh !important;
+    min-width: 0;
+    padding: 14px !important;
+    margin: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .version-settings-dialog-title,
+  .redeem-codes-dialog-title {
+    font-size: 17px !important;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .version-setting-card { box-sizing: border-box; min-width: 0; padding: 12px !important; }
+  .version-setting-card h4 { font-size: 14px; overflow-wrap: anywhere; }
+  .version-setting-content,
+  .version-setting-note,
+  .version-setting-list,
+  .redeem-codes-dialog .code,
+  .redeem-codes-dialog .code-item,
+  .redeem-codes-dialog .code-val,
+  .redeem-codes-dialog .exclusive-code-warning {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .redeem-trigger { box-sizing: border-box; gap: 8px; padding: 13px 12px; font-size: 14px; }
+  .redeem-trigger small { line-height: 1.5; overflow-wrap: anywhere; }
+  .redeem-codes-dialog .copy-all-codes,
+  .redeem-codes-dialog button { max-width: 100%; white-space: normal; }
+}
+
 </style>
 </head>
 <body>
@@ -2715,7 +2816,27 @@ function openAccountModal(mode='login'){
 function closeAccountModal(){document.getElementById('accountModal')?.classList.remove('open');}
 function switchAccountModal(){openAccountModal(accountModalMode==='login'?'register':'login');}
 function submitAccountModal(){if(accountModalMode==='register') registerReviewAccount(); else loginReviewAccount();}
-function toggleGlobalUserMenu(){const m=document.getElementById('globalUserMenu');if(m)m.style.display=m.style.display==='block'?'none':'block';}
+function toggleGlobalUserMenu(){
+  const m=document.getElementById('globalUserMenu');
+  const btn=document.getElementById('globalUserBtn');
+  if(!m||!btn)return;
+  if(m.style.display==='block'){m.style.display='none';return;}
+  const rect=btn.getBoundingClientRect();
+  const gap=8;
+  const right=Math.max(12,window.innerWidth-rect.right);
+  m.style.position='fixed';
+  m.style.right=right+'px';
+  m.style.left='auto';
+  m.style.top=Math.min(rect.bottom+gap,window.innerHeight-120)+'px';
+  m.style.width='max-content';
+  m.style.maxWidth='min(280px, calc(100vw - 24px))';
+  m.style.maxHeight='calc(100dvh - '+Math.ceil(rect.bottom+gap+12)+'px)';
+  m.style.overflowY='auto';
+  m.style.boxSizing='border-box';
+  m.style.display='block';
+}
+window.addEventListener('resize',()=>{const m=document.getElementById('globalUserMenu');if(m&&m.style.display==='block')m.style.display='none';});
+window.addEventListener('scroll',()=>{const m=document.getElementById('globalUserMenu');if(m&&m.style.display==='block')m.style.display='none';},{passive:true});
 
 async function refreshReviewUser() {
   if (!qySupabase) { reviewStatus('Supabase SDK 加载失败，请刷新页面后重试。', true); return; }
@@ -3709,6 +3830,7 @@ function closeAvatarCropper(){const el=document.getElementById('qyAvatarCropOver
 
 
 
+<script>
 /* ===== 青衣游戏基础体验优化：统一非阻塞提示与图片加载 ===== */
 (function qyInstallExperienceHelpers(){
   function ensureToastRegion(){
@@ -3744,6 +3866,8 @@ function closeAvatarCropper(){const el=document.getElementById('qyAvatarCropOver
     observer.observe(document.body,{childList:true,subtree:true});
   }
 })();
+
+</script>
 
 </body>
 </html>

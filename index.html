@@ -2147,6 +2147,7 @@ function showDetail(gameId) {
     descHtml += `<div class="section-title">游戏简介</div><div class="game-desc">${escapeHtml(game.longDescription).replace(/\n/g, '<br>')}</div>`;
   }
 
+  let versionSettingsHtml = '';
   if (Array.isArray(game.versionSettings) && game.versionSettings.length > 0) {
     const versionBlocks = game.versionSettings.map(section => {
       const items = Array.isArray(section.items)
@@ -2163,7 +2164,7 @@ function showDetail(gameId) {
         ${content}${items}${note}
       </section>`;
     }).join('');
-    descHtml += `<div class="section-title">📘 版本设定</div><div class="version-settings">${versionBlocks}</div>`;
+    versionSettingsHtml = `<div class="section-title">📘 版本设定</div><div class="version-settings">${versionBlocks}</div>`;
   }
 
 
@@ -2260,6 +2261,7 @@ function showDetail(gameId) {
     ${metaHtml}
     ${descHtml}
     ${scheduleHtml}
+    ${versionSettingsHtml}
     ${codesSection}
 
     <div class="detail-links">

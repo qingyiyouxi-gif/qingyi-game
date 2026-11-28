@@ -200,6 +200,124 @@
     text-shadow: 0 2px 4px rgba(0,0,0,0.5);
   }
 
+  /* 首页最新公告栏 */
+  .latest-announcement {
+    margin: 4px 0 34px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: linear-gradient(110deg, rgba(34, 48, 78, .88), rgba(26, 29, 39, .88));
+    border: 1px solid rgba(108,140,255,.32);
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+    backdrop-filter: blur(12px);
+    cursor: pointer;
+    text-align: left;
+    color: var(--text);
+    width: 100%;
+    transition: border-color .2s, transform .2s, box-shadow .2s;
+  }
+
+  .latest-announcement:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 10px 28px rgba(108,140,255,.16);
+  }
+
+  .latest-announcement-icon {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    color: var(--gold);
+    background: rgba(255,212,121,.12);
+    font-size: 20px;
+  }
+
+  .latest-announcement-main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .latest-announcement-heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+
+  .latest-announcement-label {
+    color: var(--gold);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .latest-announcement-date {
+    color: var(--sub);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .latest-announcement-title {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 600;
+    color: #e9edff;
+  }
+
+  .latest-announcement-content {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--sub);
+    font-size: 12px;
+    margin-top: 2px;
+  }
+
+  .latest-announcement-more {
+    color: var(--accent);
+    font-size: 12px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .latest-announcement.empty-state {
+    cursor: default;
+    opacity: .8;
+  }
+
+  .latest-announcement.empty-state:hover {
+    transform: none;
+    border-color: rgba(108,140,255,.32);
+    box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  }
+
+  @media(max-width:600px) {
+    .latest-announcement {
+      padding: 12px;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+    .latest-announcement-icon {
+      width: 36px;
+      height: 36px;
+      flex-basis: 36px;
+      font-size: 17px;
+    }
+    .latest-announcement-more {
+      font-size: 11px;
+    }
+  }
+
   .search-box {
     width: 100%;
     max-width: 400px;
@@ -947,6 +1065,7 @@
 
 <nav class="main-nav" aria-label="主导航">
   <button class="active" data-page="home" onclick="showPage('home', this)">首页</button>
+  <button data-page="announcements" onclick="showPage('announcements', this)">公告</button>
   <button data-page="support" onclick="showPage('support', this)">游戏售后客服</button>
   <button data-page="community" onclick="showPage('community', this)">玩家社区</button>
 </nav>
@@ -961,40 +1080,84 @@
       <div class="small-grid" id="bestGrid"></div>
     </section>
 
+    <!-- 首页最新公告栏：自动轮播最新公告，点击进入公告页面 -->
+    <button id="latestAnnouncementBar" class="latest-announcement" type="button" onclick="showPage('announcements')">
+      <span class="latest-announcement-icon">📢</span>
+      <span class="latest-announcement-main">
+        <span class="latest-announcement-heading">
+          <span class="latest-announcement-label">最新公告</span>
+          <span class="latest-announcement-date" id="latestAnnouncementDate"></span>
+        </span>
+        <span class="latest-announcement-title" id="latestAnnouncementTitle">公告加载中...</span>
+        <span class="latest-announcement-content" id="latestAnnouncementContent">点击查看全部公告</span>
+      </span>
+      <span class="latest-announcement-more">查看全部 ›</span>
+    </button>
+
     <section>
       <h2>游戏大厅</h2>
       <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜索游戏名字..." oninput="handleSearch()">
 
-      <div class="tabs" id="tabsContainer">
-        <button class="tab-btn active" data-filter="all">所有游戏 <span id="allGameCount">(0)</span></button>
-        <button class="tab-btn" data-filter="public">已公测游戏</button>
-        <button class="tab-btn" data-filter="beta">内测中游戏</button>
-        <button class="tab-btn" data-filter="preparing">准备中游戏</button>
-        <button class="tab-btn" data-filter="closing">准备停服/已停服</button>
-      </div>
+
+<div class="tabs" id="tabsContainer">
+  <button class="tab-btn active" data-filter="all">
+    所有游戏 <span id="allGameCount">(0)</span>
+  </button>
+  <button class="tab-btn" data-filter="public">
+    已公测游戏 <span id="publicGameCount">(0)</span>
+  </button>
+  <button class="tab-btn" data-filter="beta">
+    内测中游戏 <span id="betaGameCount">(0)</span>
+  </button>
+  <button class="tab-btn" data-filter="preparing">
+    准备中游戏 <span id="preparingGameCount">(0)</span>
+  </button>
+  <button class="tab-btn" data-filter="closing">
+    准备停服/已停服 <span id="closingGameCount">(0)</span>
+  </button>
+</div>
 
       <div class="small-grid" id="hallGrid"></div>
     </section>
   </div>
 
-  <div id="view-detail" class="page-section">
-    <button class="back-btn" onclick="showHome()">← 返回游戏大厅</button>
-    <div class="detail-card" id="detailContent"></div>
-  </div>
 
-  <div id="view-support" class="page-section nav-page">
-    <section>
-      <h2>游戏售后客服</h2>
-      <div class="contact-list" id="contactList"></div>
-    </section>
-  </div>
+<div id="view-detail" class="page-section">
+  <button class="back-btn" onclick="showHome()">← 返回游戏大厅</button>
+  <div class="detail-card" id="detailContent"></div>
+</div>
 
-  <div id="view-community" class="page-section nav-page">
-    <section>
-      <h2>玩家社区</h2>
-      <div class="contact-list" id="groupList"></div>
-    </section>
-  </div>
+<div id="view-support" class="page-section nav-page">
+  <section>
+    <h2>游戏售后客服</h2>
+    <div class="contact-list" id="contactList"></div>
+  </section>
+</div>
+
+<div id="view-community" class="page-section nav-page">
+  <section>
+    <h2>玩家社区</h2>
+    <div class="contact-list" id="groupList"></div>
+  </section>
+</div>
+
+<div id="view-announcements" class="page-section nav-page">
+  <section>
+    <h2>全站公告</h2>
+    <div class="tabs" id="announcementTabs">
+      <button class="tab-btn active" type="button" data-ann-filter="全部">全部 <span id="annCountAll">(0)</span></button>
+      <button class="tab-btn" type="button" data-ann-filter="公告">公告 <span id="annCountNotice">(0)</span></button>
+      <button class="tab-btn" type="button" data-ann-filter="活动">活动 <span id="annCountActivity">(0)</span></button>
+      <button class="tab-btn" type="button" data-ann-filter="更新">更新 <span id="annCountUpdate">(0)</span></button>
+      <button class="tab-btn" type="button" data-ann-filter="维护">维护 <span id="annCountMaintenance">(0)</span></button>
+      <button class="tab-btn" type="button" data-ann-filter="攻略">攻略 <span id="annCountGuide">(0)</span></button>
+    </div>
+    <div id="announcementList">
+      <p class="empty">公告加载中...</p>
+    </div>
+  </section>
+</div>
+
 </main>
 
 <footer>© 2026 青衣游戏 · 本站仅作资讯分享，游戏版权归各自厂商所有</footer>
@@ -1049,7 +1212,7 @@ function showHome() {
 }
 
 function showPage(page, navButton) {
-  ['home', 'detail', 'support', 'community'].forEach(name => {
+  ['home', 'detail', 'support', 'community', 'announcements'].forEach(name => {
     const el = document.getElementById('view-' + name);
     if (el) el.classList.toggle('active', name === page);
   });
@@ -1159,7 +1322,6 @@ function showDetail(gameId) {
 
   const codeHtml = codes.length ? codes.map(item => {
     const expiry = item.expiresAt ? new Date(item.expiresAt) : null;
-    const expired = expiry && !Number.isNaN(expiry.getTime()) && expiry.getTime() < Date.now();
 
     const expiryText = expiry && !Number.isNaN(expiry.getTime())
       ? `有效期至：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
@@ -1180,12 +1342,6 @@ function showDetail(gameId) {
 
   const codesSection = `<div class="section-title">游戏兑换码</div><div class="code">${codeHtml}</div>`;
 
-  const annList = Array.isArray(game.announcements) ? game.announcements : [];
-
-  const annHtml = annList.length
-    ? annList.map(a => `<div class="announcement"><strong>${escapeHtml(a.date)} ${escapeHtml(a.title)}${a.source ? ' · '+escapeHtml(a.source) : ''}</strong>${escapeHtml(a.content)}</div>`).join("")
-    : `<div class="empty">暂无公告</div>`;
-
   document.getElementById('detailContent').innerHTML = `
     <div class="detail-head">
       ${renderAvatar(game, true)}
@@ -1201,9 +1357,6 @@ function showDetail(gameId) {
     ${descHtml}
     ${scheduleHtml}
     ${codesSection}
-
-    <div class="section-title">游戏公告 (${annList.length})</div>
-    ${annHtml}
 
     <div class="detail-links">
       ${linkOrDisabled(game.downloadUrl, "立即下载")}
@@ -1295,11 +1448,20 @@ function renderHome() {
     ? bestGames.map(createSmallCard).join("")
     : `<div class="empty" style="grid-column:1/-1;">暂无编辑精选</div>`;
 
-  const countEl = document.getElementById('allGameCount');
 
-  if (countEl) {
-    countEl.textContent = `(${globalData.games.length})`;
-  }
+const counts = {
+  all: globalData.games.length,
+  public: globalData.games.filter(g => g.status === 'public').length,
+  beta: globalData.games.filter(g => g.status === 'beta').length,
+  preparing: globalData.games.filter(g => g.status === 'preparing').length,
+  closing: globalData.games.filter(g => g.status === 'closing').length
+};
+
+document.getElementById('allGameCount').textContent = `(${counts.all})`;
+document.getElementById('publicGameCount').textContent = `(${counts.public})`;
+document.getElementById('betaGameCount').textContent = `(${counts.beta})`;
+document.getElementById('preparingGameCount').textContent = `(${counts.preparing})`;
+document.getElementById('closingGameCount').textContent = `(${counts.closing})`;
 
   filterHall(currentFilter);
 }
@@ -1333,9 +1495,16 @@ function handleSearch() {
 }
 
 document.getElementById('tabsContainer').addEventListener('click', (e) => {
-  if (e.target.classList.contains('tab-btn')) {
-    filterHall(e.target.dataset.filter);
+  const button = e.target.closest('.tab-btn');
+  if (button) {
+    filterHall(button.dataset.filter);
   }
+});
+
+// 公告分类按钮事件（点击按钮文字或数量均可触发）
+document.getElementById("announcementTabs").addEventListener("click", (e) => {
+  const button = e.target.closest("button[data-ann-filter]");
+  if (button) filterAnnouncements(button.dataset.annFilter);
 });
 
 function renderContact(contact) {
@@ -1393,6 +1562,133 @@ function renderTicker(items) {
   track.innerHTML = text + text;
 }
 
+// 首页最新公告轮播
+let latestAnnouncementIndex = 0;
+let latestAnnouncementItems = [];
+
+function collectAllAnnouncements() {
+  const items = [];
+  const games = Array.isArray(globalData.games) ? globalData.games : [];
+  const categories = ["公告", "活动", "更新", "维护", "攻略"];
+
+  games.forEach(game => {
+    const list = Array.isArray(game.announcements) ? game.announcements : [];
+    list.forEach(item => {
+      let category = String(item.category || item.type || "公告").trim();
+      if (!categories.includes(category)) category = "公告";
+
+      items.push({
+        gameName: game.name || "未知游戏",
+        date: item.date || "日期待定",
+        title: item.title || "未命名公告",
+        content: item.content || "",
+        category
+      });
+    });
+  });
+
+  items.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return items;
+}
+
+function renderLatestAnnouncement() {
+  const bar = document.getElementById("latestAnnouncementBar");
+  const dateEl = document.getElementById("latestAnnouncementDate");
+  const titleEl = document.getElementById("latestAnnouncementTitle");
+  const contentEl = document.getElementById("latestAnnouncementContent");
+
+  if (!bar || !dateEl || !titleEl || !contentEl) return;
+
+  latestAnnouncementItems = collectAllAnnouncements();
+
+  if (!latestAnnouncementItems.length) {
+    bar.classList.add("empty-state");
+    bar.disabled = true;
+    dateEl.textContent = "";
+    titleEl.textContent = "目前暂无公告";
+    contentEl.textContent = "有新公告时会在这里显示";
+    return;
+  }
+
+  bar.classList.remove("empty-state");
+  bar.disabled = false;
+
+  const item = latestAnnouncementItems[latestAnnouncementIndex % latestAnnouncementItems.length];
+  dateEl.textContent = item.date;
+  titleEl.textContent = `[${item.category}] ${item.title}`;
+  contentEl.textContent = item.content || `所属游戏：${item.gameName}`;
+}
+
+function startLatestAnnouncementRotation() {
+  renderLatestAnnouncement();
+  setInterval(() => {
+    if (latestAnnouncementItems.length > 1) {
+      latestAnnouncementIndex = (latestAnnouncementIndex + 1) % latestAnnouncementItems.length;
+      renderLatestAnnouncement();
+    }
+  }, 5000);
+}
+
+// 公告分类筛选状态
+let currentAnnouncementFilter = "全部";
+
+// 汇总所有游戏公告，并按分类显示数量及内容
+function renderAnnouncements() {
+  const container = document.getElementById("announcementList");
+  if (!container) return;
+
+  const announcements = collectAllAnnouncements();
+
+  const countMap = {
+    "全部": announcements.length,
+    "公告": announcements.filter(item => item.category === "公告").length,
+    "活动": announcements.filter(item => item.category === "活动").length,
+    "更新": announcements.filter(item => item.category === "更新").length,
+    "维护": announcements.filter(item => item.category === "维护").length,
+    "攻略": announcements.filter(item => item.category === "攻略").length
+  };
+
+  const countIds = {
+    "全部": "annCountAll",
+    "公告": "annCountNotice",
+    "活动": "annCountActivity",
+    "更新": "annCountUpdate",
+    "维护": "annCountMaintenance",
+    "攻略": "annCountGuide"
+  };
+
+  Object.entries(countIds).forEach(([category, id]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = `(${countMap[category]})`;
+  });
+
+  const visibleAnnouncements = currentAnnouncementFilter === "全部"
+    ? announcements
+    : announcements.filter(item => item.category === currentAnnouncementFilter);
+
+  container.innerHTML = visibleAnnouncements.length
+    ? visibleAnnouncements.map(item => `
+        <div class="announcement">
+          <strong>${escapeHtml(item.date)}　${escapeHtml(item.title)}</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;color:var(--accent);font-size:12px;margin-bottom:6px;">
+            <span>所属游戏：${escapeHtml(item.gameName)}</span>
+            <span>分类：${escapeHtml(item.category)}</span>
+          </div>
+          <div>${escapeHtml(item.content).replace(/\n/g, "<br>")}</div>
+          ${item.source ? `<div style="margin-top:6px;font-size:11px;color:var(--sub);">来源：${escapeHtml(item.source)}</div>` : ""}
+        </div>
+      `).join("")
+    : '<div class="empty">该分类目前暂无公告</div>';
+}
+
+function filterAnnouncements(category) {
+  currentAnnouncementFilter = category;
+  document.querySelectorAll("#announcementTabs .tab-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.annFilter === category);
+  });
+  renderAnnouncements();
+}
+
 function bindCopy() {
   document.addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-code], button[data-copy]");
@@ -1445,9 +1741,14 @@ async function init() {
 
     document.title = `${data.siteName || "青衣游戏"} - 游戏资讯分享站`;
 
+    // 确保游戏数据格式正确，避免数据缺失时影响页面渲染
+    if (!Array.isArray(globalData.games)) globalData.games = [];
+
     renderTicker(data.ticker);
     renderContact(data.contact || {});
     renderHome();
+    renderAnnouncements();
+    startLatestAnnouncementRotation();
 
   } catch (err) {
     document.getElementById("tickerTrack").innerHTML = "<span>数据加载失败，请检查 data.json</span>";

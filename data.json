@@ -39,17 +39,19 @@
         }
       ],
       "redeemCode": "WJDR666|寒冬之星x888888+钻石x488800, WJDR777|24小时通用加速x30+1小时通用加速x188, WJDR888|1K安全资源箱x10000+100K统帅经验+高级迁城x5, WJDR999|3代英雄各一个+英雄装备幸运宝箱x488+黄金钥匙x488+白银钥匙x188, WJDR168|城堡外观（蟠龙献瑞）+行军外观（祥云瑞兽）, WJDR188|祥龙贺岁头像框+新年焰火铭牌, BC003|补偿兑换码 寒冬之星x188800, GEJ999|感恩节礼包码 寒冬之星x88888+钻石x888888+七种大药各一个",
-      "downloadUrl": "https://down.66cp.uk/TULX",
+      "downloadUrl": "https://down.66cp.uk/qKHh",
       "registerUrl": "http://43.248.191.130:39110/register?agent=qingyi",
       "shopUrl": "http://43.248.191.130:39100/play/",
       "announcements": [
         {
           "date": "2026-11-28",
+          "category": "公告",
           "title": "青衣游戏网站",
           "content": "游戏已经公测可正常游玩！"
         },
         {
           "date": "2026-11-28",
+          "category": "公告",
           "title": "测试公告功能",
           "content": "公告功能测试中！"
         }
@@ -113,31 +115,29 @@
         }
       ]
     },
-    
-{
-  "id": "games02",
-  "name": "像素英雄",
-  "avatar": "",
-  "type": "卡牌",
-  "score": 8.0,
-  "status": "beta",
-  "description": "轻松休闲的像素风放置游戏",
-  "isBest": false,
-  "longDescription": "",
-  "screenshots": [],
-  "serverSchedule": [],
-  "redeemCode": "",
-  "downloadUrl": "",
-  "registerUrl": "",
-  "shopUrl": "",
-  "announcements": [],
-  "region": "",
-  "platforms": [],
-  "language": "",
-  "updatedAt": "",
-  "statusLabel": "测试中",
-  "redeemCodes": []
-}
-
+    {
+      "id": "games02",
+      "name": "像素英雄",
+      "avatar": "",
+      "type": "卡牌",
+      "score": 8.0,
+      "status": "beta",
+      "description": "轻松休闲的像素风放置游戏",
+      "isBest": false,
+      "longDescription": "",
+      "screenshots": [],
+      "serverSchedule": [],
+      "redeemCode": "",
+      "downloadUrl": "",
+      "registerUrl": "",
+      "shopUrl": "",
+      "announcements": [],
+      "region": "",
+      "platforms": [],
+      "language": "",
+      "updatedAt": "",
+      "statusLabel": "测试中",
+      "redeemCodes": []
+    }
   ]
 }

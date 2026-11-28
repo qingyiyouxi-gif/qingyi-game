@@ -3,7 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!-- SEO 优化 -->
 <title>青衣游戏 - 游戏资讯分享站</title>
+<meta name="description" content="青衣游戏为您提供最新最全的游戏资讯、年度最佳游戏推荐、游戏测评、下载链接及专属兑换码。找游戏，就上青衣游戏！" />
+<meta name="keywords" content="青衣游戏,游戏资讯,游戏下载,游戏兑换码,游戏测评,无尽冬日" />
+
 <style>
   :root {
     --bg: #0f1117;
@@ -12,6 +16,7 @@
     --sub: #9aa0b4;
     --accent: #6c8cff;
     --border: #2a2e3d;
+    --gold: #ffd479;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   
@@ -54,7 +59,7 @@
 
   .ticker {
     overflow: hidden; white-space: nowrap; background: rgba(20, 23, 34, 0.8);
-    border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 14px; color: #ffd479; backdrop-filter: blur(5px);
+    border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 14px; color: var(--gold); backdrop-filter: blur(5px);
   }
   .ticker-track { display: inline-block; padding-left: 100%; animation: scroll 22s linear infinite; }
   .ticker-track span { margin-right: 60px; }
@@ -71,6 +76,15 @@
     font-size: 20px; margin-bottom: 14px; padding-left: 10px; border-left: 4px solid var(--accent);
     display: flex; align-items: center; justify-content: space-between; text-shadow: 0 2px 4px rgba(0,0,0,0.5);
   }
+
+  /* 方向四：搜索框 */
+  .search-box {
+    width: 100%; max-width: 400px; margin-bottom: 20px; padding: 10px 16px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); font-size: 14px; outline: none; backdrop-filter: blur(10px);
+    transition: border-color 0.2s;
+  }
+  .search-box:focus { border-color: var(--accent); box-shadow: 0 0 10px rgba(108,140,255,0.2); }
 
   .small-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
   .small-card {
@@ -111,23 +125,26 @@
   .detail-head { display: flex; gap: 20px; align-items: center; margin-bottom: 20px; }
   .detail-head .avatar-wrap { width: 80px; height: 80px; border-radius: 16px; }
   .detail-head h2 { border: none; padding: 0; font-size: 24px; display: block; }
-  .meta-tags { display: flex; gap: 8px; margin-top: 8px; font-size: 13px; }
+  .meta-tags { display: flex; gap: 8px; margin-top: 8px; font-size: 13px; flex-wrap: wrap; }
   .score {
     display: inline-flex; align-items: center; gap: 4px; background: rgba(255, 212, 121, .12);
-    color: #ffd479; padding: 2px 8px; border-radius: 999px; font-weight: 600;
+    color: var(--gold); padding: 2px 8px; border-radius: 999px; font-weight: 600;
   }
   
   .section-title { font-size: 15px; color: var(--sub); margin-bottom: 8px; margin-top: 24px; border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
   
-  /* 兑换码样式 */
+  /* 游戏简介与截图 */
+  .game-desc { font-size: 14px; color: #c9d2ff; line-height: 1.7; background: rgba(13, 15, 22, 0.5); padding: 12px; border-radius: 8px;}
+  .media-grid { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: thin;}
+  .media-grid img, .media-grid iframe { height: 160px; border-radius: 8px; border: 1px solid var(--border); object-fit: cover;}
+  .media-grid iframe { width: 280px; }
+
+  /* 兑换码 */
   .code {
     background: rgba(13, 15, 22, 0.8); border: 1px dashed #3a4057; border-radius: 8px; padding: 10px 14px;
     font-size: 14px; display: flex; flex-direction: column; gap: 12px;
   }
-  .code-item { 
-    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
-    border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px;
-  }
+  .code-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 12px; }
   .code-item:last-child { border-bottom: none; padding-bottom: 0; }
   .code-text { display: flex; flex-direction: column; gap: 6px; }
   .code-val { color: #8ef0b0; font-family: monospace; letter-spacing: 1px; font-weight: bold; font-size: 15px; }
@@ -135,7 +152,7 @@
   .code button { background: rgba(108, 140, 255, 0.1); color: var(--accent); border: 1px solid rgba(108, 140, 255, 0.3); border-radius: 6px; cursor: pointer; font-size: 13px; flex-shrink: 0; padding: 4px 12px; transition: all 0.2s; }
   .code button:hover { background: var(--accent); color: #fff; }
 
-  /* 开区时间表样式 */
+  /* 开区时间表 */
   .server-schedule {
     background: rgba(13, 15, 22, 0.8); border: 1px solid var(--border); border-radius: 8px;
     padding: 10px 14px; display: flex; flex-direction: column; gap: 8px;
@@ -145,22 +162,32 @@
   .server-name { color: #c9d2ff; font-weight: 500; }
   .server-time { color: #8ef0b0; font-family: monospace; }
 
+  /* 公告 */
   .announcement {
     font-size: 13px; color: var(--sub); background: rgba(18, 21, 30, 0.8);
     border-radius: 8px; padding: 12px; margin-bottom: 8px; border-left: 2px solid var(--border);
   }
   .announcement strong { color: #c9d2ff; display: block; margin-bottom: 4px; }
 
-  .detail-links { display: flex; gap: 12px; margin-top: 24px; }
+  /* 底部按钮区 */
+  .detail-links { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
   .detail-links a {
-    flex: 1; text-align: center; padding: 12px 0; border-radius: 10px;
+    flex: 1; text-align: center; padding: 12px 0; border-radius: 10px; min-width: 120px;
     font-size: 15px; text-decoration: none; color: #fff; background: var(--accent); transition: opacity .2s, box-shadow .2s;
   }
   .detail-links a:hover { opacity: .85; box-shadow: 0 0 15px rgba(108, 140, 255, 0.4); }
   .detail-links a.alt { background: #2f3547; }
   .detail-links a.disabled { background: #2a2e3d; color: #666; pointer-events: none; box-shadow: none; }
+  
+  /* 玩家商城按钮专属样式 */
+  .detail-links a.shop-btn {
+    background: rgba(255, 212, 121, 0.1);
+    color: var(--gold);
+    border: 1px solid var(--gold);
+  }
+  .detail-links a.shop-btn:hover { background: var(--gold); color: #000; box-shadow: 0 0 15px rgba(255, 212, 121, 0.4); }
 
-  /* 联系方式及交流群样式 */
+  /* 客服与交流群 */
   .contact-list { display: flex; flex-direction: column; gap: 12px; max-width: 400px; }
   .contact-item {
     background: var(--card); border: 1px solid var(--border); border-radius: 12px;
@@ -169,8 +196,6 @@
   }
   .contact-item .label { color: var(--sub); font-size: 13px; margin-right: 8px; }
   .contact-item button { background: transparent; color: var(--accent); border: none; cursor: pointer; font-size: 12px; }
-  
-  /* 交流群图标颜色点缀 */
   .tag-wechat { color: #07c160; font-weight: bold; }
   .tag-qq { color: #12b7f5; font-weight: bold; }
   .tag-discord { color: #5865F2; font-weight: bold; }
@@ -180,6 +205,30 @@
   footer {
     text-align: center; padding: 24px 16px 40px; color: var(--sub); font-size: 12px; border-top: 1px solid var(--border);
     background: rgba(15, 17, 23, 0.8); backdrop-filter: blur(5px); position: relative; z-index: 1;
+  }
+
+  /* 方向二：返回顶部按钮 */
+  #backToTop {
+    display: none; position: fixed; bottom: 30px; right: 30px; z-index: 99;
+    background: var(--card); color: var(--accent); border: 1px solid var(--border);
+    width: 44px; height: 44px; border-radius: 50%; font-size: 20px;
+    cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.5); transition: all 0.3s;
+    backdrop-filter: blur(10px); align-items: center; justify-content: center;
+  }
+  #backToTop:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* 方向三：手机端适配 */
+  @media (max-width: 600px) {
+    header h1 { font-size: 24px; }
+    .small-grid { grid-template-columns: 1fr; }
+    .detail-card { padding: 16px; }
+    .detail-head { flex-direction: column; text-align: center; gap: 10px; }
+    .meta-tags { justify-content: center; }
+    .tabs { justify-content: center; }
+    .detail-links { flex-direction: column; }
+    .media-grid img, .media-grid iframe { height: 120px; }
+    .media-grid iframe { width: 220px; }
+    #backToTop { bottom: 20px; right: 20px; width: 40px; height: 40px; }
   }
 </style>
 </head>
@@ -209,6 +258,9 @@
 
     <section>
       <h2>游戏大厅</h2>
+      <!-- 搜索框 -->
+      <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜索游戏名字..." oninput="handleSearch()">
+      
       <div class="tabs" id="tabsContainer">
         <button class="tab-btn active" data-filter="all">所有游戏</button>
         <button class="tab-btn" data-filter="public">已公测游戏</button>
@@ -219,11 +271,9 @@
       <div class="small-grid" id="hallGrid"></div>
     </section>
 
-    <!-- 客服与交流群模块 -->
     <section>
       <h2>客服售后联系方式</h2>
       <div class="contact-list" id="contactList" style="margin-bottom: 30px;"></div>
-
       <h2>玩家交流群</h2>
       <div class="contact-list" id="groupList"></div>
     </section>
@@ -237,6 +287,9 @@
 
 <footer>© 2026 青衣游戏 · 本站仅作资讯分享，游戏版权归各自厂商所有</footer>
 
+<!-- 返回顶部按钮 -->
+<button id="backToTop" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">↑</button>
+
 <script>
 let globalData = { games: [], contact: {} };
 let currentFilter = 'all';
@@ -247,9 +300,9 @@ function escapeHtml(str) {
   }[s]));
 }
 
-function linkOrDisabled(url, text, alt = false) {
-  if (url) return `<a class="${alt ? "alt" : ""}" href="${escapeHtml(url)}" target="_blank" rel="noopener">${text}</a>`;
-  return `<a class="disabled">${text}（暂无）</a>`;
+function linkOrDisabled(url, text, alt = false, extraClass = '') {
+  if (url) return `<a class="${alt ? "alt" : ""} ${extraClass}" href="${escapeHtml(url)}" target="_blank" rel="noopener">${text}</a>`;
+  return `<a class="disabled ${extraClass}">${text}（暂无）</a>`;
 }
 
 function renderAvatar(game) {
@@ -280,6 +333,20 @@ function showDetail(gameId) {
   document.getElementById('view-detail').classList.add('active');
   window.scrollTo(0, 0);
 
+  // 1. 渲染游戏简介和截图
+  let descHtml = '';
+  if (game.longDescription) {
+    descHtml += `<div class="section-title">游戏简介</div><div class="game-desc">${escapeHtml(game.longDescription).replace(/\n/g, '<br>')}</div>`;
+  }
+  if (Array.isArray(game.screenshots) && game.screenshots.length > 0) {
+    const mediaHtml = game.screenshots.map(url => {
+      // 如果是视频链接（比如mp4），用 video 标签；如果是 bilibili 链接，用 iframe；这里简单起见，全用 img 标签
+      return `<img src="${escapeHtml(url)}" alt="游戏截图">`;
+    }).join('');
+    descHtml += `<div class="section-title">游戏截图</div><div class="media-grid">${mediaHtml}</div>`;
+  }
+
+  // 2. 渲染开区时间表
   let scheduleHtml = '';
   if (Array.isArray(game.serverSchedule) && game.serverSchedule.length > 0) {
     const rows = game.serverSchedule.map(item => `
@@ -288,12 +355,10 @@ function showDetail(gameId) {
         <span class="server-time">${escapeHtml(item.time)}</span>
       </div>
     `).join('');
-    scheduleHtml = `
-      <div class="section-title">开区时间表</div>
-      <div class="server-schedule">${rows}</div>
-    `;
+    scheduleHtml = `<div class="section-title">开区时间表</div><div class="server-schedule">${rows}</div>`;
   }
 
+  // 3. 渲染兑换码
   let codeHtml = '';
   if (game.redeemCode) {
     const codeArray = String(game.redeemCode).split(',');
@@ -316,11 +381,13 @@ function showDetail(gameId) {
     codeHtml = `<div class="section-title">游戏兑换码</div><div class="code"><div class="code-item"><span class="code-val" style="color:var(--sub); font-weight:normal;">暂无兑换码</span></div></div>`;
   }
 
+  // 4. 渲染公告
   const annList = Array.isArray(game.announcements) ? game.announcements : [];
   const annHtml = annList.length 
     ? annList.map(a => `<div class="announcement"><strong>${escapeHtml(a.date)} ${escapeHtml(a.title)}</strong>${escapeHtml(a.content)}</div>`).join("")
     : `<div class="empty">暂无公告</div>`;
 
+  // 5. 组装页面
   document.getElementById('detailContent').innerHTML = `
     <div class="detail-head">
       ${renderAvatar(game)}
@@ -333,6 +400,7 @@ function showDetail(gameId) {
       </div>
     </div>
 
+    ${descHtml}
     ${scheduleHtml}
     ${codeHtml}
 
@@ -342,6 +410,7 @@ function showDetail(gameId) {
     <div class="detail-links">
       ${linkOrDisabled(game.downloadUrl, "立即下载")}
       ${linkOrDisabled(game.registerUrl, "注册账号", true)}
+      ${linkOrDisabled(game.shopUrl, "进入玩家商城", false, "shop-btn")}
     </div>
   `;
 }
@@ -369,18 +438,31 @@ function renderHome() {
 function filterHall(filter) {
   currentFilter = filter;
   document.querySelectorAll('.tab-btn').forEach(btn => { btn.classList.toggle('active', btn.dataset.filter === filter); });
+  handleSearch(); // 结合搜索框
+}
+
+// 处理搜索过滤
+function handleSearch() {
+  const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
   let list = globalData.games;
-  if (filter !== 'all') list = list.filter(g => g.status === filter);
-  document.getElementById('hallGrid').innerHTML = list.length ? list.map(createSmallCard).join("") : `<div class="empty" style="grid-column:1/-1;">该分类下暂无游戏</div>`;
+  
+  // 先按分类过滤
+  if (currentFilter !== 'all') {
+    list = list.filter(g => g.status === currentFilter);
+  }
+  // 再按关键字过滤
+  if (keyword) {
+    list = list.filter(g => g.name.toLowerCase().includes(keyword));
+  }
+
+  document.getElementById('hallGrid').innerHTML = list.length ? list.map(createSmallCard).join("") : `<div class="empty" style="grid-column:1/-1;">没有找到相关游戏</div>`;
 }
 
 document.getElementById('tabsContainer').addEventListener('click', (e) => {
   if (e.target.classList.contains('tab-btn')) filterHall(e.target.dataset.filter);
 });
 
-// 渲染客服与玩家群
 function renderContact(contact) {
-  // 客服
   const contactEl = document.getElementById("contactList");
   const contactRows = [["QQ", contact.qq], ["微信", contact.wechat], ["邮箱", contact.email], ["服务时间", contact.hours]].filter(([, v]) => v);
   contactEl.innerHTML = contactRows.map(([k, v]) => `
@@ -390,7 +472,6 @@ function renderContact(contact) {
     </div>
   `).join("") || `<p class="empty">暂无客服联系方式</p>`;
 
-  // 玩家交流群
   const groupEl = document.getElementById("groupList");
   const groupRows = [
     { label: "微信", value: contact.groupWechat, class: "tag-wechat" },
@@ -400,10 +481,7 @@ function renderContact(contact) {
 
   groupEl.innerHTML = groupRows.length ? groupRows.map(item => `
     <div class="contact-item">
-      <div>
-        <span class="${item.class}">${item.label}：</span>
-        <span>${escapeHtml(item.value)}</span>
-      </div>
+      <div><span class="${item.class}">${item.label}：</span><span>${escapeHtml(item.value)}</span></div>
       <button data-copy="${escapeHtml(item.value)}">复制</button>
     </div>
   `).join("") : `<p class="empty">暂无交流群信息</p>`;
@@ -428,6 +506,16 @@ function bindCopy() {
     } catch { alert("复制失败，请手动复制：" + textToCopy); }
   });
 }
+
+// 方向二：滚动显示返回顶部按钮
+window.addEventListener('scroll', () => {
+  const btn = document.getElementById('backToTop');
+  if (window.scrollY > 300) {
+    btn.style.display = 'flex';
+  } else {
+    btn.style.display = 'none';
+  }
+});
 
 async function init() {
   bindCopy();

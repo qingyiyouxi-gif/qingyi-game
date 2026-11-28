@@ -1264,6 +1264,25 @@
     border-radius: 11px;
   }
   .section-title { color: #a9bad5; border-bottom-color: rgba(128,160,210,.18); }
+  .announcement-filter-toolbar {
+    display:flex; align-items:center; flex-wrap:wrap; gap:10px 14px;
+    margin:16px 0 14px; padding:14px 16px; border-radius:16px;
+    background:linear-gradient(120deg,rgba(167,139,255,.13),rgba(114,237,255,.08));
+    border:1px solid rgba(190,165,255,.24);
+  }
+  .announcement-filter-toolbar label { color:#e8dcff; font-weight:700; }
+  .announcement-filter-toolbar select {
+    min-width:220px; max-width:100%; padding:10px 38px 10px 13px;
+    border-radius:11px; color:#f7f1ff; background:#211936;
+    border:1px solid rgba(190,165,255,.45); outline:none; font:inherit;
+  }
+  .announcement-filter-toolbar select option { background:#211936; color:#fff; }
+  .announcement-filter-hint { color:#b9accf; font-size:12px; }
+  @media(max-width:600px) {
+    .announcement-filter-toolbar { align-items:stretch; flex-direction:column; }
+    .announcement-filter-toolbar select { width:100%; min-width:0; }
+  }
+
   /* 公告列表：放大字号、强化发布时间与标题层级 */
   .announcement {
     background: rgba(18, 31, 52, .90);
@@ -1809,6 +1828,13 @@
 <div id="view-announcements" class="page-section nav-page">
   <section>
     <h2>全站公告</h2>
+    <div class="announcement-filter-toolbar">
+      <label for="announcementGameFilter">按游戏筛选</label>
+      <select id="announcementGameFilter" aria-label="选择游戏查看公告">
+        <option value="全部">全部游戏</option>
+      </select>
+      <span class="announcement-filter-hint">选择游戏后，仅显示该游戏发布的公告</span>
+    </div>
     <div class="tabs" id="announcementTabs">
       <button class="tab-btn active" type="button" data-ann-filter="全部">全部 <span id="annCountAll">(0)</span></button>
       <button class="tab-btn" type="button" data-ann-filter="公告">公告 <span id="annCountNotice">(0)</span></button>
@@ -2188,6 +2214,15 @@ document.getElementById("announcementTabs").addEventListener("click", (e) => {
   if (button) filterAnnouncements(button.dataset.annFilter);
 });
 
+// 公告游戏筛选
+const announcementGameFilter = document.getElementById("announcementGameFilter");
+if (announcementGameFilter) {
+  announcementGameFilter.addEventListener("change", () => {
+    currentAnnouncementGameFilter = announcementGameFilter.value;
+    renderAnnouncements();
+  });
+}
+
 function renderContact(contact) {
   const contactEl = document.getElementById("contactList");
   const isAvailable = value => value && String(value).trim() && String(value).trim() !== "暂无";
@@ -2334,21 +2369,36 @@ function startLatestAnnouncementRotation() {
 
 // 公告分类筛选状态
 let currentAnnouncementFilter = "全部";
+let currentAnnouncementGameFilter = "全部";
 
-// 汇总所有游戏公告，并按分类显示数量及内容
+// 汇总所有游戏公告，并按游戏及分类筛选
 function renderAnnouncements() {
   const container = document.getElementById("announcementList");
   if (!container) return;
 
   const announcements = collectAllAnnouncements();
+  const gameSelect = document.getElementById("announcementGameFilter");
+  if (gameSelect) {
+    const currentValue = currentAnnouncementGameFilter;
+    const gameNames = [...new Set(announcements.map(item => item.gameName))].sort((a, b) => a.localeCompare(b, "zh-CN"));
+    gameSelect.innerHTML = '<option value="全部">全部游戏</option>' + gameNames.map(name =>
+      `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`
+    ).join("");
+    gameSelect.value = gameNames.includes(currentValue) ? currentValue : "全部";
+    currentAnnouncementGameFilter = gameSelect.value;
+  }
+
+  const gameFilteredAnnouncements = currentAnnouncementGameFilter === "全部"
+    ? announcements
+    : announcements.filter(item => item.gameName === currentAnnouncementGameFilter);
 
   const countMap = {
-    "全部": announcements.length,
-    "公告": announcements.filter(item => item.category === "公告").length,
-    "活动": announcements.filter(item => item.category === "活动").length,
-    "更新": announcements.filter(item => item.category === "更新").length,
-    "维护": announcements.filter(item => item.category === "维护").length,
-    "攻略": announcements.filter(item => item.category === "攻略").length
+    "全部": gameFilteredAnnouncements.length,
+    "公告": gameFilteredAnnouncements.filter(item => item.category === "公告").length,
+    "活动": gameFilteredAnnouncements.filter(item => item.category === "活动").length,
+    "更新": gameFilteredAnnouncements.filter(item => item.category === "更新").length,
+    "维护": gameFilteredAnnouncements.filter(item => item.category === "维护").length,
+    "攻略": gameFilteredAnnouncements.filter(item => item.category === "攻略").length
   };
 
   const countIds = {
@@ -2366,8 +2416,8 @@ function renderAnnouncements() {
   });
 
   const visibleAnnouncements = currentAnnouncementFilter === "全部"
-    ? announcements
-    : announcements.filter(item => item.category === currentAnnouncementFilter);
+    ? gameFilteredAnnouncements
+    : gameFilteredAnnouncements.filter(item => item.category === currentAnnouncementFilter);
 
   container.innerHTML = visibleAnnouncements.length
     ? visibleAnnouncements.map(item => `
@@ -2383,7 +2433,7 @@ function renderAnnouncements() {
           ${item.source ? `<div class="announcement-source">来源：${escapeHtml(item.source)}</div>` : ""}
         </div>
       `).join("")
-    : '<div class="empty">该分类目前暂无公告</div>';
+    : '<div class="empty">该游戏／分类目前暂无公告</div>';
 }
 
 function filterAnnouncements(category) {

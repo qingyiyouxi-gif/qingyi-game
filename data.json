@@ -132,6 +132,7 @@
       "downloadUrl": "https://zjcs.ylzt.me/ZJCS.html",
       "registerUrl": "http://shop.zjcsgame.com:22222/shop/game-landing.php?agent=auXhDv",
       "shopUrl": "http://zjcs.gjfgame.com/shop/register.html?agent=auXhDv",
+      "adminUrl": "http://zjcs.gjfgame.com/daili.php",
       "announcements": [],
       "region": "中国",
       "platforms": [
@@ -173,6 +174,106 @@
           "source": "公测福利"
         }
       ]
+    },
+    {
+      "id": "games03",
+      "name": "王者之弈",
+      "avatar": "images/wzzy.png",
+      "type": "放置",
+      "score": 8.0,
+      "status": "public",
+      "description": "《王者之弈》是一款Q版国风放置自走棋手游，召集后羿、貂蝉等经典英雄化身棋子，通过羁绊搭配与排兵布阵开启三分钟一局的策略对决！",
+      "isBest": false,
+      "longDescription": "《王者之弈》是一款融合了放置挂机与自走棋核心玩法的Q版国风策略手游。当熟悉的英雄们化身棋盘弈子，方寸之间便成了全新的智谋战场。在游戏中，你将召集后羿、貂蝉、韩信、马超等经典角色组建专属阵容，在瞬息万变的对战中粉碎暗影阴谋。",
+      "screenshots": [],
+      "serverSchedule": [
+        {
+          "server": "15区",
+          "time": "2026-11-27 15:00",
+          "opensAt": "2026-11-27T15:00:00+08:00"
+        },
+        {
+          "server": "16区",
+          "time": "2026-11-28 15:00",
+          "opensAt": "2026-11-28T15:00:00+08:00"
+        }
+      ],
+      "redeemCode": "WZ666|代金券x500+自选神话英雄x50+自选传奇英雄x100+招募令x200+银两x50万+体力x200, WZ888|代金券x1000+体力x500",
+      "downloadUrl": "https://s.a8l.uk/rnXP",
+      "registerUrl": "http://sdk.wzwzoo.com:9700/register?promo=CVBB48AX",
+      "shopUrl": "http://sdk.wzwzoo.com:9700",
+      "adminUrl": "http://cp.wzwzoo.com:9700",
+      "announcements": [],
+      "region": "中国",
+      "platforms": [
+        "Android",
+        "iOS",
+        "H5"
+      ],
+      "language": "中文",
+      "updatedAt": "2026-11-28",
+      "statusLabel": "已公测",
+      "redeemCodes": [
+        {
+          "code": "WZ666",
+          "reward": "代金券×500、自选神话英雄×50、自选传奇英雄×100、招募令×200、银两×50万、体力×200",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
+        },
+        {
+          "code": "WZ888",
+          "reward": "代金券×1000、体力×500",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
+        }
+      ]
+    },
+    {
+      "id": "games04",
+      "name": "全境守卫",
+      "avatar": "images/qjsw.jpg",
+      "type": "策略塔防",
+      "score": 8.0,
+      "status": "public",
+      "description": "《全境守卫》是一款融合策略建造、肉鸽卡牌抉择与即时战斗的创新塔防手游。白天争分夺秒搭建兵营与炮塔规划防线，黑夜亲率将领与大军冲锋杀敌！每局随机三选一卡牌构筑专属流派，更支持好友联机开黑，守卫人类最后的王国！",
+      "isBest": false,
+      "longDescription": "在这片被黑暗侵蚀的中世纪大陆上，你将化身守护人类最后王国的君主，肩负起抵御无尽怪物狂潮的重任！《全境守卫》打破传统塔防边界，将“策略建造、肉鸽卡牌抉择、模拟经营与即时战斗”巧妙融合，带来攻守一体的爽快体验：\n\n- **昼夜双循环，攻守一体**。白天利用有限资源规划防线，升级主城、搭建兵营并架设固定炮塔；黑夜降临时化身战场指挥官，率领将领与士兵主动出击，在炮火掩护下撕碎敌阵。\n- **肉鸽卡牌抉择，流派千变万化**。每次升级均可从三张随机卡牌中定制王国发展方向——无论是强化兵种附魔、解锁奇幻建筑，还是触发扭转战局的战场奇迹，每一局都能玩出全新套路。\n- **英雄养成与四人小队推图**。招募并培养多位特色将领，搭配步兵、骑兵、炮兵等多元兵种，组建你的专属王牌军团，应对草原、沙漠、雪地等多变地形与随机首领挑战。\n- **联合作战，好友开黑守卫**。支持多人合作模式，可与好友组队或随机匹配盟友，协同布防、共抗强敌。",
+      "screenshots": [],
+      "serverSchedule": [
+        {
+          "server": "最新区",
+          "time": "2026-11-21 12:00",
+          "opensAt": "2026-11-21T12:00:00+08:00"
+        }
+      ],
+      "redeemCode": "VIP666|代金券x1111+体力x2000+金币50000+钻石8888, VIP777|代金券x5000",
+      "downloadUrl": "https://xgame7.ru/qj/qj.htm",
+      "registerUrl": "https://ht.xgame7.ru/gm/#/register?code=AGAA6193F0040F",
+      "shopUrl": "https://ht.xgame7.ru/gm/#/center",
+      "announcements": [],
+      "region": "中国",
+      "platforms": [
+        "Android",
+        "iOS"
+      ],
+      "language": "中文",
+      "updatedAt": "2026-11-28",
+      "statusLabel": "已公测",
+      "redeemCodes": [
+        {
+          "code": "VIP666",
+          "reward": "代金券×1111、体力×2000、金币50000、钻石8888",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
+        },
+        {
+          "code": "VIP777",
+          "reward": "代金券×5000",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
+        }
+      ],
+      "adminUrl": "https://ht.xgame7.ru/gm/#/login"
     }
   ]
 }

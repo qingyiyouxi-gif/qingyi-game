@@ -2084,6 +2084,26 @@
 /* 头像裁剪弹窗 */
 .qy-avatar-crop-overlay{position:fixed;inset:0;z-index:10050;background:rgba(3,7,18,.86);display:flex;align-items:center;justify-content:center;padding:16px}.qy-avatar-crop-dialog{width:min(100%,440px);background:#111a34;border:1px solid #526493;border-radius:18px;padding:18px;color:#edf2ff;box-shadow:0 20px 70px #0009}.qy-avatar-crop-stage{width: min( min(78vw, 320px), 100%);height:min( min(78vw, 320px), 100%);aspect-ratio:1;position:relative;overflow:hidden;margin:14px auto;border-radius:14px;background:#080e20;touch-action:none;cursor:grab}.qy-avatar-crop-stage:active{cursor:grabbing}.qy-avatar-crop-stage img{position:absolute;max-width:none;max-height:none;user-select:none;pointer-events:none}.qy-avatar-crop-mask{position:absolute;inset:0;border:2px solid #91aaff;box-shadow:0 0 0 999px rgba(0,0,0,.28);pointer-events:none;border-radius:50%}.qy-avatar-crop-controls{display:grid;gap:9px}.qy-avatar-crop-controls label{display:flex;justify-content:space-between;gap:10px;font-size:.9rem;color:#c8d5f5}.qy-avatar-crop-controls input{width:100%}.qy-avatar-crop-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:15px}.qy-avatar-crop-tip{font-size:.82rem;color:#aebce0;text-align:center}
 
+
+
+/* ===== 青衣游戏基础体验优化：通知提示、移动端触控与焦点可见性 ===== */
+.qy-toast-region{position:fixed;z-index:100500;top:calc(16px + env(safe-area-inset-top));right:16px;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 28px));pointer-events:none}
+.qy-toast{display:flex;align-items:flex-start;gap:10px;padding:13px 15px;border:1px solid rgba(151,165,255,.35);border-radius:14px;background:rgba(20,22,48,.96);color:#f5f5ff;box-shadow:0 12px 36px rgba(0,0,0,.34);font-size:14px;line-height:1.55;overflow-wrap:anywhere;backdrop-filter:blur(14px);animation:qyToastIn .2s ease-out}
+.qy-toast::before{content:'✦';color:#aebaff;font-size:17px;line-height:1.2}
+.qy-toast.qy-toast-leave{opacity:0;transform:translateY(-6px);transition:opacity .18s,transform .18s}
+@keyframes qyToastIn{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:translateY(0)}}
+:where(button,a,input,select,textarea,[role="button"]):focus-visible{outline:2px solid #aebaff!important;outline-offset:3px!important}
+img{max-width:100%}
+@media(max-width:650px){
+  .qy-toast-region{top:calc(10px + env(safe-area-inset-top));right:10px;width:calc(100vw - 20px)}
+  .main-nav{display:flex;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;gap:7px;padding:9px 12px;white-space:nowrap}
+  .main-nav>button{flex:0 0 auto;min-height:44px;white-space:nowrap}
+  .community-toolbar{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+  .community-toolbar input,.community-toolbar select{width:100%;min-width:0;min-height:44px;box-sizing:border-box}
+  .community-btn,.community-toolbar button{min-height:42px}
+  .community-post-images img{max-width:100%;height:auto;object-fit:contain}
+}
+
 </style>
 </head>
 <body>
@@ -2374,7 +2394,16 @@ function showHome() {
   showPage('home');
 }
 
-function showPage(page, navButton) {
+function showPage(page, navButton, updateAddress = true) {
+  const routablePages = ['home', 'support', 'community', 'forum', 'profile', 'announcements'];
+  if (!['home', 'detail', 'support', 'community', 'forum', 'profile', 'announcements'].includes(page)) page = 'home';
+  // 用 URL hash 记住当前主页面，刷新后仍停留在原页面。
+  // detail 需要具体游戏 ID，无法仅凭页面名称恢复，因此不写入 detail。
+  if (updateAddress && routablePages.includes(page)) {
+    const nextHash = '#' + page;
+    if (window.location.hash !== nextHash) history.replaceState(null, '', nextHash);
+  }
+
   ['home', 'detail', 'support', 'community', 'forum', 'profile', 'announcements'].forEach(name => {
     const el = document.getElementById('view-' + name);
     if (el) el.classList.toggle('active', name === page);
@@ -3609,6 +3638,14 @@ window.addEventListener('scroll', () => {
   }
 });
 
+// 浏览器前进/后退或刷新时，根据 URL hash 恢复主导航页面。
+const QY_ROUTABLE_PAGES = ['home', 'support', 'community', 'forum', 'profile', 'announcements'];
+function restoreQYPageFromAddress() {
+  const page = (window.location.hash || '').replace(/^#/, '');
+  if (QY_ROUTABLE_PAGES.includes(page)) showPage(page, null, false);
+}
+window.addEventListener('hashchange', restoreQYPageFromAddress);
+
 async function init() {
   bindCopy();
 
@@ -3634,6 +3671,8 @@ async function init() {
     renderAnnouncements();
     initCommunityGameFilter();
     startLatestAnnouncementRotation();
+    // 页面内容初始化完成后再恢复上次所在的主导航页面。
+    restoreQYPageFromAddress();
 
   } catch (err) {
     document.getElementById("tickerTrack").innerHTML = "<span>数据加载失败，请检查 data.json</span>";
@@ -3667,6 +3706,44 @@ function updateAvatarCropImage(){const s=avatarCropState;if(!s)return;const el=d
 function confirmAvatarCrop(){const s=avatarCropState;if(!s)return;const scale=s.base*s.zoom,w=s.img.naturalWidth*scale,h=s.img.naturalHeight*scale,left=(s.size-w)/2+s.dx,top=(s.size-h)/2+s.dy;const sx=Math.max(0,-left/scale),sy=Math.max(0,-top/scale),sw=s.size/scale,sh=s.size/scale;const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(s.img,sx,sy,sw,sh,0,0,512,512);canvas.toBlob(blob=>{if(!blob){alert('头像裁剪失败，请重试');return;}avatarCropBlob=blob;const status=document.getElementById('qyProfileEditStatus');if(status)status.textContent='头像已裁剪，点击「保存资料」即可上传。';const input=document.getElementById('qyProfileAvatar');if(input){let preview=document.getElementById('qyAvatarCropPreview');if(!preview){preview=document.createElement('img');preview.id='qyAvatarCropPreview';preview.style.cssText='width:64px;height:64px;border-radius:50%;object-fit:cover;border:2px solid #7187ce';input.parentElement.appendChild(preview);}preview.src=URL.createObjectURL(blob);}closeAvatarCropper();},'image/jpeg',.9);}
 function closeAvatarCropper(){const el=document.getElementById('qyAvatarCropOverlay');if(el)el.remove();if(avatarCropState?.url)URL.revokeObjectURL(avatarCropState.url);avatarCropState=null;}
 </script>
+
+
+
+/* ===== 青衣游戏基础体验优化：统一非阻塞提示与图片加载 ===== */
+(function qyInstallExperienceHelpers(){
+  function ensureToastRegion(){
+    let region=document.getElementById('qyToastRegion');
+    if(!region){region=document.createElement('div');region.id='qyToastRegion';region.className='qy-toast-region';region.setAttribute('aria-live','polite');region.setAttribute('aria-atomic','false');document.body.appendChild(region);}
+    return region;
+  }
+  // 将原有 alert 提示统一改为非阻塞 Toast；原有提示内容和业务判断保持不变。
+  window.alert=function(message){
+    const region=ensureToastRegion();
+    const toast=document.createElement('div');toast.className='qy-toast';
+    toast.setAttribute('role','status');toast.textContent=String(message??'');
+    region.appendChild(toast);
+    while(region.children.length>4)region.removeChild(region.firstElementChild);
+    const remove=()=>{if(!toast.isConnected)return;toast.classList.add('qy-toast-leave');setTimeout(()=>toast.remove(),200);};
+    const duration=Math.min(9000,Math.max(3200,String(message??'').length*55));
+    setTimeout(remove,duration);
+  };
+  function prepareImage(img){
+    if(!(img instanceof HTMLImageElement))return;
+    if(img.id==='modalImg'||img.id==='qyAvatarCropImage'||img.classList.contains('brand-logo'))return;
+    if(!img.hasAttribute('loading'))img.loading='lazy';
+    if(!img.hasAttribute('decoding'))img.decoding='async';
+  }
+  document.querySelectorAll('img').forEach(prepareImage);
+  // 论坛内容、公告等动态插入的图片也应用延迟加载，不改变图片地址或业务逻辑。
+  if('MutationObserver' in window){
+    const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{
+      if(node.nodeType!==1)return;
+      if(node.matches?.('img'))prepareImage(node);
+      node.querySelectorAll?.('img').forEach(prepareImage);
+    })));
+    observer.observe(document.body,{childList:true,subtree:true});
+  }
+})();
 
 </body>
 </html>

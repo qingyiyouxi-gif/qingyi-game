@@ -2672,6 +2672,12 @@ async function refreshReviewUser() {
     area.querySelector('p').textContent = reviewUser
       ? `已登录：${reviewUser.email}（${displayName || '尚未设置昵称'}）`
       : '使用电邮注册并完成邮箱验证后，即可为这款游戏评分和发表评论。';
+    // 同步更新评分区下方的状态提示，避免保留 HTML 初始的“尚未登录”
+    const authStatus = document.getElementById('reviewAuthStatus');
+    if (authStatus) {
+      authStatus.textContent = reviewUser ? '账号状态：已登录' : '尚未登录';
+      authStatus.style.color = reviewUser ? '#9dccff' : '';
+    }
     const nameInput = document.getElementById('reviewDisplayName');
     if (nameInput) nameInput.style.display = reviewUser ? 'none' : '';
     const emailInput = document.getElementById('reviewEmail');

@@ -520,6 +520,19 @@
     }
   }
 
+
+  /* 游戏详情页：最新活动 / 新区公告快捷入口 */
+  .detail-latest-announcement { display:flex; align-items:center; gap:12px; width:100%; margin:16px 0 18px; padding:13px 15px; border:1px solid rgba(111,178,255,.34); border-radius:14px; color:#eef6ff; text-align:left; cursor:pointer; background:linear-gradient(110deg,rgba(28,91,139,.46),rgba(75,55,126,.42)); box-shadow:0 8px 22px rgba(4,12,35,.18); transition:transform .18s ease,border-color .18s ease,background .18s ease; }
+  .detail-latest-announcement:hover { transform:translateY(-1px); border-color:rgba(139,202,255,.72); background:linear-gradient(110deg,rgba(34,112,165,.56),rgba(92,65,151,.5)); }
+  .detail-latest-announcement[hidden] { display:none !important; }
+  .detail-announcement-icon { display:grid; place-items:center; flex:0 0 38px; width:38px; height:38px; border-radius:11px; background:rgba(126,184,255,.16); font-size:20px; }
+  .detail-announcement-main { display:flex; flex:1; min-width:0; flex-direction:column; gap:2px; }
+  .detail-announcement-kicker { color:#9dccff; font-size:11px; font-weight:800; letter-spacing:.5px; }
+  .detail-announcement-title { overflow:hidden; color:#fff; font-size:14px; font-weight:850; text-overflow:ellipsis; white-space:nowrap; }
+  .detail-announcement-summary { overflow:hidden; color:#c4d5ed; font-size:12px; text-overflow:ellipsis; white-space:nowrap; }
+  .detail-announcement-arrow { flex:0 0 auto; color:#c6e4ff; font-size:23px; font-weight:900; }
+  @media(max-width:600px) { .detail-latest-announcement { gap:9px; margin:13px 0 15px; padding:11px; } .detail-announcement-icon { flex-basis:34px; width:34px; height:34px; } .detail-announcement-title { font-size:13px; } .detail-announcement-summary { font-size:11px; } }
+
   .detail-card {
     background: var(--card);
     border: 1px solid var(--border);
@@ -1386,6 +1399,15 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  .announcement-media-stack { display:block; margin:14px 0 16px; overflow:hidden; border-radius:15px; border:1px solid rgba(145,190,255,.24); box-shadow:0 12px 32px rgba(0,0,0,.22); background:#0b1930; }
+  .announcement-banner { display:block; width:100%; height:clamp(145px, 24vw, 260px); object-fit:cover; object-position:center 55%; }
+  .announcement-rich-content { padding:16px 18px; border:1px solid rgba(111,151,255,.18); border-radius:14px; background:linear-gradient(145deg,rgba(28,43,75,.62),rgba(17,27,51,.72)); }
+  .announcement-code-panel { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:14px 0 4px; padding:14px 16px; border:1px solid rgba(255,190,92,.42); border-radius:12px; background:linear-gradient(110deg,rgba(105,67,28,.28),rgba(54,42,67,.36)); }
+  .announcement-code-label { color:#ffdc9a; font-size:13px; font-weight:750; }
+  .announcement-code-value { color:#fff0c8; font-size:22px; font-weight:900; letter-spacing:3px; }
+  .announcement-copy-code { border:1px solid rgba(255,205,125,.58); border-radius:9px; padding:8px 14px; color:#fff0c8; background:rgba(160,105,36,.25); font:inherit; font-weight:800; cursor:pointer; white-space:nowrap; }
+  .announcement-copy-code:hover { background:rgba(190,130,48,.38); border-color:#ffd58b; }
+  @media (max-width:600px) { .announcement-media-stack { margin:12px 0 14px; border-radius:11px; } .announcement-banner { height:150px; } .announcement-rich-content { padding:13px; } .announcement-code-panel { padding:12px; } .announcement-code-value { font-size:20px; } }
   .announcement-source {
     margin-top: 9px;
     color: #9eafca;
@@ -2273,6 +2295,31 @@ function handleSecretClick(gameId) {
   }
 }
 
+function getLatestGameAnnouncement(game) {
+  const list = Array.isArray(game.announcements) ? game.announcements : [];
+  if (!list.length) return null;
+  const timeValue = value => /^\d{2}:\d{2}$/.test(value || '') ? value : '00:00';
+  return [...list].sort((a, b) => {
+    const ta = Date.parse(`${a.date || '1970-01-01'}T${timeValue(a.publishTime)}:00+08:00`);
+    const tb = Date.parse(`${b.date || '1970-01-01'}T${timeValue(b.publishTime)}:00+08:00`);
+    return (Number.isFinite(tb) ? tb : 0) - (Number.isFinite(ta) ? ta : 0);
+  })[0];
+}
+
+function openGameAnnouncements(gameId) {
+  const game = globalData.games.find(item => item.id === gameId);
+  if (!game) return;
+  currentAnnouncementGameFilter = game.name || '全部';
+  currentAnnouncementFilter = '全部';
+  const select = document.getElementById('announcementGameFilter');
+  if (select) select.value = currentAnnouncementGameFilter;
+  document.querySelectorAll('#announcementTabs .tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.annFilter === '全部');
+  });
+  showPage('announcements');
+  renderAnnouncements();
+}
+
 function showDetail(gameId) {
   const game = globalData.games.find(g => g.id === gameId);
   if (!game) return;
@@ -2294,6 +2341,20 @@ function showDetail(gameId) {
   ];
 
   const metaHtml = `<div class="detail-meta-grid">${meta.map(([k,v]) => `<div class="detail-meta-item"><span>${escapeHtml(k)}</span><strong>${escapeHtml(v)}</strong></div>`).join('')}</div>`;
+  const latestGameAnnouncement = getLatestGameAnnouncement(game);
+  let latestAnnouncementHtml = '';
+  if (latestGameAnnouncement) {
+    const annTitle = latestGameAnnouncement.title || '查看最新公告';
+    const annText = String(latestGameAnnouncement.content || '').replace(/\s+/g, ' ').trim();
+    const annSummary = annText.length > 66 ? `${annText.slice(0, 66)}…` : (annText || '点击查看活动详情与新区信息');
+    const isNewServer = /新区|开区|开服|新服/.test(`${annTitle} ${annText}`);
+    const kicker = isNewServer ? '🆕 最新新区公告' : latestGameAnnouncement.category === '活动' ? '🎉 最新活动公告' : '📢 最新游戏公告';
+    latestAnnouncementHtml = `<button type="button" class="detail-latest-announcement" onclick="openGameAnnouncements('${escapeHtml(game.id)}')" aria-label="查看${escapeHtml(game.name)}最新公告">
+      <span class="detail-announcement-icon">${isNewServer ? '🆕' : latestGameAnnouncement.category === '活动' ? '🎉' : '📢'}</span>
+      <span class="detail-announcement-main"><span class="detail-announcement-kicker">${kicker}</span><span class="detail-announcement-title">${escapeHtml(annTitle)}</span><span class="detail-announcement-summary">${escapeHtml(annSummary)}</span></span>
+      <span class="detail-announcement-arrow" aria-hidden="true">›</span>
+    </button>`;
+  }
 
   if (game.longDescription) {
     descHtml += `<div class="section-title">游戏简介</div><div class="game-desc">${escapeHtml(game.longDescription).replace(/\n/g, '<br>')}</div>`;
@@ -2428,6 +2489,7 @@ function showDetail(gameId) {
     </div>
 
     ${metaHtml}
+    ${latestAnnouncementHtml}
     ${descHtml}
     ${scheduleHtml}
     ${versionSettingsHtml}
@@ -2768,6 +2830,8 @@ function collectAllAnnouncements() {
         title: item.title || "未命名公告",
         content: item.content || "",
         source: item.source || "",
+        bannerImages: Array.isArray(item.bannerImages) ? item.bannerImages : [],
+        redeemCodes: Array.isArray(item.redeemCodes) ? item.redeemCodes : [],
         category,
         // 记录原始添加顺序：同一天发布时，后添加的公告视为更新
         originalOrder: items.length
@@ -2897,7 +2961,11 @@ function renderAnnouncements() {
             <span>所属游戏：${escapeHtml(item.gameName)}</span>
             <span>分类：${escapeHtml(item.category)}</span>
           </div>
-          <div class="announcement-content">${escapeHtml(item.content).replace(/\n/g, "<br>")}</div>
+          ${Array.isArray(item.bannerImages) && item.bannerImages.length ? `<div class="announcement-media-stack">${item.bannerImages.map(src => `<img class="announcement-banner" src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}宣传图" loading="lazy">`).join("")}</div>` : ""}
+          <div class="announcement-rich-content">
+            <div class="announcement-content">${escapeHtml(item.content).replace(/\n/g, "<br>")}</div>
+            ${Array.isArray(item.redeemCodes) && item.redeemCodes.length ? item.redeemCodes.map(code => `<div class="announcement-code-panel"><div><div class="announcement-code-label">🎁 活动兑换码</div><div class="announcement-code-value">${escapeHtml(code)}</div></div><button type="button" class="announcement-copy-code" data-code="${escapeHtml(code)}">复制兑换码</button></div>`).join("") : ""}
+          </div>
           ${item.source ? `<div class="announcement-source">来源：${escapeHtml(item.source)}</div>` : ""}
         </div>
       `).join("")

@@ -520,6 +520,210 @@
           "source": "内测福利"
         }
       ]
+    },
+    {
+      "id": "games09",
+      "name": "时光杂货店：景德镇",
+      "avatar": "images/sgzhd_jingdezhen.png",
+      "type": "怀旧模拟经营",
+      "score": 0,
+      "status": "preparing",
+      "description": "《时光杂货店》是一款80、90年代怀旧风模拟经营手游。玩家将回到充满童年记忆的“幸福镇”，从早餐摊起步，开店致富、招募各路人才与艺人、装饰怀旧宅院，体验一步步逆袭成为小镇首富的暴富之旅。",
+      "longDescription": "**重返80、90年代，开启你的首富逆袭之路！**\n[**《时光杂货店》**](https://sgzhd.37.com.cn/)是一款怀旧题材模拟经营手游。游戏以充满烟火气的上世纪八九十年代乡镇为背景，带你穿越回满载童年记忆的“幸福镇”。\n在[**《时光杂货店》**](https://baike.baidu.com/item/%E6%97%B6%E5%85%89%E6%9D%82%E8%B4%A7%E5%BA%97/63641076)中，你将从路边热气腾腾的早餐摊打工起步，靠双手一步步积累财富，解锁并经营小卖部、街机厅、录像厅、书摊、影楼等充满时代印记的特色店铺与作坊。随着阅历与身价的提升，你可以广纳农、商、文、娱四大领域的能人异士与当红艺人，协助打理产业、拍摄影视作品，甚至加入公会参与商战对抗，不断扩大商业版图。\n此外，游戏还高度还原了集卡、刮刮乐、趣味答题、旧物收集等经典怀旧元素。经营之余，你可以赢取复古家具，亲手布置温馨小宅院，在轻松趣味的经营体验中重温无忧无虑的旧时光！",
+      "screenshots": [],
+      "serverSchedule": [],
+      "redeemCode": "VIP777|【内测兑换码】时光币：20w",
+      "downloadUrl": "https://dmsg.hdx.im/DMSG.html",
+      "registerUrl": "",
+      "shopUrl": "",
+      "announcements": [],
+      "region": "中国大陆",
+      "platforms": [
+        "Android（内测）",
+        "iOS（公测开放）"
+      ],
+      "language": "简体中文",
+      "updatedAt": "2026-11-28",
+      "statusLabel": "准备中",
+      "redeemCodes": [
+        {
+          "code": "VIP777",
+          "reward": "【内测兑换码】时光币：20w",
+          "expiresAt": null,
+          "source": "内测福利（有效期至内测结束）"
+        }
+      ]
+    },
+    {
+      "id": "games10",
+      "name": "佣兵小镇",
+      "avatar": "images/yongbing_xiaozhen.png",
+      "type": "卡牌放置 / 模拟经营",
+      "score": 0,
+      "status": "preparing",
+      "description": "《佣兵小镇》是一款融合卡牌放置与模拟经营的休闲冒险手游。玩家扮演镇长，通过招募佣兵、建设生活与交易设施、打造装备并派遣英雄冒险，在赚取金币的同时提升战力、抵御魔物并壮大小镇。",
+      "isBest": false,
+      "longDescription": "《佣兵小镇》主打“镇长与佣兵合作共建小镇”的玩法，相比纯战斗卡牌，更侧重经营循环与轻松养成。\n\n**核心玩法与特色**\n\n- **模拟经营与日常照顾：** 升级主城和各类建筑可解锁更多建设权与容纳更多英雄。英雄不仅要战斗，还会有饥饿、疲劳和心情需求，需要酒馆、餐馆、旅馆、医院等设施提供服务，既能维持状态也能带来金币收益。\n- **装备打造与交易赚钱：** 玩家可收集材料、利用图纸锻造装备与首饰，再出售给小镇里的英雄获取金币，形成“冒险收集—打造售卖—扩建小镇”的循环。\n- **卡牌放置与策略战斗：** 招募不同品质与定位的英雄，结合元素克制、站位调整与阵容搭配挑战关卡、BOSS和地下城。此外还包含宠物、神器、知识神殿与联盟研究所等养成线。\n- **招募机制较灵活：** 英雄招募支持刷新筛选，不满意可暂不招募以减少资源浪费，随招募图鉴等级提升可解锁更高概率与三倍招募等机制。",
+      "screenshots": [],
+      "serverSchedule": [],
+      "redeemCode": "",
+      "downloadUrl": "",
+      "registerUrl": "",
+      "shopUrl": "",
+      "adminUrl": "",
+      "announcements": [],
+      "region": "中国",
+      "platforms": [
+        "Android",
+        "iOS"
+      ],
+      "language": "中文",
+      "updatedAt": "2026-11-28",
+      "statusLabel": "等待公测",
+      "redeemCodes": []
+    },
+    {
+      "id": "games11",
+      "name": "这城有良田-共赴桃源",
+      "avatar": "images/zhecheng_you_liangtian.png",
+      "type": "古风模拟经营 / 城建养成",
+      "score": 0,
+      "status": "preparing",
+      "description": "《这城有良田》是一款以唐代为背景的古风沉浸式“养城”模拟经营手游。玩家将化身一城父母官（边陲县令），通过开荒种田、安置流民、规划坊市产业及结交历史名士门客，一步步将破败荒城建设成充满市井烟火气的繁华大州。",
+      "isBest": false,
+      "longDescription": "**《这城有良田》是一款融合了古风城建、田园经营与卡牌养成的沉浸式模拟经营游戏。** 在游戏中，你将以状元之身受命上任，接手一座百废待兴的边陲小城，体验从零开始治城兴邦、造福一方百姓的“县令日常”。\n\n**核心玩法与特色**\n\n- **重建荒城，安置流民。** 开设粥棚招揽流民、修缮破旧民居，解决百姓温饱与居住问题，逐步恢复小城人口与生机。\n- **开荒种田，规划坊市。** 自由布局田地、菜园、鱼塘、果蔬及盐池等农牧产业，同时经营客栈、艺坊等商业建筑，通过合理搭配提升税收与经济繁荣度。\n- **招贤纳士，共治县邑。** 招募李白、狄仁杰、王昭君等众多历史名士作为“僚属门客”，安排他们掌管不同产业或出城平定匪患。\n- **兴办县学，治城与征战并行。** 除了内政经营与装扮小城外，还可兴办县学培养人才，并在“九州”沙盘大地图中参与剿匪、资源争夺与跨服联盟对抗。",
+      "screenshots": [],
+      "serverSchedule": [
+        {
+          "server": "二区",
+          "time": "2026-11-26 14:00",
+          "opensAt": "2026-11-26T14:00:00+08:00",
+          "season": "第五赛季"
+        }
+      ],
+      "serverScheduleNote": "当前资料：二区已于2026年11月26日14:00开放，赛季为第五赛季。",
+      "redeemCode": "",
+      "downloadUrl": "https://pan.baidu.com/s/1m15QFSYMZbVZxi01pPGpA?pwd=1234",
+      "pcDownloadUrl": "http://103.248.154.113:8888/",
+      "shopUrl": "http://110.42.4.241:8083/pay/login",
+      "adminUrl": "https://110.42.4.241:8083/agent/Login",
+      "announcements": [],
+      "region": "中国",
+      "platforms": [
+        "Android",
+        "PC网页端"
+      ],
+      "language": "中文",
+      "updatedAt": "2026-11-28",
+      "statusLabel": "准备中",
+      "redeemCodes": [
+        {
+          "code": "VIP111",
+          "reward": "资源道具（具体内容未提供）",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "普通兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "VIP666",
+          "reward": "资源道具（具体内容未提供）",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "普通兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "VIP777",
+          "reward": "资源道具（具体内容未提供）",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "普通兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "VIP888",
+          "reward": "资源道具（具体内容未提供）",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "普通兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "VIP999",
+          "reward": "资源道具（具体内容未提供）",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "普通兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "SVIP111",
+          "reward": "资源道具（具体内容未提供）",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "普通兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "SVIP666",
+          "reward": "资源道具（具体内容未提供）",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "普通兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "SVIP888",
+          "reward": "资源道具（具体内容未提供）",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "普通兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "SVIP999",
+          "reward": "资源道具（具体内容未提供）",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "普通兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "VIP555",
+          "reward": "趣味兑换码｜如有任何问题请随时反馈",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "趣味兑换码｜永久有效",
+          "copyGroup": "standard"
+        },
+        {
+          "code": "chengzhu111",
+          "reward": "【五选一专属兑换码】金钞 × 6000\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "五选一兑换码｜永久有效",
+          "copyGroup": "exclusive"
+        },
+        {
+          "code": "chengzhu666",
+          "reward": "【五选一专属兑换码】高级迁城令 × 16\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "五选一兑换码｜永久有效",
+          "copyGroup": "exclusive"
+        },
+        {
+          "code": "chengzhu777",
+          "reward": "【五选一专属兑换码】通用加速24小时 × 16\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "五选一兑换码｜永久有效",
+          "copyGroup": "exclusive"
+        },
+        {
+          "code": "chengzhu888",
+          "reward": "【五选一专属兑换码】御窑金砖 × 1200\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "五选一兑换码｜永久有效",
+          "copyGroup": "exclusive"
+        },
+        {
+          "code": "chengzhu999",
+          "reward": "【五选一专属兑换码】对决宝钱 × 1200\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "五选一兑换码｜永久有效",
+          "copyGroup": "exclusive"
+        }
+      ],
+      "notice": "不要使用翻墙软件进行游戏和登录站址，以免无法打开网页。手机网页建议使用内置浏览器、QQ浏览器或谷歌浏览器；PC网页端同样适用。"
     }
   ]
 }

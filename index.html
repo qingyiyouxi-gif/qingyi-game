@@ -380,7 +380,23 @@
     height: 100%;
     object-fit: cover;
     display: block;
+    cursor: zoom-in;
+    transition: transform .25s ease, filter .25s ease;
   }
+  .avatar-wrap img:hover {
+    transform: scale(1.08);
+    filter: brightness(1.08);
+  }
+  .media-grid img { cursor: zoom-in; }
+  .image-modal { cursor: zoom-out; padding: 24px; }
+  .image-modal img { cursor: default; object-fit: contain; }
+  .image-modal-close {
+    position: absolute; top: 20px; right: 24px;
+    width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.35);
+    border-radius: 50%; background: rgba(25,18,48,.78); color: #fff;
+    font-size: 26px; line-height: 1; cursor: pointer;
+  }
+  .image-modal-close:hover { background: rgba(255,112,200,.85); }
 
   .avatar-fallback {
     width: 100%;
@@ -1370,6 +1386,13 @@
 
 
 
+  .exclusive-code-panel { margin-top: 22px; padding: 16px; border: 1px solid rgba(255, 184, 77, .55); border-radius: 14px; background: linear-gradient(135deg, rgba(93, 54, 24, .24), rgba(50, 27, 55, .36)); }
+  .exclusive-code-heading { color: #ffd27a; font-size: 17px; font-weight: 800; margin-bottom: 8px; }
+  .exclusive-code-warning { color: #ffe5b0; background: rgba(173, 91, 25, .16); border-left: 3px solid #ffb84d; padding: 10px 12px; border-radius: 8px; line-height: 1.7; margin-bottom: 12px; }
+  .exclusive-code-item { border-color: rgba(255, 184, 77, .3); }
+  .exclusive-code-item .code-val { color: #ffd27a; }
+  .exclusive-code-item button { border-color: rgba(255, 184, 77, .5); color: #ffe2a3; }
+
   /* ===== 第二轮 UI：桌面端扩展、移动端轻量精修 ===== */
   main {
     width: min(100% - 48px, 1320px);
@@ -1855,8 +1878,9 @@
 
 <button id="backToTop" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">↑</button>
 
-<div id="imageModal" class="image-modal" onclick="closeImage()">
-  <img id="modalImg" src="" alt="放大图片">
+<div id="imageModal" class="image-modal" role="dialog" aria-modal="true" aria-label="图片预览" onclick="closeImage()">
+  <button class="image-modal-close" type="button" aria-label="关闭图片预览" onclick="event.stopPropagation();closeImage()">×</button>
+  <img id="modalImg" src="" alt="放大图片" onclick="event.stopPropagation()">
 </div>
 <script>
 let globalData = { games: [], contact: {} };
@@ -1889,7 +1913,8 @@ function renderAvatar(game, secretClick = false) {
   if (game.avatar) {
     return `
       <div class="avatar-wrap" ${secretClick ? `onclick="handleSecretClick('${escapeHtml(game.id)}')" title="青衣游戏"` : ""}>
-        <img src="${escapeHtml(game.avatar)}" alt="${escapeHtml(name)}" loading="lazy"
+        <img src="${escapeHtml(game.avatar)}" alt="${escapeHtml(name)}封面，点击放大查看" loading="lazy"
+             onclick="openImage('${escapeHtml(game.avatar)}')" title="点击放大查看"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
         <div class="avatar-fallback" style="display:none;">${initial}</div>
       </div>`;
@@ -2011,9 +2036,8 @@ function showDetail(gameId) {
     });
   }
 
-  const codeHtml = codes.length ? codes.map(item => {
+  const renderCodeItems = (items, exclusive = false) => items.map(item => {
     const expiry = item.expiresAt ? new Date(item.expiresAt) : null;
-
     const validExpiry = expiry && !Number.isNaN(expiry.getTime());
     const isPermanent = validExpiry && expiry.getFullYear() >= 2099;
     const expiryText = isPermanent
@@ -2021,8 +2045,7 @@ function showDetail(gameId) {
       : validExpiry
         ? `有效期至：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
         : '有效期：官方未注明 / 待确认';
-
-    return `<div class="code-item">
+    return `<div class="code-item ${exclusive ? 'exclusive-code-item' : ''}">
       <div class="code-text">
         <span class="code-val">${escapeHtml(item.code)}</span>
         <span class="code-desc">${escapeHtml(item.reward || '')}</span>
@@ -2031,14 +2054,27 @@ function showDetail(gameId) {
           <span class="code-expiry">来源：${escapeHtml(item.source || '待确认')}</span>
         </div>
       </div>
-      <button data-code="${escapeHtml(item.code)}">复制</button>
+      <button data-code="${escapeHtml(item.code)}">手动复制</button>
     </div>`;
-  }).join('') : `<div class="code-item"><span class="code-val" style="color:var(--sub);font-weight:normal;">暂无兑换码</span></div>`;
+  }).join('');
 
-  const copyAllButton = codes.length > 1
-    ? `<button type="button" class="copy-all-codes" data-copy-all-codes="${escapeHtml(game.id)}">一键复制全部兑换码（${codes.length}）</button>`
-    : '';
-  const codesSection = `<div class="section-title code-section-heading"><span>游戏兑换码（${codes.length}）</span>${copyAllButton}</div><div class="code">${codeHtml}</div>`;
+  let codesSection = '';
+  if (game.id === 'games11') {
+    const exclusiveCodes = codes.filter(item => item.copyGroup === 'exclusive');
+    const normalCodes = codes.filter(item => item.copyGroup !== 'exclusive');
+    const normalHtml = normalCodes.length ? renderCodeItems(normalCodes) : '<div class="empty">暂无普通兑换码</div>';
+    const exclusiveHtml = exclusiveCodes.length ? renderCodeItems(exclusiveCodes, true) : '';
+    const normalCopyButton = normalCodes.length > 1
+      ? `<button type="button" class="copy-all-codes" data-copy-all-codes="${escapeHtml(game.id)}">一键复制普通兑换码（${normalCodes.length}）</button>` : '';
+    codesSection = `<div class="section-title code-section-heading"><span>普通兑换码（${normalCodes.length}）</span>${normalCopyButton}</div>
+      <div class="code">${normalHtml}</div>
+      ${exclusiveCodes.length ? `<div class="exclusive-code-panel"><div class="exclusive-code-heading">⚠️ 五选一专属兑换码</div><p class="exclusive-code-warning">以下五个兑换码只能任选一个使用。成功使用其中一个后，其余四个将无法使用。请先确认奖励，再逐个手动复制，切勿批量复制。</p><div class="code">${exclusiveHtml}</div></div>` : ''}`;
+  } else {
+    const codeHtml = codes.length ? renderCodeItems(codes) : `<div class="code-item"><span class="code-val" style="color:var(--sub);font-weight:normal;">暂无兑换码</span></div>`;
+    const copyAllButton = codes.length > 1
+      ? `<button type="button" class="copy-all-codes" data-copy-all-codes="${escapeHtml(game.id)}">一键复制全部兑换码（${codes.length}）</button>` : '';
+    codesSection = `<div class="section-title code-section-heading"><span>游戏兑换码（${codes.length}）</span>${copyAllButton}</div><div class="code">${codeHtml}</div>`;
+  }
 
   document.getElementById('detailContent').innerHTML = `
     <div class="detail-head">
@@ -2118,10 +2154,15 @@ function openImage(src) {
 
 function closeImage() {
   const modal = document.getElementById('imageModal');
-
+  const img = document.getElementById('modalImg');
   modal.style.display = 'none';
+  img.src = '';
   document.body.style.overflow = '';
 }
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') closeImage();
+});
 
 function createSmallCard(game) {
   const desc = game.description || "点击查看游戏详细信息";
@@ -2454,7 +2495,8 @@ function bindCopy() {
     if (btn.hasAttribute("data-copy-all-codes")) {
       const game = globalData.games.find(item => item.id === btn.dataset.copyAllCodes);
       const list = Array.isArray(game?.redeemCodes) ? game.redeemCodes : [];
-      textToCopy = list.map(item => String(item.code || "").trim()).filter(Boolean).join(", ");
+      const eligibleList = game?.id === 'games11' ? list.filter(item => item.copyGroup !== 'exclusive') : list;
+      textToCopy = eligibleList.map(item => String(item.code || "").trim()).filter(Boolean).join(", ");
       if (!textToCopy && game?.redeemCode) {
         textToCopy = String(game.redeemCode).split(",").map(item => item.split("|")[0].trim()).filter(Boolean).join(", ");
       }

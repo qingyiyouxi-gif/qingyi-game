@@ -1223,7 +1223,7 @@
     background: #202e48; box-shadow: 0 5px 14px rgba(0,0,0,.22);
   }
   .small-card-info h3 { color: #f1f5ff; font-size: 15px; font-weight: 700; }
-  .small-card-info p { color: #91a2bf; font-size: 12px; line-height: 1.5; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .small-card-info p { color: #91a2bf; font-size: 12px; line-height: 1.5; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
   .game-card-meta { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:7px; }
   .game-card-meta span { font-size:10px; padding:2px 7px; border-radius:5px; color:#a9caff; background:rgba(79,143,239,.13); border:1px solid rgba(103,161,244,.16); }
   .game-card-meta span.status-public { color:#8ce5b0; background:rgba(57,190,116,.10); border-color:rgba(57,190,116,.18); }
@@ -1339,7 +1339,7 @@
     .small-card { min-height: 0; padding: 11px; gap: 9px; align-items: flex-start; }
     .avatar-wrap { width: 52px; height: 52px; border-radius: 12px; }
     .small-card-info h3 { font-size: 13px; white-space: normal; line-height: 1.35; }
-    .small-card-info p { font-size: 11px; -webkit-line-clamp: 2; }
+    .small-card-info p { font-size: 11px; -webkit-line-clamp: 2; line-clamp: 2; }
     .game-card-meta { margin-top: 5px; }
     .game-card-meta span { font-size: 9px; padding: 1px 5px; }
     .tabs { justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 10px; }
@@ -1347,6 +1347,143 @@
   }
   @media (max-width: 380px) {
     .small-grid { grid-template-columns: 1fr; }
+  }
+
+
+
+  /* ===== 第二轮 UI：桌面端扩展、移动端轻量精修 ===== */
+  main {
+    width: min(100% - 48px, 1320px);
+    max-width: 1320px;
+  }
+  .nav-page {
+    width: 100%;
+    max-width: 1120px;
+    margin-inline: auto;
+  }
+  .detail-card {
+    width: 100%;
+    max-width: 1120px;
+    padding: 30px;
+  }
+  .section-title {
+    font-size: 17px;
+    font-weight: 700;
+    color: #c0cfea;
+    margin-top: 28px;
+    margin-bottom: 12px;
+  }
+  .game-desc {
+    font-size: 16px;
+    line-height: 1.85;
+    padding: 18px 20px;
+  }
+  .detail-meta-item { padding: 13px 15px; }
+  .detail-meta-item span { font-size: 13px; }
+  .detail-meta-item strong { font-size: 16px; }
+  .media-grid { gap: 16px; align-items: flex-start; }
+  .media-grid img {
+    height: 230px;
+    max-width: min(42vw, 300px);
+    object-fit: contain;
+    background: rgba(5, 10, 20, .5);
+  }
+  .code { gap: 14px; padding: 16px 18px; }
+  .code-item { padding-bottom: 16px; }
+  .code-val { font-size: 17px; }
+  .code-desc { font-size: 14px; line-height: 1.65; }
+  .code-expiry { font-size: 12px; }
+  .code-expiry.permanent { color: #8ef0b0; font-weight: 700; }
+  .code-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .copy-all-codes {
+    border: 1px solid rgba(104, 164, 255, .42);
+    border-radius: 9px;
+    padding: 7px 12px;
+    color: #c8dcff;
+    background: linear-gradient(110deg, rgba(57,139,240,.22), rgba(105,101,225,.2));
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .copy-all-codes:hover { border-color: #78b5ff; background: rgba(70,132,230,.3); }
+  .announcement { font-size: 15px; line-height: 1.75; padding: 20px 22px; }
+  .announcement strong { font-size: 19px; line-height: 1.45; }
+  .announcement-meta { display:flex; gap:10px 16px; flex-wrap:wrap; color:var(--accent); font-size:13px; margin: 10px 0 9px; }
+  .announcement-publish-time { color: #ffd889; font-weight: 700; }
+  .announcement-content { font-size: 15px; line-height: 1.8; color: #c2cee3; }
+  .contact-list { max-width: none; }
+  .contact-item { min-height: 66px; padding: 16px 20px; font-size: 15px; }
+  .contact-item .label { font-size: 14px; }
+  .contact-item button { font-size: 14px; padding: 6px 10px; }
+  .community-link {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding: 8px 15px;
+    border: 1px solid rgba(111,151,255,.36);
+    border-radius: 9px;
+    color: #e8efff;
+    text-decoration:none;
+    font-weight:700;
+    background: linear-gradient(110deg, rgba(57,139,240,.28), rgba(105,101,225,.28));
+  }
+  .community-link:hover { border-color:#8dbaff; filter:brightness(1.12); }
+  #backToTop { right: 24px; bottom: 24px; }
+
+  @media (min-width: 1100px) {
+    #hallGrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+    #bestGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .small-card { min-height: 122px; padding: 18px; }
+    .avatar-wrap { width: 76px; height: 76px; }
+    .small-card-info h3 { font-size: 17px; }
+    .small-card-info p { font-size: 13px; }
+    .hero-copy { max-width: 760px; }
+    .home-hero { min-height: 270px; padding: 42px 48px; }
+    .hero-copy p { font-size: 16px; }
+    .hero-stat strong { font-size: 21px; }
+    .latest-announcement-title { font-size: 16px; }
+    .latest-announcement-content { font-size: 14px; }
+    .search-box { font-size: 16px; }
+    .tab-btn { font-size: 15px; padding: 9px 17px; }
+    .detail-head h2 { font-size: 30px; }
+    .detail-head .avatar-wrap { width: 96px; height: 96px; }
+    .detail-links { flex-direction: row; }
+    .detail-links a { flex: 1; }
+    #contactList { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:14px; }
+    #groupList { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:14px; }
+  }
+  @media (min-width: 601px) and (max-width: 1099px) {
+    main { width: min(100% - 36px, 1000px); }
+    #hallGrid, #bestGrid { grid-template-columns: repeat(3, minmax(0,1fr)); }
+    .nav-page { max-width: 960px; }
+  }
+  @media (max-width: 600px) {
+    main { width: 100%; padding: 16px 13px 44px; }
+    .home-hero { padding: 22px 19px; margin-bottom: 24px; }
+    .hero-eyebrow { margin-bottom: 10px; }
+    .hero-copy h2 { font-size: 26px; }
+    .hero-actions { margin-top: 17px; gap: 8px; }
+    .hero-actions a { min-height: 44px; padding: 9px 13px; font-size: 12px; }
+    .hero-stats { margin-top: 17px; gap: 16px; }
+    .media-grid { gap: 12px; }
+    .media-grid img { height: 210px; max-width: 68vw; object-fit: contain; }
+    .detail-card { padding: 16px; }
+    .game-desc { font-size: 15px; line-height: 1.8; padding: 14px; }
+    .announcement { padding: 17px 16px; }
+    .announcement strong { font-size: 18px; }
+    .announcement-meta { font-size: 12px; gap: 7px 12px; }
+    .announcement-content { font-size: 14px; }
+    .copy-all-codes { font-size: 12px; padding: 7px 9px; }
+    .code-section-heading { align-items: center; }
+    #backToTop { right: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 40px; height: 40px; }
+    .contact-item { padding: 14px 15px; }
   }
 
 </style>
@@ -1647,16 +1784,20 @@ function showDetail(gameId) {
   const codeHtml = codes.length ? codes.map(item => {
     const expiry = item.expiresAt ? new Date(item.expiresAt) : null;
 
-    const expiryText = expiry && !Number.isNaN(expiry.getTime())
-      ? `有效期至：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
-      : '有效期：官方未注明 / 待确认';
+    const validExpiry = expiry && !Number.isNaN(expiry.getTime());
+    const isPermanent = validExpiry && expiry.getFullYear() >= 2099;
+    const expiryText = isPermanent
+      ? '永久有效'
+      : validExpiry
+        ? `有效期至：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
+        : '有效期：官方未注明 / 待确认';
 
     return `<div class="code-item">
       <div class="code-text">
         <span class="code-val">${escapeHtml(item.code)}</span>
         <span class="code-desc">${escapeHtml(item.reward || '')}</span>
         <div class="code-meta">
-          <span class="code-expiry ${expiry ? '' : 'unknown'}">${escapeHtml(expiryText)}</span>
+          <span class="code-expiry ${isPermanent ? 'permanent' : validExpiry ? '' : 'unknown'}">${escapeHtml(expiryText)}</span>
           <span class="code-expiry">来源：${escapeHtml(item.source || '待确认')}</span>
         </div>
       </div>
@@ -1664,7 +1805,10 @@ function showDetail(gameId) {
     </div>`;
   }).join('') : `<div class="code-item"><span class="code-val" style="color:var(--sub);font-weight:normal;">暂无兑换码</span></div>`;
 
-  const codesSection = `<div class="section-title">游戏兑换码</div><div class="code">${codeHtml}</div>`;
+  const copyAllButton = codes.length > 1
+    ? `<button type="button" class="copy-all-codes" data-copy-all-codes="${escapeHtml(game.id)}">一键复制全部兑换码（${codes.length}）</button>`
+    : '';
+  const codesSection = `<div class="section-title code-section-heading"><span>游戏兑换码（${codes.length}）</span>${copyAllButton}</div><div class="code">${codeHtml}</div>`;
 
   document.getElementById('detailContent').innerHTML = `
     <div class="detail-head">
@@ -1870,7 +2014,7 @@ function renderContact(contact) {
         const value = String(item.value).trim();
         const isDiscordUrl = item.type === "url" && /^https:\/\//i.test(value);
         const valueHtml = isDiscordUrl
-          ? `<a href="${escapeHtml(value)}" target="_blank" rel="noopener noreferrer">加入 Discord 服务器</a>`
+          ? `<a class="community-link" href="${escapeHtml(value)}" target="_blank" rel="noopener noreferrer">加入 Discord 服务器 ↗</a>`
           : `<span>${escapeHtml(value)}</span>`;
         return `
           <div class="contact-item">
@@ -1911,7 +2055,7 @@ function collectAllAnnouncements() {
       if (!categories.includes(category)) category = "公告";
 
       items.push({
-        gameName: item.gameName || game.name || "未知游戏",
+        gameName: game.name || "未知游戏",
         date: item.date || "日期待定",
         publishTime: item.publishTime || "",
         title: item.title || "未命名公告",
@@ -2048,11 +2192,20 @@ function filterAnnouncements(category) {
 
 function bindCopy() {
   document.addEventListener("click", async (e) => {
-    const btn = e.target.closest("button[data-code], button[data-copy]");
+    const btn = e.target.closest("button[data-code], button[data-copy], button[data-copy-all-codes]");
 
     if (!btn) return;
 
-    const textToCopy = btn.dataset.code || btn.dataset.copy;
+    let textToCopy = btn.dataset.code || btn.dataset.copy || "";
+    if (btn.hasAttribute("data-copy-all-codes")) {
+      const game = globalData.games.find(item => item.id === btn.dataset.copyAllCodes);
+      const list = Array.isArray(game?.redeemCodes) ? game.redeemCodes : [];
+      textToCopy = list.map(item => String(item.code || "").trim()).filter(Boolean).join(", ");
+      if (!textToCopy && game?.redeemCode) {
+        textToCopy = String(game.redeemCode).split(",").map(item => item.split("|")[0].trim()).filter(Boolean).join(", ");
+      }
+    }
+    if (!textToCopy) return;
 
     try {
       await navigator.clipboard.writeText(textToCopy);

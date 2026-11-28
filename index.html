@@ -1043,6 +1043,268 @@
       justify-content: flex-start;
     }
   }
+
+  /* ===== 青衣游戏 2026 UI 改版：新中式潮流科技风 ===== */
+  :root {
+    --bg: #090e1b;
+    --card: rgba(19, 29, 49, .88);
+    --text: #edf3ff;
+    --sub: #9aaac5;
+    --accent: #62a5ff;
+    --border: rgba(130, 165, 220, .18);
+    --gold: #ffc86b;
+    --surface: #111b2e;
+  }
+  body {
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 12% 4%, rgba(51, 110, 210, .22), transparent 34%),
+      radial-gradient(ellipse at 88% 20%, rgba(111, 76, 190, .16), transparent 32%),
+      linear-gradient(180deg, rgba(7, 12, 24, .86), rgba(7, 12, 24, .96)),
+      url("images/shouye.jpg");
+    background-size: cover;
+    background-position: center top;
+    background-attachment: fixed;
+  }
+  body.detail-background {
+    background-image:
+      linear-gradient(rgba(5, 10, 22, .78), rgba(5, 10, 22, .92)),
+      url("images/youxixiangqing.jpg");
+  }
+  .bg-grid { opacity: .42; }
+  .glow-1 { background: #328cff; opacity: .12; }
+  .glow-2 { background: #7955e8; opacity: .11; }
+
+  .brand-header {
+    min-height: 82px;
+    justify-content: flex-start;
+    padding: 8px max(22px, calc((100% - 1200px)/2));
+    background: rgba(8, 14, 27, .82);
+    border-bottom: 1px solid rgba(125, 165, 230, .16);
+    backdrop-filter: blur(18px);
+  }
+  .brand-logo { width: 64px; height: 64px; }
+  .brand-header h1 {
+    font-size: 25px;
+    letter-spacing: 2px;
+    font-weight: 800;
+    background: linear-gradient(100deg, #f5f8ff 15%, #91c4ff 70%, #c5a7ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: none;
+  }
+  .brand-header::after {
+    content: "发现好游 · 福利 · 攻略";
+    margin-left: 8px;
+    color: #8294b4;
+    font-size: 12px;
+    letter-spacing: 1px;
+    align-self: center;
+  }
+  .ticker {
+    background: rgba(12, 20, 36, .82);
+    border-bottom-color: rgba(125,165,230,.12);
+    color: #f2c979;
+    font-size: 12px;
+  }
+  .main-nav {
+    justify-content: flex-start;
+    padding: 10px max(22px, calc((100% - 1200px)/2));
+    gap: 8px;
+    background: rgba(9, 15, 29, .88);
+    border-bottom: 1px solid rgba(125,165,230,.14);
+    backdrop-filter: blur(18px);
+  }
+  .main-nav button {
+    padding: 8px 18px;
+    color: #a8b6ce;
+    border-radius: 9px;
+    font-weight: 600;
+    transition: .2s ease;
+  }
+  .main-nav button:hover, .main-nav button.active {
+    color: #fff;
+    border-color: rgba(93, 157, 255, .34);
+    background: linear-gradient(135deg, rgba(54, 119, 220, .24), rgba(116, 88, 204, .16));
+    box-shadow: inset 0 0 0 1px rgba(111, 166, 255, .06);
+  }
+  main { max-width: 1200px; padding-top: 28px; }
+  section { margin-bottom: 34px; }
+  section h2 {
+    font-size: 19px;
+    font-weight: 750;
+    letter-spacing: .3px;
+    border-left: 3px solid #69aaff;
+    text-shadow: none;
+  }
+
+  .home-hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 220px;
+    margin: 4px 0 30px;
+    padding: 34px 38px;
+    display: flex;
+    align-items: center;
+    border: 1px solid rgba(123, 169, 245, .25);
+    border-radius: 22px;
+    background:
+      radial-gradient(ellipse at 82% 22%, rgba(105, 139, 255, .28), transparent 36%),
+      radial-gradient(ellipse at 100% 100%, rgba(147, 88, 220, .20), transparent 40%),
+      linear-gradient(115deg, rgba(20, 42, 76, .96), rgba(15, 26, 49, .94) 55%, rgba(29, 28, 65, .92));
+    box-shadow: 0 20px 55px rgba(0,0,0,.22);
+  }
+  .home-hero::before, .home-hero::after {
+    content: "";
+    position: absolute;
+    border: 1px solid rgba(166, 198, 255, .13);
+    border-radius: 50%;
+    pointer-events: none;
+  }
+  .home-hero::before { width: 310px; height: 310px; right: 7%; top: -125px; }
+  .home-hero::after { width: 210px; height: 210px; right: 12%; top: -75px; }
+  .hero-copy { position: relative; z-index: 1; max-width: 680px; }
+  .hero-eyebrow {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; margin-bottom: 13px;
+    border: 1px solid rgba(129, 177, 255, .28);
+    border-radius: 999px; color: #a9ceff;
+    background: rgba(89, 143, 230, .12);
+    font-size: 12px; font-weight: 700; letter-spacing: 1px;
+  }
+  .hero-copy h2 {
+    border: 0; padding: 0; margin: 0 0 9px;
+    display: block; font-size: clamp(27px, 4vw, 38px);
+    line-height: 1.25; letter-spacing: 1px; color: #f4f7ff;
+  }
+  .hero-copy p { color: #b5c4df; font-size: 14px; max-width: 560px; }
+  .hero-actions { display: flex; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
+  .hero-actions a {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 118px; padding: 10px 18px; border-radius: 10px;
+    color: white; text-decoration: none; font-size: 13px; font-weight: 700;
+    border: 1px solid rgba(143, 184, 255, .24);
+    background: rgba(255,255,255,.06); transition: .2s;
+  }
+  .hero-actions a.primary {
+    border-color: transparent;
+    background: linear-gradient(110deg, #398cf3, #7667ed);
+    box-shadow: 0 8px 22px rgba(62, 119, 231, .24);
+  }
+  .hero-actions a:hover { transform: translateY(-2px); filter: brightness(1.12); }
+  .hero-orb {
+    position: absolute; right: 12%; top: 50%; transform: translateY(-50%);
+    width: 150px; height: 150px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(176,211,255,.42), rgba(73,129,232,.12) 45%, transparent 70%);
+    filter: blur(2px);
+  }
+  .hero-stats {
+    display: flex; gap: 26px; margin-top: 22px; flex-wrap: wrap;
+  }
+  .hero-stat strong { display: block; color: #f3f7ff; font-size: 18px; line-height: 1.2; }
+  .hero-stat span { color: #91a5c7; font-size: 11px; }
+
+  .small-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .small-card {
+    min-height: 104px; padding: 16px;
+    border-radius: 15px;
+    background: linear-gradient(145deg, rgba(23, 36, 59, .96), rgba(15, 24, 42, .94));
+    border-color: rgba(127, 161, 213, .16);
+    box-shadow: 0 8px 24px rgba(0,0,0,.12);
+  }
+  .small-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(93, 157, 255, .62);
+    box-shadow: 0 14px 30px rgba(20, 78, 160, .20);
+  }
+  .avatar-wrap {
+    width: 68px; height: 68px; border-radius: 15px;
+    background: #202e48; box-shadow: 0 5px 14px rgba(0,0,0,.22);
+  }
+  .small-card-info h3 { color: #f1f5ff; font-size: 15px; font-weight: 700; }
+  .small-card-info p { color: #91a2bf; font-size: 12px; line-height: 1.5; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .game-card-meta { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:7px; }
+  .game-card-meta span { font-size:10px; padding:2px 7px; border-radius:5px; color:#a9caff; background:rgba(79,143,239,.13); border:1px solid rgba(103,161,244,.16); }
+  .game-card-meta span.status-public { color:#8ce5b0; background:rgba(57,190,116,.10); border-color:rgba(57,190,116,.18); }
+  .game-card-meta span.status-beta { color:#f5cc82; background:rgba(229,166,67,.10); border-color:rgba(229,166,67,.18); }
+
+  .latest-announcement {
+    border-radius: 15px;
+    background: linear-gradient(105deg, rgba(25, 43, 72, .96), rgba(26, 31, 58, .94));
+    border-color: rgba(113, 164, 245, .26);
+  }
+  .latest-announcement-icon { background: rgba(91, 151, 245, .15); color: #9fc8ff; }
+  .latest-announcement-label { color: #9fc8ff; }
+  .latest-announcement-title { color: #f1f5ff; }
+  .latest-announcement-more { color: #8dbaff; }
+
+  .search-box {
+    max-width: 100%; border-radius: 11px; padding: 12px 16px;
+    background: rgba(17, 29, 49, .9); border-color: rgba(128,160,210,.2);
+  }
+  .tabs { border-bottom-color: rgba(128,160,210,.16); gap: 8px; }
+  .tab-btn {
+    background: rgba(19, 31, 52, .78); border-color: rgba(128,160,210,.16);
+    color: #9eafca; border-radius: 9px; padding: 8px 14px;
+  }
+  .tab-btn.active {
+    background: linear-gradient(110deg, rgba(57,139,240,.95), rgba(105,101,225,.95));
+    border-color: transparent; box-shadow: 0 5px 16px rgba(56,117,220,.2);
+  }
+  .detail-card, .contact-item {
+    background: linear-gradient(145deg, rgba(20, 32, 53, .96), rgba(13, 22, 39, .96));
+    border-color: rgba(128,160,210,.18);
+    border-radius: 18px;
+  }
+  .detail-card { max-width: 920px; }
+  .detail-meta-item, .game-desc, .code, .server-schedule {
+    background: rgba(8, 15, 28, .56);
+    border-color: rgba(128,160,210,.16);
+    border-radius: 11px;
+  }
+  .section-title { color: #a9bad5; border-bottom-color: rgba(128,160,210,.18); }
+  .announcement {
+    background: rgba(18, 31, 52, .86);
+    border: 1px solid rgba(128,160,210,.15);
+    border-left: 3px solid #609eff;
+    border-radius: 12px; padding: 16px; margin-bottom: 12px;
+  }
+  .announcement strong { color: #edf3ff; }
+  .detail-links a { border-radius: 11px; }
+  footer { background: rgba(7, 13, 25, .9); border-top-color: rgba(128,160,210,.15); }
+
+  @media (max-width: 900px) {
+    .small-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .hero-orb { right: 4%; opacity: .7; }
+  }
+  @media (max-width: 600px) {
+    .brand-header { justify-content: center; min-height: 72px; }
+    .brand-logo { width: 54px; height: 54px; }
+    .brand-header h1 { font-size: 22px; }
+    .brand-header::after { display:none; }
+    .main-nav { justify-content: space-around; padding: 8px 6px; gap: 2px; }
+    .main-nav button { padding: 8px 9px; font-size: 12px; }
+    main { padding: 18px 13px 46px; }
+    .home-hero { min-height: 0; padding: 25px 21px; border-radius: 17px; }
+    .hero-copy h2 { font-size: 27px; }
+    .hero-copy p { font-size: 13px; max-width: 100%; }
+    .hero-orb { width: 100px; height: 100px; right: -20px; top: 20%; opacity: .45; }
+    .hero-stats { gap: 18px; }
+    .small-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; }
+    .small-card { min-height: 0; padding: 11px; gap: 9px; align-items: flex-start; }
+    .avatar-wrap { width: 52px; height: 52px; border-radius: 12px; }
+    .small-card-info h3 { font-size: 13px; white-space: normal; line-height: 1.35; }
+    .small-card-info p { font-size: 11px; -webkit-line-clamp: 2; }
+    .game-card-meta { margin-top: 5px; }
+    .game-card-meta span { font-size: 9px; padding: 1px 5px; }
+    .tabs { justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 10px; }
+    .tab-btn { white-space: nowrap; }
+  }
+  @media (max-width: 380px) {
+    .small-grid { grid-template-columns: 1fr; }
+  }
+
 </style>
 </head>
 <body>
@@ -1072,6 +1334,24 @@
 
 <main>
   <div id="view-home" class="page-section active">
+
+    <section class="home-hero" aria-label="青衣游戏介绍">
+      <div class="hero-copy">
+        <div class="hero-eyebrow">✦ QINGYI GAME · 游戏发现站</div>
+        <h2>发现好游戏<br>领取专属福利</h2>
+        <p>精选热门手游资讯、开服信息与专属兑换码。轻松找到想玩的游戏，第一时间掌握最新福利。</p>
+        <div class="hero-actions">
+          <a class="primary" href="#gameHall" onclick="document.getElementById('gameHall').scrollIntoView({behavior:'smooth'});return false;">探索游戏大厅　→</a>
+          <a href="#latestAnnouncementBar" onclick="document.getElementById('latestAnnouncementBar').scrollIntoView({behavior:'smooth'});return false;">查看最新公告</a>
+        </div>
+        <div class="hero-stats">
+          <div class="hero-stat"><strong id="heroGameCount">—</strong><span>收录游戏</span></div>
+          <div class="hero-stat"><strong id="heroBestCount">—</strong><span>编辑精选</span></div>
+          <div class="hero-stat"><strong>每日更新</strong><span>游戏福利资讯</span></div>
+        </div>
+      </div>
+      <div class="hero-orb" aria-hidden="true"></div>
+    </section>
     <section>
       <h2>
         编辑精选
@@ -1094,7 +1374,7 @@
       <span class="latest-announcement-more">查看全部 ›</span>
     </button>
 
-    <section>
+    <section id="gameHall">
       <h2>游戏大厅</h2>
       <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜索游戏名字..." oninput="handleSearch()">
 
@@ -1362,7 +1642,9 @@ function showDetail(gameId) {
       ${linkOrDisabled(game.downloadUrl, "立即下载")}
       ${linkOrDisabled(game.registerUrl, "注册账号", true)}
       ${game.shopUrl ? linkOrDisabled(game.shopUrl, "进入玩家商城", false, "shop-btn") : ''}
-      <div id="secretAdminBtn" class="admin-secret-btn" style="display:none" onclick="window.open('http://43.248.191.130:39110/', '_blank', 'noopener')">⚙️ 进入后台管理</div>
+      ${game.adminUrl && /^https?:\/\//i.test(String(game.adminUrl).trim())
+        ? `<div id="secretAdminBtn" class="admin-secret-btn" style="display:none" onclick="window.open('${escapeHtml(String(game.adminUrl).trim())}', '_blank', 'noopener')">⚙️ 进入后台管理</div>`
+        : `<div id="secretAdminBtn" class="admin-secret-btn" style="display:none;cursor:default;opacity:.75" onclick="alert('这款游戏暂未配置后台地址')">⚙️ 后台地址未配置</div>`}
     </div>`;
 
   const secretBtn = document.getElementById('secretAdminBtn');
@@ -1434,6 +1716,11 @@ function createSmallCard(game) {
       <div class="small-card-info">
         <h3>${escapeHtml(game.name)}</h3>
         <p>${escapeHtml(desc)}</p>
+        <div class="game-card-meta">
+          <span>${escapeHtml((game.type || "手游").split("/")[0].trim())}</span>
+          <span class="status-${escapeHtml(game.status || "public")}">${escapeHtml(game.statusLabel || statusText(game.status))}</span>
+          ${game.isBest ? '<span>编辑精选</span>' : ''}
+        </div>
       </div>
     </div>
   `;
@@ -1443,6 +1730,10 @@ function renderHome() {
   const bestGames = globalData.games.filter(g => g.isBest);
 
   document.getElementById('bestCount').textContent = `共 ${bestGames.length} 款`;
+  const heroGameCount = document.getElementById('heroGameCount');
+  const heroBestCount = document.getElementById('heroBestCount');
+  if (heroGameCount) heroGameCount.textContent = globalData.games.length;
+  if (heroBestCount) heroBestCount.textContent = bestGames.length;
 
   document.getElementById('bestGrid').innerHTML = bestGames.length
     ? bestGames.map(createSmallCard).join("")

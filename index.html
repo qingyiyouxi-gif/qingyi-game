@@ -83,7 +83,7 @@
   .back-btn:hover { text-decoration: underline; }
   
   .detail-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; max-width: 800px; margin: 0 auto; backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
-  .detail-head { display: flex; gap: 20px; align-items: center; margin-bottom: 20px; cursor: pointer; }
+  .detail-head { display: flex; gap: 20px; align-items: center; margin-bottom: 20px; }\n  .detail-head .avatar-wrap { cursor: pointer; }\n  .detail-head .avatar-wrap:active { transform: scale(.96); }
   .detail-head .avatar-wrap { width: 80px; height: 80px; border-radius: 16px; }
   .detail-head h2 { border: none; padding: 0; font-size: 24px; display: block; }
   .meta-tags { display: flex; gap: 8px; margin-top: 8px; font-size: 13px; flex-wrap: wrap; }
@@ -290,18 +290,18 @@ function linkOrDisabled(url, text, alt = false, extraClass = '') {
   return `<a class="disabled ${extraClass}">${text}（暂无）</a>`;
 }
 
-function renderAvatar(game) {
+function renderAvatar(game, secretClick = false) {
   const name = game.name || "?";
   const initial = escapeHtml(name.charAt(0).toUpperCase());
   if (game.avatar) {
     return `
-      <div class="avatar-wrap">
+      <div class="avatar-wrap" ${secretClick ? `onclick="handleSecretClick('${escapeHtml(game.id)}')" title="青衣游戏"` : ""}>
         <img src="${escapeHtml(game.avatar)}" alt="${escapeHtml(name)}" loading="lazy"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
         <div class="avatar-fallback" style="display:none;">${initial}</div>
       </div>`;
   }
-  return `<div class="avatar-wrap"><div class="avatar-fallback">${initial}</div></div>`;
+  return `<div class="avatar-wrap" ${secretClick ? `onclick="handleSecretClick('${escapeHtml(game.id)}')" title="青衣游戏"` : ""}><div class="avatar-fallback">${initial}</div></div>`;
 }
 
 function showHome() { showPage('home'); }
@@ -318,19 +318,17 @@ function showPage(page, navButton) {
 
 // 触发后门的方法（连点头像5次）
 function handleSecretClick(gameId) {
+  // 仅点击详情页头像触发：3秒内连续点击5次才显示后台入口。
+  if (gameId !== currentDetailGameId) return;
   clickCount++;
   if (clickCount === 1) {
-    clickTimer = setTimeout(() => { clickCount = 0; }, 2000); // 2秒内没点满5次就重置
+    clickTimer = setTimeout(() => { clickCount = 0; }, 3000);
   }
-  
   if (clickCount >= 5) {
     clearTimeout(clickTimer);
     clickCount = 0;
-    // 显示隐藏的后台按钮
     const btn = document.getElementById('secretAdminBtn');
-    if (btn) {
-      btn.style.display = 'block';
-    }
+    if (btn) btn.style.display = 'block';
   }
 }
 
@@ -405,8 +403,8 @@ function showDetail(gameId) {
     : `<div class="empty">暂无公告</div>`;
 
   document.getElementById('detailContent').innerHTML = `
-    <div class="detail-head" onclick="handleSecretClick('${escapeHtml(game.id)}')">
-      ${renderAvatar(game)}
+    <div class="detail-head">
+      ${renderAvatar(game, true)}
       <div><h2>${escapeHtml(game.name)}</h2>
         <div class="meta-tags"><span style="background:#2a2e3d;padding:2px 8px;border-radius:999px;">${escapeHtml(game.type || "未分类")}</span>
         <span class="score">⭐ ${escapeHtml(game.score ?? "暂无")} 分 <small class="detail-score-label">${escapeHtml(game.scoreLabel || '青衣评分')}</small></span></div>
@@ -432,7 +430,7 @@ function showDetail(gameId) {
       ${linkOrDisabled(game.downloadUrl, "立即下载")}
       ${linkOrDisabled(game.registerUrl, "注册账号", true)}
       ${game.shopUrl ? linkOrDisabled(game.shopUrl, "进入玩家商城", false, "shop-btn") : ''}
-      <div id="secretAdminBtn" class="admin-secret-btn" onclick="window.open('http://43.248.191.130:39110/')">⚙️ 进入后台管理</div>
+      <div id="secretAdminBtn" class="admin-secret-btn" style="display:none" onclick="window.open('http://43.248.191.130:39110/', '_blank', 'noopener')">⚙️ 进入后台管理</div>
     </div>`;
   const secretBtn = document.getElementById('secretAdminBtn');
   if (secretBtn) secretBtn.style.display = 'none';

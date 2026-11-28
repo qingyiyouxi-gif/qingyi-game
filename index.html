@@ -2936,9 +2936,63 @@ async function toggleCommunityLike(postId){
   const result=data?await qySupabase.from('community_likes').delete().eq('post_id',id).eq('user_id',reviewUser.id):await qySupabase.from('community_likes').insert({post_id:id,user_id:reviewUser.id});
   if(result.error)alert('点赞失败：'+result.error.message);else await loadCommunityPosts();
 }
+// 每个浏览器生成一个稳定访客 ID；同一访客同一帖子每天只计数一次（数据库负责最终去重）
+function getCommunityVisitorId(){
+  const key='qy_community_visitor_id_v1';
+  const makeId=()=>{if(window.crypto?.randomUUID)return window.crypto.randomUUID();return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);});};
+  try{
+    let id=localStorage.getItem(key);
+    if(!id||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)){
+      id=makeId();localStorage.setItem(key,id);
+    }
+    return id;
+  }catch(_){return makeId();}
+}
+const communityVisitorId=getCommunityVisitorId();
 const communityViewedPosts=new Set();
-async function incrementCommunityView(postId){const id=String(postId);if(communityViewedPosts.has(id))return;communityViewedPosts.add(id);const {error}=await qySupabase.rpc('increment_community_post_view',{p_post_id:Number(id)});if(error){communityViewedPosts.delete(id);console.warn('浏览量更新失败：',error.message);return;}const card=document.getElementById('community-post-'+id);const meta=card?.querySelector('.community-post-meta');if(meta){const m=meta.innerHTML.match(/👁\s*(\d+)/);if(m)meta.innerHTML=meta.innerHTML.replace(m[0],`👁 ${Number(m[1])+1}`);}}
-function observeCommunityPostViews(host){if(!host)return;const cards=[...host.querySelectorAll('.community-post[id^="community-post-"]')];if(!('IntersectionObserver' in window)){cards.forEach(card=>incrementCommunityView(card.id.replace('community-post-','')));return;}const observer=new IntersectionObserver(entries=>{entries.forEach(entry=>{if(entry.isIntersecting&&entry.intersectionRatio>=0.5){const id=entry.target.id.replace('community-post-','');incrementCommunityView(id);observer.unobserve(entry.target);}});},{threshold:0.5});cards.forEach(card=>{const id=card.id.replace('community-post-','');if(!communityViewedPosts.has(id))observer.observe(card);});}
+async function incrementCommunityView(postId){
+  const id=String(postId);
+  if(communityViewedPosts.has(id)||!qySupabase)return;
+  communityViewedPosts.add(id);
+  const {data,error}=await qySupabase.rpc('increment_community_post_view',{
+    p_post_id:Number(id),
+    p_visitor_id:communityVisitorId
+  });
+  if(error){
+    communityViewedPosts.delete(id);
+    console.warn('浏览量更新失败：',error.message);
+    return;
+  }
+  // RPC 返回 true 表示本次成功增加；false 表示今天已经计算过，不重复增加
+  if(data!==true)return;
+  const card=document.getElementById('community-post-'+id);
+  const meta=card?.querySelector('.community-post-meta');
+  if(meta){
+    const m=meta.innerHTML.match(/👁\s*(\d+)/);
+    if(m)meta.innerHTML=meta.innerHTML.replace(m[0],`👁 ${Number(m[1])+1}`);
+  }
+}
+function observeCommunityPostViews(host){
+  if(!host)return;
+  const cards=[...host.querySelectorAll('.community-post[id^="community-post-"]')];
+  if(!('IntersectionObserver' in window)){
+    cards.forEach(card=>incrementCommunityView(card.id.replace('community-post-','')));
+    return;
+  }
+  const observer=new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting&&entry.intersectionRatio>=0.5){
+        const id=entry.target.id.replace('community-post-','');
+        incrementCommunityView(id);
+        observer.unobserve(entry.target);
+      }
+    });
+  },{threshold:0.5});
+  cards.forEach(card=>{
+    const id=card.id.replace('community-post-','');
+    if(!communityViewedPosts.has(id))observer.observe(card);
+  });
+}
 async function toggleCommunityComments(postId){const box=document.getElementById('community-comments-'+postId);if(!box)return;const opening=box.style.display==='none';box.style.display=opening?'block':'none';if(opening)await loadCommunityComments(postId);}
 async function loadCommunityComments(postId){
   const box=document.querySelector(`#community-comments-${postId} .community-comment-list`);if(!box)return;box.innerHTML='正在读取评论…';

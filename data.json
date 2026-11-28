@@ -502,7 +502,7 @@
       "announcements": [
         {
           "date": "2026-11-28",
-          "category": "公告",
+          "category": "新区",
           "title": "【无尽冬日高爆版】新区开放",
           "content": "无尽冬日高爆版 4区将于11月28日下午2:37（北京时间 UTC+8）开放，欢迎各位玩家入驻！",
           "publishTime": "14:37"
@@ -570,6 +570,13 @@
           "title": "【问剑长生3.0】问剑 3.0 更新通知",
           "content": "新职业骨修暂为先锋测试；待官方更新后再进行完善；正式开服后不会开放骨修职业。",
           "publishTime": "14:00"
+        },
+        {
+          "date": "2026-11-29",
+          "category": "更新",
+          "title": "【问剑长生】游戏恢复正常通知",
+          "content": "游戏已经恢复正常，可以正常进入游戏游玩。感谢各位玩家的耐心等待。",
+          "publishTime": "12:20"
         }
       ],
       "region": "中国",
@@ -792,6 +799,91 @@
         }
       ],
       "notice": "不要使用翻墙软件进行游戏和登录站址，以免无法打开网页。手机网页建议使用内置浏览器、QQ浏览器或谷歌浏览器；PC网页端同样适用。"
+    },
+    {
+      "id": "games12",
+      "name": "永恒三国志战略版",
+      "avatar": "images/yongheng_sanguo.png",
+      "type": "SLG",
+      "score": 8.0,
+      "status": "preparing",
+      "description": "《三国志·战略版》是三国题材沙盘策略手游。玩家化身乱世主公，在真实地形沙盘中招揽名将、搭配兵种与战法，与盟友展开实时军团对抗，争夺洛阳霸业。",
+      "isBest": false,
+      "longDescription": "**游戏背景与核心定位**\n《三国志·战略版》是三国题材沙盘策略手游，采用写实画风与大地图设计，致力于还原冷兵器时代的古战场。\n\n**核心玩法与特色**\n\n- **真实地形与灵活行军：** 构建涵盖山川、河流、关卡、码头的百万格沙盘，玩家可依托地形制定行军与作战策略。\n- **策略竞技：** 战场强调资源规划、外交协作与战术执行。\n- **深度阵容搭配：** 收录三国历史名将，结合骑、盾、弓、枪、器械五大兵种，以及多种战法与兵书系统，形成多样阵容。\n- **赛季制万人团战：** 采用赛季剧本制，玩家加入同盟协同攻城略地，在大型战役中争夺霸业。",
+      "serverSchedule": [],
+      "redeemCode": "",
+      "downloadUrl": "https://sgz.qmmmma.com/download",
+      "registerUrl": "",
+      "shopUrl": "",
+      "adminUrl": "https://sgz.qmmmma.com/agent/login",
+      "announcements": [
+        {
+          "date": "2026-11-29",
+          "publishTime": "00:08",
+          "category": "游戏上新",
+          "title": "青衣游戏｜永恒三国志战略版即将上架",
+          "content": "青衣游戏新增游戏《永恒三国志战略版》，目前状态为准备中。中文版本，中国地区，安卓平台，SLG策略类型。游戏开放后可通过游戏下载入口获取客户端。"
+        }
+      ],
+      "region": "中国",
+      "platforms": [
+        "Android"
+      ],
+      "language": "中文",
+      "updatedAt": "2026-11-29",
+      "statusLabel": "准备中",
+      "redeemCodes": []
+    },
+    {
+      "id": "games13",
+      "name": "兵器王者",
+      "avatar": "images/bingqi_wangzhe.png",
+      "type": "休闲放置 / 锻造养成RPG",
+      "score": 8.0,
+      "status": "preparing",
+      "description": "《兵器王者》是一款以武器锻造与冒险为核心的休闲放置游戏。收集矿石与图纸，亲手锻造专属神兵，通过挂机刷怪、闯关与竞技体验养成乐趣。",
+      "isBest": false,
+      "longDescription": "**《兵器王者》是一款以武器锻造与冒险为核心的休闲放置游戏。** 玩家将化身兵器传承人，通过收集矿石与图纸，亲手锻造从普通到传说级别的专属神兵。轻松挂机刷怪、自定义武器外观与属性，随时开启闯关与竞技对决。\n\n在游戏中，你将成为掌控炉火的“兵器传承人”。游戏围绕**“打材料—造兵器—推关卡”**的循环展开。通过试炼闯关、挑战首领或离线挂机获取矿石与图纸，在锻造炉中将装备逐步进阶为神兵。每次锻造可生成不同元素、词条与被动技能，还能调整兵器尺寸与外观。\n\n**核心玩法**\n\n- **自由搭配与强化：** 镶嵌宝石、淬炼附魔与解锁兵器谱系，搭配战斗流派。\n- **多元竞技模式：** 参与锻刀大赛、阵营对抗、竞技排名与组队 BOSS 战。\n- **放置养成：** 支持挂机获取材料，轻松推进养成与闯关。",
+      "serverSchedule": [],
+      "redeemCode": "BQNB1128|【内测兑换码】钻石：28万 ｜ 水晶：1万（有效期至内测结束）",
+      "downloadUrl": "https://multiwii.cn/download/",
+      "registerUrl": "https://multiwii.cn/player/",
+      "shopUrl": "",
+      "adminUrl": "https://multiwii.cn/agent/",
+      "announcements": [
+        {
+          "date": "2026-11-29",
+          "publishTime": "00:08",
+          "category": "游戏上新",
+          "title": "青衣游戏｜兵器王者即将上架",
+          "content": "青衣游戏新增游戏《兵器王者》，目前状态为准备中。中文版本，中国地区，安卓平台，休闲放置与锻造养成 RPG 类型。内测兑换码 BQNB1128：可获得28万钻石、1万水晶，有效期至内测结束。"
+        }
+      ],
+      "region": "中国",
+      "platforms": [
+        "Android"
+      ],
+      "language": "中文",
+      "updatedAt": "2026-11-29",
+      "statusLabel": "准备中",
+      "redeemCodes": [
+        {
+          "code": "BQNB1128",
+          "reward": "钻石：28万 ｜ 水晶：1万",
+          "expiresAt": null,
+          "source": "内测福利（有效期至内测结束）"
+        }
+      ]
+    }
+  ],
+  "announcements": [
+    {
+      "date": "2026-11-29",
+      "category": "更新",
+      "title": "青衣游戏｜网站框架与内容建议征集",
+      "content": "青衣游戏网站目前大致框架已完成。若各位玩家有想法，希望增加新的游戏资料、功能或网站内容，欢迎前往玩家论坛提交建议。本站将持续更新与优化，感谢大家的支持！",
+      "pinned": true,
+      "publishTime": "12:20"
     }
   ]
 }

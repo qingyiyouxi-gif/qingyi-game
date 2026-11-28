@@ -644,6 +644,13 @@
     border-bottom: none;
     padding-bottom: 0;
   }
+  .code-item-expired {
+    opacity: .72;
+  }
+  .code-item-expired .code-val {
+    color: #ff9a9a;
+    text-decoration: line-through;
+  }
 
   .code-text {
     display: flex;
@@ -723,6 +730,33 @@
     padding: 12px;
     margin-bottom: 8px;
     border-left: 2px solid var(--border);
+  }
+
+  /* 置顶公告：突出显示网站重要通知 */
+  .announcement.is-pinned {
+    position: relative;
+    border: 1px solid rgba(255, 212, 121, .48);
+    border-left: 4px solid var(--gold);
+    background: linear-gradient(115deg, rgba(73, 57, 30, .42), rgba(27, 31, 45, .94));
+    box-shadow: 0 8px 22px rgba(0, 0, 0, .18), inset 0 0 22px rgba(255, 212, 121, .035);
+  }
+  .announcement-pin-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0 0 8px;
+    padding: 3px 9px;
+    border: 1px solid rgba(255, 212, 121, .38);
+    border-radius: 999px;
+    color: var(--gold);
+    background: rgba(255, 212, 121, .10);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .4px;
+  }
+  .announcement.is-pinned strong {
+    color: #fff0c9;
+    font-size: 15px;
   }
 
   .announcement strong {
@@ -1084,6 +1118,18 @@
 
   .code-expiry.unknown {
     color: #e9c16c;
+  }
+  .code-expiry.expired {
+    color: #ff8b8b;
+    font-weight: 700;
+  }
+  .code-expiry.soon {
+    color: #ffd479;
+    font-weight: 700;
+  }
+  .code-expiry.permanent {
+    color: #8ef0b0;
+    font-weight: 700;
   }
 
   .code-meta {
@@ -2064,7 +2110,19 @@
 .review-item-date{font-size:11px;color:var(--sub)}
 .review-item-comment{white-space:pre-wrap;overflow-wrap:anywhere;color:#cbd4eb;font-size:13px;margin-top:7px}
 .review-status{font-size:13px;color:#9dccff;margin-top:8px}
-@media(max-width:600px){.review-section{padding:14px}.review-fields{grid-template-columns:1fr}}
+.review-analytics{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(220px,1.2fr);gap:18px;margin:16px 0;padding:15px;border:1px solid rgba(255,212,121,.16);border-radius:12px;background:rgba(8,12,23,.48)}
+.review-average{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px}
+.review-average strong{font-size:38px;line-height:1.1;color:#ffd479}
+.review-average span{font-size:12px;color:var(--sub)}
+.review-breakdown{display:grid;gap:6px}
+.review-breakdown-row{display:grid;grid-template-columns:34px 1fr 28px;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.review-breakdown-track{height:7px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+.review-breakdown-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#e8a83e,#ffd479)}
+.review-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+.review-toolbar label{font-size:12px;color:var(--sub)}
+.review-toolbar select{margin-left:7px;padding:7px 10px;border:1px solid #39415b;border-radius:8px;background:#111827;color:#fff}
+.review-empty{padding:15px;border-radius:10px;background:rgba(87,105,164,.1);color:var(--sub);font-size:13px}
+@media(max-width:600px){.review-section{padding:14px}.review-fields{grid-template-columns:1fr}.review-analytics{grid-template-columns:1fr;gap:12px}.review-average{align-items:center}.review-toolbar{align-items:flex-start;flex-direction:column}.review-toolbar select{margin-left:4px}}
 
 
 /* ===== 青衣游戏玩家社区 ===== */
@@ -2438,6 +2496,8 @@ img{max-width:100%}
     <div class="tabs" id="announcementTabs">
       <button class="tab-btn active" type="button" data-ann-filter="全部">全部 <span id="annCountAll">(0)</span></button>
       <button class="tab-btn" type="button" data-ann-filter="公告">公告 <span id="annCountNotice">(0)</span></button>
+      <button class="tab-btn" type="button" data-ann-filter="新区">新区 <span id="annCountNewServer">(0)</span></button>
+      <button class="tab-btn" type="button" data-ann-filter="游戏上新">游戏上新 <span id="annCountNewGame">(0)</span></button>
       <button class="tab-btn" type="button" data-ann-filter="活动">活动 <span id="annCountActivity">(0)</span></button>
       <button class="tab-btn" type="button" data-ann-filter="更新">更新 <span id="annCountUpdate">(0)</span></button>
       <button class="tab-btn" type="button" data-ann-filter="维护">维护 <span id="annCountMaintenance">(0)</span></button>
@@ -2451,7 +2511,12 @@ img{max-width:100%}
 
 </main>
 
-<footer>© 2026 青衣游戏 · 本站仅作资讯分享，游戏版权归各自厂商所有</footer>
+<footer>
+  <div>© 2026 青衣游戏 · 本站仅作资讯分享，游戏版权归各自厂商所有</div>
+  <div style="max-width:1000px;margin:8px auto 0;padding:0 12px;color:var(--sub);font-size:12px;line-height:1.8;">
+    本网站所展示的游戏资料、图片、下载链接及其他文件仅供学习、交流与信息分享使用，不代表本站拥有相关内容的版权或知识产权。相关内容的版权及知识产权均归原权利人所有。若您认为本站所展示的内容侵犯了您的合法权益，请将侵权内容说明、相关权属证明及具体页面链接发送至邮箱 <a href="mailto:qingyiyouxi@gmail.com" style="color:var(--accent);">qingyiyouxi@gmail.com</a>。本站收到通知后将尽快核实；如确认存在侵权或收到有效权利通知，将及时删除、屏蔽或下架相关内容。
+  </div>
+</footer>
 
 <button id="backToTop" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">↑</button>
 
@@ -2711,21 +2776,29 @@ function showDetail(gameId) {
     const expiry = item.expiresAt ? new Date(item.expiresAt) : null;
     const validExpiry = expiry && !Number.isNaN(expiry.getTime());
     const isPermanent = validExpiry && expiry.getFullYear() >= 2099;
+    const remainingMs = validExpiry ? expiry.getTime() - Date.now() : null;
+    const isExpired = validExpiry && !isPermanent && remainingMs < 0;
+    const isExpiringSoon = validExpiry && !isPermanent && !isExpired && remainingMs <= 7 * 24 * 60 * 60 * 1000;
+    const expiryClass = isPermanent ? 'permanent' : isExpired ? 'expired' : isExpiringSoon ? 'soon' : validExpiry ? '' : 'unknown';
     const expiryText = isPermanent
       ? '永久有效'
-      : validExpiry
-        ? `有效期至：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
-        : '有效期：官方未注明 / 待确认';
-    return `<div class="code-item ${exclusive ? 'exclusive-code-item' : ''}">
+      : isExpired
+        ? `已过期：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
+        : isExpiringSoon
+          ? `即将过期：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
+          : validExpiry
+            ? `有效期至：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
+            : '有效期：官方未注明 / 待确认';
+    return `<div class="code-item ${exclusive ? 'exclusive-code-item' : ''} ${isExpired ? 'code-item-expired' : ''}">
       <div class="code-text">
         <span class="code-val">${escapeHtml(item.code)}</span>
         <span class="code-desc">${escapeHtml(item.reward || '')}</span>
         <div class="code-meta">
-          <span class="code-expiry ${isPermanent ? 'permanent' : validExpiry ? '' : 'unknown'}">${escapeHtml(expiryText)}</span>
+          <span class="code-expiry ${expiryClass}">${escapeHtml(expiryText)}</span>
           <span class="code-expiry">来源：${escapeHtml(item.source || '待确认')}</span>
         </div>
       </div>
-      <button data-code="${escapeHtml(item.code)}">手动复制</button>
+      <button data-code="${escapeHtml(item.code)}" ${isExpired ? 'title="该兑换码已过期，复制前请留意"' : ''}>手动复制</button>
     </div>`;
   }).join('');
 
@@ -2780,6 +2853,10 @@ function showDetail(gameId) {
         <h3>⭐ 玩家评分与评价</h3>
         <div class="review-summary" id="reviewSummary">评分统计加载中…</div>
       </div>
+      <div class="review-analytics" id="reviewAnalytics">
+        <div class="review-average"><strong id="reviewAverageValue">—</strong><span id="reviewTotalValue">等待玩家评价</span></div>
+        <div class="review-breakdown" id="reviewBreakdown"></div>
+      </div>
       <div id="reviewAuthArea" class="review-auth-box">
         <p>使用电邮注册并完成邮箱验证后，即可为这款游戏评分和发表评论。</p>
         <div class="review-fields">
@@ -2795,6 +2872,17 @@ function showDetail(gameId) {
         <div class="review-status" id="reviewAuthStatus">尚未登录</div>
       </div>
       <div id="reviewFormArea"></div>
+      <div class="review-toolbar">
+        <strong>玩家评价</strong>
+        <label>排序方式
+          <select id="reviewSort" onchange="changeReviewSort(this.value)">
+            <option value="newest">最新发布</option>
+            <option value="highest">评分最高</option>
+            <option value="lowest">评分最低</option>
+            <option value="longest">内容最多</option>
+          </select>
+        </label>
+      </div>
       <div class="review-list" id="reviewList"><div class="review-hint">正在读取玩家评价…</div></div>
     </section>
 
@@ -2824,6 +2912,8 @@ const qySupabase = window.supabase?.createClient
   : null;
 let reviewUser = null;
 let selectedReviewRating = 5;
+let selectedReviewSort = "newest";
+let currentGameReviewRows = [];
 
 function reviewStatus(message, isError=false) {
   const el = document.getElementById('reviewAuthStatus');
@@ -2983,6 +3073,30 @@ function setReviewRating(value) {
   });
 }
 
+function changeReviewSort(value) {
+  selectedReviewSort = ['newest','highest','lowest','longest'].includes(value) ? value : 'newest';
+  renderGameReviewList();
+}
+
+function renderGameReviewList() {
+  const list = document.getElementById('reviewList');
+  if (!list) return;
+  const rows = [...currentGameReviewRows];
+  if (selectedReviewSort === 'highest') rows.sort((a,b) => Number(b.rating)-Number(a.rating) || new Date(b.created_at)-new Date(a.created_at));
+  else if (selectedReviewSort === 'lowest') rows.sort((a,b) => Number(a.rating)-Number(b.rating) || new Date(b.created_at)-new Date(a.created_at));
+  else if (selectedReviewSort === 'longest') rows.sort((a,b) => String(b.comment||'').length-String(a.comment||'').length || new Date(b.created_at)-new Date(a.created_at));
+  else rows.sort((a,b) => new Date(b.created_at)-new Date(a.created_at));
+  list.innerHTML = rows.length ? rows.map(row => `
+    <article class="review-item">
+      <div class="review-item-top">
+        <span class="review-item-name">${escapeHtml(row.display_name || '玩家')}</span>
+        <span class="review-item-stars">${'★'.repeat(Number(row.rating))}${'☆'.repeat(5-Number(row.rating))}</span>
+      </div>
+      <div class="review-item-date">${new Date(row.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}${row.user_id === reviewUser?.id ? ' · 我的评价' : ''}</div>
+      <div class="review-item-comment">${escapeHtml(row.comment || '（未填写文字评价）')}</div>
+    </article>`).join('') : '<div class="review-empty">目前还没有玩家评价，欢迎成为第一位评价者。</div>';
+}
+
 async function loadGameReviews(gameId) {
   const list = document.getElementById('reviewList');
   const summary = document.getElementById('reviewSummary');
@@ -2993,27 +3107,35 @@ async function loadGameReviews(gameId) {
     .eq('game_id', gameId).order('created_at', { ascending: false });
   if (error) {
     summary.textContent = '评分暂不可用';
-    list.innerHTML = `<div class="review-hint">读取失败：${escapeHtml(error.message)}。请确认已执行 Supabase 数据库 SQL 和 RLS 策略。</div>`;
+    const averageEl=document.getElementById('reviewAverageValue');
+    const totalEl=document.getElementById('reviewTotalValue');
+    const breakdown=document.getElementById('reviewBreakdown');
+    if(averageEl)averageEl.textContent='—';
+    if(totalEl)totalEl.textContent='暂时无法读取';
+    if(breakdown)breakdown.innerHTML='';
+    list.innerHTML = `<div class="review-hint">读取失败：${escapeHtml(error.message)}。请确认 game_reviews 表和读取权限正常。</div>`;
     return;
   }
   const reviews = data || [];
-  const average = reviews.length ? reviews.reduce((sum, row) => sum + Number(row.rating), 0) / reviews.length : 0;
-  summary.textContent = reviews.length
-    ? `⭐ ${average.toFixed(1)} / 5 · ${reviews.length} 条评价`
-    : '暂无评分 · 欢迎成为第一位评价者';
+  currentGameReviewRows = reviews;
+  const total = reviews.length;
+  const average = total ? reviews.reduce((sum, row) => sum + Number(row.rating), 0) / total : 0;
+  summary.textContent = total ? `⭐ ${average.toFixed(1)} / 5 · ${total} 条评价` : '暂无评分';
+  const averageEl=document.getElementById('reviewAverageValue');
+  const totalEl=document.getElementById('reviewTotalValue');
+  const breakdown=document.getElementById('reviewBreakdown');
+  if(averageEl)averageEl.textContent=total?average.toFixed(1):'—';
+  if(totalEl)totalEl.textContent=total?`${total} 位玩家参与评分`:'等待玩家评价';
+  if(breakdown){
+    const counts=[5,4,3,2,1].map(star=>({star,count:reviews.filter(row=>Number(row.rating)===star).length}));
+    breakdown.innerHTML=counts.map(item=>`<div class="review-breakdown-row"><span>${item.star} 星</span><div class="review-breakdown-track"><div class="review-breakdown-fill" style="width:${total?item.count/total*100:0}%"></div></div><span>${item.count}</span></div>`).join('');
+  }
   const mine = reviewUser ? reviews.find(row => row.user_id === reviewUser.id) : null;
   renderReviewForm(mine || null);
-  list.innerHTML = reviews.length ? reviews.map(row => `
-    <article class="review-item">
-      <div class="review-item-top">
-        <span class="review-item-name">${escapeHtml(row.display_name || '玩家')}</span>
-        <span class="review-item-stars">${'★'.repeat(Number(row.rating))}${'☆'.repeat(5-Number(row.rating))}</span>
-      </div>
-      <div class="review-item-date">${new Date(row.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}${row.user_id === reviewUser?.id ? ' · 我的评价' : ''}</div>
-      <div class="review-item-comment">${escapeHtml(row.comment || '（未填写文字评价）')}</div>
-    </article>`).join('') : '<div class="review-hint">目前还没有玩家评价。</div>';
+  const sortSelect=document.getElementById('reviewSort');
+  if(sortSelect)sortSelect.value=selectedReviewSort;
+  renderGameReviewList();
 }
-
 async function submitGameReview() {
   if (!qySupabase || !reviewUser) return reviewStatus('请先登录后再发布评价。', true);
   const game = globalData.games.find(item => item.id === currentDetailGameId);
@@ -3198,23 +3320,37 @@ const communityViewedPosts=new Set();
 async function incrementCommunityView(postId){
   const id=String(postId);
   if(communityViewedPosts.has(id)||!qySupabase)return;
+  const numericPostId=Number(id);
+  if(!Number.isSafeInteger(numericPostId)||numericPostId<=0)return;
   communityViewedPosts.add(id);
-  const {data,error}=await qySupabase.rpc('increment_community_post_view',{
-    p_post_id:Number(id),
-    p_visitor_id:communityVisitorId
+  // 通过公开 Edge Function 记录浏览量；不再从浏览器直接调用数据库 RPC
+  const {data,error}=await qySupabase.functions.invoke('community-view',{
+    body:{
+      post_id:numericPostId,
+      visitor_id:communityVisitorId
+    }
   });
-  if(error){
+  if(error||data?.success!==true){
     communityViewedPosts.delete(id);
-    console.warn('浏览量更新失败：',error.message);
+    console.warn('浏览量更新失败：',error?.message||data?.error||'Edge Function 返回异常');
     return;
   }
-  // RPC 返回 true 表示本次成功增加；false 表示今天已经计算过，不重复增加
-  if(data!==true)return;
+  // Edge Function 不直接暴露是否新增去重记录；读取数据库权威 view_count，
+  // 避免同一访客当天重复访问时，前端显示值被错误地 +1。
+  const {data:postData,error:countError}=await qySupabase
+    .from('community_posts')
+    .select('view_count')
+    .eq('id',numericPostId)
+    .maybeSingle();
+  if(countError){
+    console.warn('浏览量已提交，但刷新显示值失败：',countError.message);
+    return;
+  }
   const card=document.getElementById('community-post-'+id);
   const meta=card?.querySelector('.community-post-meta');
-  if(meta){
-    const m=meta.innerHTML.match(/👁\s*(\d+)/);
-    if(m)meta.innerHTML=meta.innerHTML.replace(m[0],`👁 ${Number(m[1])+1}`);
+  if(meta&&postData&&Number.isFinite(Number(postData.view_count))){
+    const m=meta.innerHTML.match(/👁\s*\d+/);
+    if(m)meta.innerHTML=meta.innerHTML.replace(m[0],`👁 ${Number(postData.view_count)}`);
   }
 }
 function observeCommunityPostViews(host){
@@ -3666,7 +3802,27 @@ let latestAnnouncementItems = [];
 function collectAllAnnouncements() {
   const items = [];
   const games = Array.isArray(globalData.games) ? globalData.games : [];
-  const categories = ["公告", "活动", "更新", "维护", "攻略"];
+  const categories = ["公告", "新区", "游戏上新", "活动", "更新", "维护", "攻略"];
+
+  // 网站级公告：不归属于某一款游戏，统一显示为“青衣游戏”
+  const siteAnnouncements = Array.isArray(globalData.announcements) ? globalData.announcements : [];
+  siteAnnouncements.forEach(item => {
+    let category = String(item.category || item.type || "公告").trim();
+    if (!categories.includes(category)) category = "公告";
+    items.push({
+      gameName: "青衣游戏",
+      date: item.date || "日期待定",
+      publishTime: item.publishTime || "",
+      title: item.title || "未命名公告",
+      content: item.content || "",
+      source: item.source || "",
+      bannerImages: Array.isArray(item.bannerImages) ? item.bannerImages : [],
+      redeemCodes: Array.isArray(item.redeemCodes) ? item.redeemCodes : [],
+      category,
+      pinned: item.pinned === true,
+      originalOrder: items.length
+    });
+  });
 
   games.forEach(game => {
     const list = Array.isArray(game.announcements) ? game.announcements : [];
@@ -3684,6 +3840,7 @@ function collectAllAnnouncements() {
         bannerImages: Array.isArray(item.bannerImages) ? item.bannerImages : [],
         redeemCodes: Array.isArray(item.redeemCodes) ? item.redeemCodes : [],
         category,
+        pinned: item.pinned === true,
         // 记录原始添加顺序：同一天发布时，后添加的公告视为更新
         originalOrder: items.length
       });
@@ -3778,6 +3935,8 @@ function renderAnnouncements() {
   const countMap = {
     "全部": gameFilteredAnnouncements.length,
     "公告": gameFilteredAnnouncements.filter(item => item.category === "公告").length,
+    "新区": gameFilteredAnnouncements.filter(item => item.category === "新区").length,
+    "游戏上新": gameFilteredAnnouncements.filter(item => item.category === "游戏上新").length,
     "活动": gameFilteredAnnouncements.filter(item => item.category === "活动").length,
     "更新": gameFilteredAnnouncements.filter(item => item.category === "更新").length,
     "维护": gameFilteredAnnouncements.filter(item => item.category === "维护").length,
@@ -3787,6 +3946,8 @@ function renderAnnouncements() {
   const countIds = {
     "全部": "annCountAll",
     "公告": "annCountNotice",
+    "新区": "annCountNewServer",
+    "游戏上新": "annCountNewGame",
     "活动": "annCountActivity",
     "更新": "annCountUpdate",
     "维护": "annCountMaintenance",
@@ -3798,13 +3959,16 @@ function renderAnnouncements() {
     if (el) el.textContent = `(${countMap[category]})`;
   });
 
-  const visibleAnnouncements = currentAnnouncementFilter === "全部"
+  const visibleAnnouncements = (currentAnnouncementFilter === "全部"
     ? gameFilteredAnnouncements
-    : gameFilteredAnnouncements.filter(item => item.category === currentAnnouncementFilter);
+    : gameFilteredAnnouncements.filter(item => item.category === currentAnnouncementFilter))
+    .slice()
+    .sort((a, b) => Number(b.pinned === true) - Number(a.pinned === true));
 
   container.innerHTML = visibleAnnouncements.length
     ? visibleAnnouncements.map(item => `
-        <div class="announcement">
+        <div class="announcement${item.pinned ? " is-pinned" : ""}">
+          ${item.pinned ? '<div class="announcement-pin-label">📌 网站置顶公告</div>' : ""}
           <strong>${escapeHtml(item.title)}</strong>
           <div class="announcement-meta">
             <span>发布日期：${escapeHtml(item.date)}</span>
@@ -3831,40 +3995,153 @@ function filterAnnouncements(category) {
   renderAnnouncements();
 }
 
-function bindCopy() {
-  document.addEventListener("click", async (e) => {
-    const btn = e.target.closest("button[data-code], button[data-copy], button[data-copy-all-codes]");
+function copyTextWithFallback(text) {
+  return new Promise(async (resolve, reject) => {
+    const value = String(text ?? '');
+    if (!value) return reject(new Error('没有可复制的内容'));
 
+    // Clipboard API 必须在用户点击触发的调用链中执行。
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(value);
+        return resolve(true);
+      }
+    } catch (error) {
+      // 继续尝试传统复制方式。
+    }
+
+    // 传统复制：使用可见、可选中的 textarea，兼容部分手机浏览器。
+    let textarea;
+    try {
+      textarea = document.createElement('textarea');
+      textarea.value = value;
+      textarea.setAttribute('readonly', '');
+      textarea.setAttribute('aria-label', '待复制的兑换码');
+      textarea.style.cssText = [
+        'position:fixed',
+        'z-index:2147483647',
+        'left:12px',
+        'right:12px',
+        'top:12px',
+        'width:calc(100% - 24px)',
+        'height:90px',
+        'padding:12px',
+        'font-size:16px',
+        'color:#111',
+        'background:#fff',
+        'border:2px solid #6c8cff',
+        'border-radius:8px',
+        'opacity:1',
+        'display:block'
+      ].join(';');
+      document.body.appendChild(textarea);
+      textarea.focus({ preventScroll: true });
+      textarea.select();
+      textarea.setSelectionRange(0, value.length);
+      const copied = document.execCommand && document.execCommand('copy');
+      textarea.remove();
+      if (copied) return resolve(true);
+    } catch (error) {
+      if (textarea && textarea.parentNode) textarea.remove();
+    }
+
+    // 自动复制被系统/浏览器拦截时，显示明确的手动复制窗口。
+    showManualCopyDialog(value);
+    resolve(false);
+  });
+}
+
+function showManualCopyDialog(value) {
+  const old = document.getElementById('qyManualCopyDialog');
+  if (old) old.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'qyManualCopyDialog';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;padding:18px;';
+  const panel = document.createElement('div');
+  panel.style.cssText = 'width:min(520px,100%);background:#1a1d27;border:1px solid #6c8cff;border-radius:14px;padding:18px;color:#e6e8ef;box-shadow:0 15px 50px #0008;';
+  const title = document.createElement('strong');
+  title.textContent = '自动复制受到浏览器限制';
+  title.style.cssText = 'display:block;font-size:16px;margin-bottom:8px;';
+  const tip = document.createElement('p');
+  tip.textContent = '兑换码已放在下面。请点击文本框后全选并复制；手机可以长按文本选择“全选 / 复制”。';
+  tip.style.cssText = 'font-size:13px;color:#b9bfd1;margin-bottom:12px;';
+  const area = document.createElement('textarea');
+  area.readOnly = true;
+  area.value = value;
+  area.style.cssText = 'width:100%;min-height:110px;box-sizing:border-box;padding:12px;border-radius:8px;border:1px solid #555;background:#fff;color:#111;font-size:16px;line-height:1.5;user-select:text;-webkit-user-select:text;';
+  const actions = document.createElement('div');
+  actions.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;margin-top:12px;';
+  const selectBtn = document.createElement('button');
+  selectBtn.type = 'button';
+  selectBtn.textContent = '全选文本';
+  selectBtn.style.cssText = 'padding:9px 14px;border:1px solid #6c8cff;border-radius:8px;background:#26365f;color:#fff;';
+  selectBtn.addEventListener('click', () => {
+    area.focus();
+    area.select();
+    area.setSelectionRange(0, area.value.length);
+  });
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.textContent = '关闭';
+  closeBtn.style.cssText = 'padding:9px 14px;border:1px solid #555;border-radius:8px;background:#303544;color:#fff;';
+  closeBtn.addEventListener('click', () => overlay.remove());
+  actions.append(selectBtn, closeBtn);
+  panel.append(title, tip, area, actions);
+  overlay.appendChild(panel);
+  overlay.addEventListener('click', event => {
+    if (event.target === overlay) overlay.remove();
+  });
+  document.body.appendChild(overlay);
+  area.focus();
+  area.select();
+  area.setSelectionRange(0, area.value.length);
+}
+function bindCopy() {
+  // 使用事件委托，兼容详情页动态生成的兑换码按钮。
+  if (window.qyCopyClickHandlerInstalled) return;
+  window.qyCopyClickHandlerInstalled = true;
+
+  document.addEventListener('click', async (e) => {
+    const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+    const btn = target?.closest('button[data-code], button[data-copy], button[data-copy-all-codes], button.announcement-copy-code');
     if (!btn) return;
 
-    let textToCopy = btn.dataset.code || btn.dataset.copy || "";
-    if (btn.hasAttribute("data-copy-all-codes")) {
-      const game = globalData.games.find(item => item.id === btn.dataset.copyAllCodes);
+    let textToCopy = btn.dataset.code || btn.dataset.copy || '';
+    if (btn.hasAttribute('data-copy-all-codes')) {
+      const game = (globalData?.games || []).find(item => item.id === btn.dataset.copyAllCodes);
       const list = Array.isArray(game?.redeemCodes) ? game.redeemCodes : [];
       const eligibleList = game?.id === 'games11' ? list.filter(item => item.copyGroup !== 'exclusive') : list;
-      textToCopy = eligibleList.map(item => String(item.code || "").trim()).filter(Boolean).join(", ");
+      textToCopy = eligibleList.map(item => String(item.code || '').trim()).filter(Boolean).join(', ');
       if (!textToCopy && game?.redeemCode) {
-        textToCopy = String(game.redeemCode).split(",").map(item => item.split("|")[0].trim()).filter(Boolean).join(", ");
+        textToCopy = String(game.redeemCode).split(',').map(item => item.split('|')[0].trim()).filter(Boolean).join(', ');
       }
     }
     if (!textToCopy) return;
 
+    e.preventDefault();
+    e.stopPropagation();
+    const originalText = btn.textContent;
+    btn.disabled = true;
     try {
-      await navigator.clipboard.writeText(textToCopy);
-
-      const old = btn.textContent;
-      btn.textContent = "已复制";
-      btn.style.color = "#8ef0b0";
-
-      setTimeout(() => {
-        btn.textContent = old;
-        btn.style.color = "";
-      }, 1200);
-
-    } catch {
-      alert("复制失败，请手动复制：" + textToCopy);
+      const copied = await copyTextWithFallback(textToCopy);
+      if (copied) {
+        btn.textContent = '已复制';
+        btn.style.color = '#8ef0b0';
+      }
+    } catch (error) {
+      console.error('复制失败：', error);
+      showManualCopyDialog(textToCopy);
+    } finally {
+      btn.disabled = false;
+      if (btn.textContent === '已复制') {
+        setTimeout(() => {
+          btn.textContent = originalText;
+          btn.style.color = '';
+        }, 1500);
+      }
     }
-  });
+  }, true);
 }
 
 window.addEventListener('scroll', () => {

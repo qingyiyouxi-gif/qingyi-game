@@ -5,19 +5,19 @@
     "wechat": "sanmoupeijiangqingyi",
     "email": "qingyiyouxi@gmail.com",
     "hours": "每日 10:00 - 22:00",
-    "groupQQ": "123456789",
-    "groupDiscord": "https://discord.gg/xxxxxx"
+    "groupQQ": "暂无",
+    "groupDiscord": "https://discord.gg/GSWmzabxp"
   },
   "ticker": [
     "欢迎来到青衣游戏，本站将为各位持续更新"
   ],
   "games": [
     {
-      "id": "games1",
+      "id": "games01",
       "name": "无尽冬日0.05折国服",
       "avatar": "images/wjdr.jpg",
       "type": "SLG / 已公测",
-      "score": 9.0,
+      "score": 8.0,
       "status": "public",
       "description": "冰雪末日题材经营策略(SLG)游戏",
       "isBest": true,
@@ -62,71 +62,82 @@
       "language": "简体中文",
       "updatedAt": "2026-11-28",
       "statusLabel": "已公测",
-      "scoreLabel": "青衣评分",
       "redeemCodes": [
         {
           "code": "WJDR666",
           "reward": "寒冬之星x888888+钻石x488800",
-          "expiresAt": null,
-          "source": "待确认"
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
         },
         {
           "code": "WJDR777",
           "reward": "24小时通用加速x30+1小时通用加速x188",
-          "expiresAt": null,
-          "source": "待确认"
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
         },
         {
           "code": "WJDR888",
           "reward": "1K安全资源箱x10000+100K统帅经验+高级迁城x5",
-          "expiresAt": null,
-          "source": "待确认"
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
         },
         {
           "code": "WJDR999",
           "reward": "3代英雄各一个+英雄装备幸运宝箱x488+黄金钥匙x488+白银钥匙x188",
-          "expiresAt": null,
-          "source": "待确认"
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
         },
         {
           "code": "WJDR168",
           "reward": "城堡外观（蟠龙献瑞）+行军外观（祥云瑞兽）",
-          "expiresAt": null,
-          "source": "待确认"
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
         },
         {
           "code": "WJDR188",
           "reward": "祥龙贺岁头像框+新年焰火铭牌",
-          "expiresAt": null,
-          "source": "待确认"
+          "expiresAt": "2099-12-31T23:59:59+08:00",
+          "source": "公测福利"
         },
         {
           "code": "BC003",
-          "reward": "补偿兑换码 寒冬之星x188800",
+          "reward": "寒冬之星x188800",
           "expiresAt": null,
-          "source": "待确认"
+          "source": "补偿福利"
         },
         {
           "code": "GEJ999",
-          "reward": "感恩节礼包码 寒冬之星x88888+钻石x888888+七种大药各一个",
+          "reward": "寒冬之星x88888+钻石x888888+七种大药各一个",
           "expiresAt": null,
-          "source": "待确认"
+          "source": "感恩节礼包码"
         }
       ]
     },
-    {
-      "id": "test2",
-      "name": "像素英雄",
-      "avatar": "",
-      "type": "卡牌",
-      "score": 8.0,
-      "status": "beta",
-      "description": "轻松休闲的像素风放置游戏",
-      "isBest": false,
-      "redeemCode": "",
-      "downloadUrl": "",
-      "registerUrl": "",
-      "announcements": []
-    }
+    
+{
+  "id": "games02",
+  "name": "像素英雄",
+  "avatar": "",
+  "type": "卡牌",
+  "score": 8.0,
+  "status": "beta",
+  "description": "轻松休闲的像素风放置游戏",
+  "isBest": false,
+  "longDescription": "",
+  "screenshots": [],
+  "serverSchedule": [],
+  "redeemCode": "",
+  "downloadUrl": "",
+  "registerUrl": "",
+  "shopUrl": "",
+  "announcements": [],
+  "region": "",
+  "platforms": [],
+  "language": "",
+  "updatedAt": "",
+  "statusLabel": "测试中",
+  "redeemCodes": []
+}
+
   ]
 }

@@ -42,20 +42,7 @@
       "downloadUrl": "https://down.66cp.uk/qKHh",
       "registerUrl": "http://43.248.191.130:39110/register?agent=qingyi",
       "shopUrl": "http://43.248.191.130:39100/play/",
-      "announcements": [
-        {
-          "date": "2026-11-28",
-          "category": "公告",
-          "title": "青衣游戏网站",
-          "content": "游戏已经公测可正常游玩！"
-        },
-        {
-          "date": "2026-11-28",
-          "category": "公告",
-          "title": "测试公告功能",
-          "content": "公告功能测试中！"
-        }
-      ],
+      "announcements": [],
       "region": "中国大陆",
       "platforms": [
         "Android",
@@ -430,7 +417,8 @@
           "date": "2026-11-28",
           "category": "公告",
           "title": "新区开放",
-          "content": "无尽冬日高爆版 4区将于11月28日下午2:37（北京时间 UTC+8）开放，欢迎各位玩家入驻！"
+          "content": "无尽冬日高爆版 4区将于11月28日下午2:37（北京时间 UTC+8）开放，欢迎各位玩家入驻！",
+          "publishTime": "14:37"
         }
       ],
       "region": "中国大陆",
@@ -473,7 +461,8 @@
           "date": "2026-11-28",
           "category": "更新",
           "title": "问剑 3.0 更新通知",
-          "content": "新职业骨修暂为先锋测试；待官方更新后再进行完善；正式开服后不会开放骨修职业。"
+          "content": "新职业骨修暂为先锋测试；待官方更新后再进行完善；正式开服后不会开放骨修职业。",
+          "publishTime": "14:00"
         }
       ],
       "region": "中国",

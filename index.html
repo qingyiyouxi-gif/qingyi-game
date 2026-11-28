@@ -1530,6 +1530,42 @@
 
 
 
+
+  /* 游戏大厅：游戏类型筛选 */
+  .game-type-filter-wrap {
+    margin: 14px 0 22px;
+    padding: 15px 16px 12px;
+    border: 1px solid rgba(167, 139, 250, .25);
+    border-radius: 16px;
+    background: linear-gradient(120deg, rgba(36, 27, 68, .72), rgba(24, 34, 69, .68));
+    box-shadow: 0 8px 24px rgba(8, 4, 28, .16);
+  }
+  .game-type-filter-title {
+    margin-bottom: 10px;
+    color: #f7eaff;
+    font-size: 14px;
+    font-weight: 800;
+  }
+  .game-type-filter-title span {
+    margin-left: 8px;
+    color: #b9acd7;
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .game-type-tabs { margin: 0; gap: 8px; }
+  .game-type-tabs .tab-btn { border-color: rgba(167, 139, 250, .28); }
+  .game-type-tabs .tab-btn.active {
+    border-color: rgba(255, 112, 200, .65);
+    background: linear-gradient(110deg, rgba(255, 112, 200, .22), rgba(114, 237, 255, .16));
+    color: #fff;
+  }
+  @media (max-width: 600px) {
+    .game-type-filter-wrap { padding: 12px 11px 9px; }
+    .game-type-filter-title span { display: block; margin: 4px 0 0 22px; }
+    .game-type-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 7px; }
+    .game-type-tabs .tab-btn { flex: 0 0 auto; white-space: nowrap; }
+  }
+
   /* ===== 青衣游戏 · Anime Pop UI Theme ===== */
   :root {
     --bg: #100d24;
@@ -1728,8 +1764,36 @@
     .brand-header { background: rgba(17, 13, 39, .94); }
     .main-nav { background: rgba(17, 13, 39, .96); }
   }
+  /* ===== 首页观赏性增强：轻量动漫符号与灵动装饰 ===== */
+  .home-hero { position: relative; isolation: isolate; overflow: hidden; }
+  .home-hero::before { content: "✦"; color: rgba(255,224,250,.72); font-size: 34px; display:grid; place-items:center; animation: qy-sparkle 4s ease-in-out infinite; }
+  .home-hero::after { content: "✧"; color: rgba(139,240,255,.78); font-size: 27px; display:grid; place-items:center; animation: qy-sparkle 5s ease-in-out infinite reverse; }
+  .hero-orb::after { content: "🌙"; position:absolute; inset:0; display:grid; place-items:center; font-size: clamp(42px, 6vw, 76px); filter: drop-shadow(0 0 18px rgba(255,225,145,.48)); animation: qy-float 5s ease-in-out infinite; }
+  .hero-eyebrow { letter-spacing: 1.2px; }
+  .hero-stats .hero-stat { position:relative; }
+  .hero-stats .hero-stat strong { text-shadow: 0 0 16px rgba(255,130,214,.28); }
+  .home-feature-strip { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px 18px; margin:-7px auto 28px; padding:12px 18px; width:fit-content; max-width:100%; border:1px solid rgba(180,150,255,.22); border-radius:999px; background:linear-gradient(100deg,rgba(44,30,80,.76),rgba(30,43,83,.72),rgba(72,31,79,.72)); box-shadow:0 8px 26px rgba(6,3,24,.18), inset 0 1px rgba(255,255,255,.06); color:#f4eaff; font-size:13px; font-weight:700; }
+  .home-feature-strip i { color:#85eaff; font-style:normal; font-size:12px; text-shadow:0 0 10px rgba(114,237,255,.7); }
+  #view-home section h2 { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+  #view-home section h2 .hall-subtitle { font-size:12px; font-weight:500; color:#b9acd9; border:1px solid rgba(168,143,255,.22); background:rgba(127,101,202,.12); padding:4px 10px; border-radius:999px; margin-left:5px; }
+  .small-card { position:relative; }
+  .small-card::after { content:"✧"; position:absolute; right:12px; top:9px; color:rgba(143,228,255,.7); font-size:15px; opacity:.0; transform:scale(.7) rotate(-20deg); transition:.22s ease; pointer-events:none; }
+  .small-card:hover::after { opacity:1; transform:scale(1) rotate(0); }
+  .game-card-meta span { transition:transform .18s ease, filter .18s ease; }
+  .small-card:hover .game-card-meta span { filter:brightness(1.16); }
+  .latest-announcement { position:relative; overflow:hidden; }
+  .latest-announcement::after { content:"✦"; position:absolute; right:18px; top:9px; color:rgba(255,218,143,.68); font-size:19px; animation:qy-sparkle 3.5s ease-in-out infinite; pointer-events:none; }
+  .ticker-track span::before { content:"✦ "; color:#ff9bdc; }
+  .main-nav button { font-weight:700; }
+  @keyframes qy-sparkle { 0%,100% { opacity:.48; transform:scale(.82) rotate(-8deg); } 50% { opacity:1; transform:scale(1.12) rotate(12deg); } }
+  @keyframes qy-float { 0%,100% { transform:translateY(0) rotate(-4deg); } 50% { transform:translateY(-9px) rotate(5deg); } }
+  @media (max-width:600px) {
+    .home-feature-strip { gap:7px 10px; padding:10px 12px; font-size:11px; border-radius:15px; margin-bottom:22px; }
+    #view-home section h2 .hall-subtitle { width:100%; margin:2px 0 0; }
+    .hero-orb::after { font-size:42px; }
+  }
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
   }
 
 </style>
@@ -1753,10 +1817,10 @@
 </div>
 
 <nav class="main-nav" aria-label="主导航">
-  <button class="active" data-page="home" onclick="showPage('home', this)">首页</button>
-  <button data-page="announcements" onclick="showPage('announcements', this)">公告</button>
-  <button data-page="support" onclick="showPage('support', this)">游戏售后客服</button>
-  <button data-page="community" onclick="showPage('community', this)">玩家社区</button>
+  <button class="active" data-page="home" onclick="showPage('home', this)">🏠 首页</button>
+  <button data-page="announcements" onclick="showPage('announcements', this)">📢 公告</button>
+  <button data-page="support" onclick="showPage('support', this)">🛟 游戏售后客服</button>
+  <button data-page="community" onclick="showPage('community', this)">💬 玩家社区</button>
 </nav>
 
 <main>
@@ -1764,24 +1828,27 @@
 
     <section class="home-hero" aria-label="青衣游戏介绍">
       <div class="hero-copy">
-        <div class="hero-eyebrow">✦ QINGYI GAME · 游戏发现站</div>
-        <h2>发现好游戏<br>领取专属福利</h2>
-        <p>精选热门手游资讯、开服信息与专属兑换码。轻松找到想玩的游戏，第一时间掌握最新福利。</p>
+        <div class="hero-eyebrow">🌸 ✦ QINGYI GAME · 游戏发现站 ✦ 🌸</div>
+        <h2>✨ 发现好游戏<br>领取专属福利 🎁</h2>
+        <p>🎮 精选热门手游资讯、开服信息与专属兑换码。轻松找到想玩的游戏，第一时间掌握最新福利。💎</p>
         <div class="hero-actions">
-          <a class="primary" href="#gameHall" onclick="document.getElementById('gameHall').scrollIntoView({behavior:'smooth'});return false;">探索游戏大厅　→</a>
-          <a href="#latestAnnouncementBar" onclick="document.getElementById('latestAnnouncementBar').scrollIntoView({behavior:'smooth'});return false;">查看最新公告</a>
+          <a class="primary" href="#gameHall" onclick="document.getElementById('gameHall').scrollIntoView({behavior:'smooth'});return false;">🎮 探索游戏大厅　→</a>
+          <a href="#latestAnnouncementBar" onclick="document.getElementById('latestAnnouncementBar').scrollIntoView({behavior:'smooth'});return false;">📢 查看最新公告</a>
         </div>
         <div class="hero-stats">
-          <div class="hero-stat"><strong id="heroGameCount">—</strong><span>收录游戏</span></div>
-          <div class="hero-stat"><strong id="heroBestCount">—</strong><span>编辑精选</span></div>
-          <div class="hero-stat"><strong>每日更新</strong><span>游戏福利资讯</span></div>
+          <div class="hero-stat"><strong id="heroGameCount">—</strong><span>🎮 收录游戏</span></div>
+          <div class="hero-stat"><strong id="heroBestCount">—</strong><span>🌟 编辑精选</span></div>
+          <div class="hero-stat"><strong>每日更新</strong><span>🎁 游戏福利资讯</span></div>
         </div>
       </div>
       <div class="hero-orb" aria-hidden="true"></div>
     </section>
+    <div class="home-feature-strip" aria-label="网站特色">
+      <span>🌸 好游推荐</span><i>✦</i><span>🎁 福利兑换</span><i>✦</i><span>⏰ 开服提醒</span><i>✦</i><span>💫 最新资讯</span>
+    </div>
     <section>
       <h2>
-        编辑精选
+        🌟 编辑精选
         <span style="font-size:13px; color:var(--sub); font-weight:normal; border:none;" id="bestCount"></span>
       </h2>
       <div class="small-grid" id="bestGrid"></div>
@@ -1802,7 +1869,7 @@
     </button>
 
     <section id="gameHall">
-      <h2>游戏大厅</h2>
+      <h2>🎮 游戏大厅 <span class="hall-subtitle">探索你的下一款心动游戏</span></h2>
       <input type="text" id="searchInput" class="search-box" placeholder="🔍 搜索游戏名字..." oninput="handleSearch()">
 
 
@@ -1822,6 +1889,13 @@
   <button class="tab-btn" data-filter="closing">
     准备停服/已停服 <span id="closingGameCount">(0)</span>
   </button>
+</div>
+
+<div class="game-type-filter-wrap">
+  <div class="game-type-filter-title">🏷️ 按游戏类型筛选 <span>选择类型，快速发现喜欢的游戏</span></div>
+  <div class="tabs game-type-tabs" id="typeTabsContainer">
+    <button class="tab-btn active" type="button" data-type-filter="all">全部类型 <span id="allTypeCount">(0)</span></button>
+  </div>
 </div>
 
       <div class="small-grid" id="hallGrid"></div>
@@ -1885,6 +1959,7 @@
 <script>
 let globalData = { games: [], contact: {} };
 let currentFilter = 'all';
+let currentTypeFilter = 'all';
 let clickCount = 0;
 let clickTimer = null;
 let currentDetailGameId = null;
@@ -2211,16 +2286,53 @@ document.getElementById('betaGameCount').textContent = `(${counts.beta})`;
 document.getElementById('preparingGameCount').textContent = `(${counts.preparing})`;
 document.getElementById('closingGameCount').textContent = `(${counts.closing})`;
 
+  renderGameTypeFilters();
   filterHall(currentFilter);
+}
+
+function getGameType(game) {
+  return String(game.type || '未分类').trim() || '未分类';
+}
+
+function getGamesForCurrentStatus() {
+  return currentFilter === 'all'
+    ? globalData.games
+    : globalData.games.filter(game => game.status === currentFilter);
+}
+
+function renderGameTypeFilters() {
+  const container = document.getElementById('typeTabsContainer');
+  if (!container) return;
+
+  // 类型与数量跟随当前状态（全部/公测/内测/准备中/停服）动态变化
+  const statusGames = getGamesForCurrentStatus();
+  const typeCounts = new Map();
+  statusGames.forEach(game => {
+    const type = getGameType(game);
+    typeCounts.set(type, (typeCounts.get(type) || 0) + 1);
+  });
+
+  // 切换状态后，若原先选中的类型在当前状态下不存在，则自动回到全部类型
+  if (currentTypeFilter !== 'all' && !typeCounts.has(currentTypeFilter)) {
+    currentTypeFilter = 'all';
+  }
+
+  container.innerHTML = `
+    <button class="tab-btn ${currentTypeFilter === 'all' ? 'active' : ''}" type="button" data-type-filter="all">全部类型 <span>(${statusGames.length})</span></button>
+    ${Array.from(typeCounts.entries()).sort((a,b) => a[0].localeCompare(b[0], 'zh-CN')).map(([type, count]) => `
+      <button class="tab-btn ${currentTypeFilter === type ? 'active' : ''}" type="button" data-type-filter="${escapeHtml(type)}">${escapeHtml(type)} <span>(${count})</span></button>
+    `).join('')}
+  `;
 }
 
 function filterHall(filter) {
   currentFilter = filter;
 
-  document.querySelectorAll('.tab-btn').forEach(btn => {
+  document.querySelectorAll('#tabsContainer .tab-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.filter === filter);
   });
 
+  renderGameTypeFilters();
   handleSearch();
 }
 
@@ -2231,6 +2343,10 @@ function handleSearch() {
 
   if (currentFilter !== 'all') {
     list = list.filter(g => g.status === currentFilter);
+  }
+
+  if (currentTypeFilter !== 'all') {
+    list = list.filter(g => getGameType(g) === currentTypeFilter);
   }
 
   if (keyword) {
@@ -2247,6 +2363,16 @@ document.getElementById('tabsContainer').addEventListener('click', (e) => {
   if (button) {
     filterHall(button.dataset.filter);
   }
+});
+
+document.getElementById('typeTabsContainer').addEventListener('click', (e) => {
+  const button = e.target.closest('button[data-type-filter]');
+  if (!button) return;
+  currentTypeFilter = button.dataset.typeFilter;
+  document.querySelectorAll('#typeTabsContainer .tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.typeFilter === currentTypeFilter);
+  });
+  handleSearch();
 });
 
 // 公告分类按钮事件（点击按钮文字或数量均可触发）

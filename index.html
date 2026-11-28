@@ -2623,6 +2623,11 @@ function showDetail(gameId) {
   if (secretBtn) secretBtn.style.display = 'none';
 
   updateCountdowns();
+  // 每次打开游戏详情页，重新读取全站 Supabase 会话并刷新评分区登录状态
+  refreshReviewUser().then(() => loadGameReviews(gameId)).catch(err => {
+    console.error('刷新游戏评分登录状态失败：', err);
+    reviewStatus('读取登录状态失败，请刷新页面后重试。', true);
+  });
 }
 
 // ===== Supabase 登录与游戏评价 =====

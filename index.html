@@ -200,6 +200,62 @@
     text-shadow: 0 2px 4px rgba(0,0,0,0.5);
   }
 
+  /* 首页置顶公告滚动栏：独立于最新公告轮播 */
+  .pinned-announcement-marquee {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin: 4px 0 12px;
+    padding: 11px 14px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 205, 112, .48);
+    border-radius: 12px;
+    color: #fff2cf;
+    background: linear-gradient(100deg, rgba(93, 62, 23, .82), rgba(42, 34, 38, .9));
+    box-shadow: 0 7px 22px rgba(0, 0, 0, .2), inset 0 0 18px rgba(255, 205, 112, .05);
+    cursor: pointer;
+    text-align: left;
+  }
+  .pinned-announcement-marquee[hidden] { display: none !important; }
+  .pinned-announcement-badge {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    border: 1px solid rgba(255, 211, 132, .45);
+    border-radius: 7px;
+    color: #ffe0a0;
+    background: rgba(255, 190, 82, .13);
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .pinned-announcement-window { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .pinned-announcement-track {
+    display: inline-flex;
+    width: max-content;
+    align-items: center;
+    gap: 56px;
+    animation: pinned-announcement-scroll 24s linear infinite;
+  }
+  .pinned-announcement-marquee:hover .pinned-announcement-track { animation-play-state: paused; }
+  .pinned-announcement-item { display: inline-block; color: #fff0d1; font-size: 13px; }
+  .pinned-announcement-item strong { color: #ffd78b; margin-right: 9px; }
+  .pinned-announcement-hint { flex: 0 0 auto; color: #e9c98f; font-size: 11px; white-space: nowrap; }
+  @keyframes pinned-announcement-scroll {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pinned-announcement-track { animation: none; }
+  }
+  @media (max-width: 600px) {
+    .pinned-announcement-marquee { gap: 8px; padding: 10px; margin-bottom: 10px; }
+    .pinned-announcement-badge { padding: 4px 6px; font-size: 11px; }
+    .pinned-announcement-item { font-size: 12px; }
+    .pinned-announcement-hint { display: none; }
+    .pinned-announcement-track { animation-duration: 20s; }
+  }
+
   /* 首页最新公告栏 */
   .latest-announcement {
     margin: 4px 0 34px;
@@ -2368,6 +2424,15 @@ img{max-width:100%}
       <div class="small-grid" id="bestGrid"></div>
     </section>
 
+    <!-- 首页置顶公告滚动栏：只展示 data.json 中 pinned=true 的公告 -->
+    <button id="pinnedAnnouncementMarquee" class="pinned-announcement-marquee" type="button" onclick="showPage('announcements')" aria-label="查看网站置顶公告" hidden>
+      <span class="pinned-announcement-badge">📌 置顶公告</span>
+      <span class="pinned-announcement-window">
+        <span class="pinned-announcement-track" id="pinnedAnnouncementTrack"></span>
+      </span>
+      <span class="pinned-announcement-hint">点击查看 ›</span>
+    </button>
+
     <!-- 首页最新公告栏：自动轮播最新公告，点击进入公告页面 -->
     <button id="latestAnnouncementBar" class="latest-announcement" type="button" onclick="showPage('announcements')">
       <span class="latest-announcement-icon">📢</span>
@@ -3869,6 +3934,28 @@ function collectAllAnnouncements() {
   return items;
 }
 
+function renderPinnedAnnouncementMarquee() {
+  const bar = document.getElementById("pinnedAnnouncementMarquee");
+  const track = document.getElementById("pinnedAnnouncementTrack");
+  if (!bar || !track) return;
+
+  const pinnedItems = collectAllAnnouncements().filter(item => item.pinned === true);
+  if (!pinnedItems.length) {
+    bar.hidden = true;
+    track.innerHTML = "";
+    return;
+  }
+
+  const content = pinnedItems.map(item => {
+    const date = item.date && item.date !== "日期待定" ? `${item.date}　` : "";
+    return `<span class="pinned-announcement-item"><strong>${escapeHtml(item.title)}</strong>${escapeHtml(date + (item.content || `所属：${item.gameName}`))}</span>`;
+  }).join("");
+
+  // 重复一组内容，形成无缝循环滚动；只有一条置顶公告时也保持连续滚动。
+  track.innerHTML = content + content;
+  bar.hidden = false;
+}
+
 function renderLatestAnnouncement() {
   const bar = document.getElementById("latestAnnouncementBar");
   const dateEl = document.getElementById("latestAnnouncementDate");
@@ -3878,6 +3965,7 @@ function renderLatestAnnouncement() {
   if (!bar || !dateEl || !titleEl || !contentEl) return;
 
   latestAnnouncementItems = collectAllAnnouncements();
+  renderPinnedAnnouncementMarquee();
 
   if (!latestAnnouncementItems.length) {
     bar.classList.add("empty-state");

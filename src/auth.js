@@ -10,7 +10,6 @@ export const supabase = configured
     })
   : null;
 
-export { supabase };
 
 export function authReady(){ return Boolean(supabase); }
 export async function signUpWithEmail(email,password,displayName){

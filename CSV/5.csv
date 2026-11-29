@@ -1,0 +1,2 @@
+id,sender_id,recipient_id,content,created_at,read_at,sender_deleted_at,recipient_deleted_at
+1,71c8dd04-447e-4fdc-b8ea-e37146534c9d,39ffd7d4-f699-4d50-b212-25f99738ead2,测试,2026-11-29 15:24:34.965201+00,null,null,null

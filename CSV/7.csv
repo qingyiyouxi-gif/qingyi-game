@@ -1,0 +1,5 @@
+routine_name,grantee,privilege_type
+qy_dm_get_inbox,authenticated,EXECUTE
+qy_dm_get_inbox,postgres,EXECUTE
+qy_dm_get_messages,authenticated,EXECUTE
+qy_dm_get_messages,postgres,EXECUTE

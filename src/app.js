@@ -153,7 +153,7 @@ async function profilePage(){
     </section>
     <form id="profileForm" class="profile-form"><label>玩家昵称<input id="profileName" maxlength="24" required value="${safe(profile.display_name||"")}" placeholder="请输入昵称"></label><label>注册时间<input value="${safe(joined)}" disabled></label><label>账号状态<input value="${profile.is_banned?"已封禁":"正常"}" disabled></label><button class="primary" type="submit">保存昵称</button><p class="profile-message" id="profileMessage" role="status"></p></form>
     <div class="profile-note">邮箱地址与账号权限由系统管理，不能在此页面自行修改。</div>
-    <div class="profile-shortcuts"><a class="more" href="#checkin">每日签到与奖励 →</a><a class="more" href="#community">玩家社区 →</a></div>
+    <div class="profile-shortcuts"><a class="more" href="#checkin">每日签到与奖励 →</a><a class="more" href="#achievements">我的成就 →</a><a class="more" href="#community">玩家社区 →</a></div>
     <section class="profile-ledger"><div class="ledger-heading"><h3>最近经验记录</h3><span>最近 10 条</span></div>${xpHtml}</section>
     <section class="profile-ledger"><div class="ledger-heading"><h3>最近积分记录</h3><span>最近 10 条</span></div>${pointHtml}</section>`;
     $("#profileForm").addEventListener("submit",async e=>{
@@ -171,6 +171,31 @@ async function profilePage(){
     });
   }catch(err){
     panel.innerHTML=`<div class="empty"><h3>暂时无法读取个人中心数据</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请确认 qy_player_stats、qy_point_transactions 与 qy_experience_transactions 已部署，并允许玩家读取自己的记录。</p></div>`;
+  }
+}
+
+async function achievementsPage(){
+  if(!activeSession){
+    app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后即可查看和解锁玩家成就。</p><button class="primary" id="achievementLogin">登录 / 注册</button></div>`;
+    $("#achievementLogin").onclick=openAuth;
+    return;
+  }
+  app.innerHTML=`<section class="profile-page achievements-page"><div class="section-head"><div><h2>我的成就</h2><p>通过签到、社区参与和等级成长，逐步收集青衣徽章</p></div></div><div class="panel achievements-panel"><div class="profile-loading">正在核对成就进度…</div></div></section>`;
+  const panel=$(".achievements-panel");
+  try{
+    const {data,error}=await supabase.rpc("qy_refresh_my_achievements");
+    if(error)throw error;
+    const rows=Array.isArray(data)?data:[];
+    const unlocked=rows.filter(x=>x.unlocked_at).length;
+    const cards=rows.map(x=>`<article class="achievement-card ${x.unlocked_at?"is-unlocked":"is-locked"}">
+      <div class="achievement-icon" aria-hidden="true">${safe(x.icon||"🏅")}</div>
+      <div class="achievement-copy"><div class="achievement-title-row"><h3>${safe(x.title)}</h3><span class="achievement-state">${x.unlocked_at?"已解锁":"未解锁"}</span></div><p>${safe(x.description||"完成指定目标即可解锁")}</p><small>${x.unlocked_at?`解锁时间：${safe(new Date(x.unlocked_at).toLocaleDateString("zh-CN"))}`:"继续参与游戏社区，达成目标后自动解锁"}</small></div>
+    </article>`).join("");
+    panel.innerHTML=`<div class="achievement-summary"><div><strong>${unlocked} / ${rows.length}</strong><small>已解锁成就</small></div><div class="achievement-summary-track"><span style="width:${rows.length?Math.round(unlocked/rows.length*100):0}%"></span></div><small>${rows.length?Math.round(unlocked/rows.length*100):0}% 收集进度</small></div>
+    <div class="achievement-grid">${cards||'<div class="empty">暂时没有可展示的成就。</div>'}</div>
+    <p class="achievement-footnote">成就会根据你的签到、发帖、评论、帖子获赞和玩家等级自动核对。解锁成就目前只记录徽章，不会额外发放经验或积分。</p>`;
+  }catch(err){
+    panel.innerHTML=`<div class="empty"><h3>暂时无法读取成就</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请先在 Supabase SQL Editor 执行本版本附带的成就迁移脚本，然后刷新页面。</p></div>`;
   }
 }
 
@@ -360,6 +385,7 @@ async function communityPostPage(postId){
 function route(){
   const [page,id]=location.hash.slice(1).split("/");
   if(page==="profile")profilePage();
+  else if(page==="achievements")achievementsPage();
   else if(page==="checkin")checkinPage();
   else if(page==="games")gamesPage();
   else if(page==="game"&&id)detail(id);

@@ -164,3 +164,24 @@
 /* Player level title and growth guidance */
 .player-rank-title{display:inline-flex;margin-top:5px;padding:4px 9px;border-radius:999px;background:#e8f1ff;color:#245da8;font-size:12px;font-weight:750}
 .player-rank-hint{margin-top:13px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid var(--line,#e5eaf1);color:var(--muted,#64748b);font-size:12px;line-height:1.6}
+
+/* Player achievements */
+.achievement-summary{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:16px;border:1px solid var(--line,#e5eaf1);border-radius:14px;background:#f7faff;margin-bottom:18px}
+.achievement-summary strong{display:block;font-size:23px;color:var(--blue,#2563eb)}
+.achievement-summary small{display:block;color:var(--muted,#64748b);font-size:11px}
+.achievement-summary-track{height:9px;background:#e5edf8;border-radius:99px;overflow:hidden}
+.achievement-summary-track span{display:block;height:100%;background:linear-gradient(90deg,#3989f4,#70b5ff);border-radius:99px}
+.achievement-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.achievement-card{display:flex;gap:13px;align-items:flex-start;padding:15px;border:1px solid var(--line,#e5eaf1);border-radius:14px;background:#fff;min-width:0}
+.achievement-card.is-locked{background:#f8fafc;opacity:.76}
+.achievement-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:13px;background:#edf4ff;font-size:25px}
+.achievement-card.is-locked .achievement-icon{filter:grayscale(1)}
+.achievement-copy{min-width:0;flex:1}
+.achievement-title-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.achievement-title-row h3{font-size:14px;margin:0}
+.achievement-state{flex:0 0 auto;font-size:10px;color:#64748b;background:#eef2f7;padding:3px 7px;border-radius:99px}
+.achievement-card.is-unlocked .achievement-state{background:#e8f7ef;color:#16834b}
+.achievement-copy p{font-size:12px;line-height:1.55;color:var(--muted,#64748b);margin:6px 0}
+.achievement-copy small{font-size:10px;color:var(--muted,#64748b)}
+.achievement-footnote{font-size:11px;line-height:1.6;color:var(--muted,#64748b);margin-top:17px}
+@media(max-width:650px){.achievement-grid{grid-template-columns:1fr}.achievement-summary{grid-template-columns:auto 1fr}.achievement-summary>small:last-child{grid-column:1/-1;text-align:right}}

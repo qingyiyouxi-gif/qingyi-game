@@ -2841,11 +2841,17 @@ function qySafeCommunityImageUrl(value) {
 }
 
 function linkOrDisabled(url, text, alt = false, extraClass = '') {
-  const safeUrl = qySafeHttpUrl(url);
+  // 空字符串不能交给带 base URL 的 URL() 解析，否则会被解析成当前网站首页。
+  const rawUrl = String(url ?? '').trim();
+  if (!rawUrl) {
+    return `<a class="disabled ${extraClass}" aria-disabled="true" tabindex="-1" title="该链接暂未提供">${text}（暂无或链接无效）</a>`;
+  }
+
+  const safeUrl = qySafeHttpUrl(rawUrl);
   if (safeUrl) {
     return `<a class="${alt ? "alt" : ""} ${extraClass}" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   }
-  return `<a class="disabled ${extraClass}">${text}（暂无或链接无效）</a>`;
+  return `<a class="disabled ${extraClass}" aria-disabled="true" tabindex="-1" title="该链接暂未提供">${text}（暂无或链接无效）</a>`;
 }
 
 function renderAvatar(game, secretClick = false) {

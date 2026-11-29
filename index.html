@@ -2461,6 +2461,24 @@ footer {
     font-size: 12px;
   }
 
+
+  .qy-notification-badge {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-width:17px;
+    height:17px;
+    margin-left:5px;
+    padding:0 5px;
+    border-radius:999px;
+    color:#fff !important;
+    background:#ef4444 !important;
+    box-shadow:0 0 0 2px rgba(18,24,42,.92),0 0 10px rgba(239,68,68,.55);
+    font-size:10px;
+    font-weight:900;
+    line-height:1;
+    vertical-align:middle;
+  }
 </style>
 </head>
 <body>
@@ -4755,11 +4773,46 @@ window.addEventListener('scroll', () => {
 function qyNotificationText(type){return type==='like'?'赞了你的帖子':type==='reply'?'回复了你的评论':'评论了你的帖子';}
 function qyNotificationIcon(type){return type==='like'?'❤️':type==='reply'?'↩️':'💬';}
 async function refreshQYNotificationBadge(){
-  const badge=document.getElementById('qyNotificationBadge');const menu=document.getElementById('qyMenuNotificationBadge');
-  if(!reviewUser||!qySupabase){if(badge)badge.style.display='none';if(menu)menu.textContent='';return;}
-  const {count,error}=await qySupabase.from('community_notifications').select('id',{count:'exact',head:true}).is('read_at',null);
-  if(error){console.warn('通知未读数读取失败：',error.message);return;}
-  const n=count||0;if(badge){badge.textContent=n>99?'99+':String(n);badge.style.display=n?'inline-flex':'none';}if(menu)menu.textContent=n?`（${n>99?'99+':n}）`:'';
+  const badge=document.getElementById('qyNotificationBadge');
+  const menu=document.getElementById('qyMenuNotificationBadge');
+  if(!reviewUser||!qySupabase){
+    if(badge){badge.style.display='none';badge.textContent='0';}
+    if(menu)menu.textContent='';
+    return;
+  }
+
+  // 所有登录玩家都统计自己的普通通知；管理员额外统计管理员反馈及待审核头像。
+  const jobs=[
+    qySupabase.from('community_notifications')
+      .select('id',{count:'exact',head:true}).is('read_at',null)
+  ];
+  const isAdmin=communityIsAdmin();
+  if(isAdmin){
+    jobs.push(
+      qySupabase.from('community_admin_notifications')
+        .select('id',{count:'exact',head:true}).is('read_at',null),
+      qySupabase.from('qy_avatar_requests')
+        .select('id',{count:'exact',head:true}).eq('status','pending')
+    );
+  }
+
+  const results=await Promise.all(jobs);
+  let total=0;
+  results.forEach((result,index)=>{
+    if(result.error){
+      console.warn(index===0?'玩家通知未读数读取失败：':'管理员提醒数量读取失败：',result.error.message);
+      return;
+    }
+    total+=Number(result.count||0);
+  });
+
+  const displayCount=total>99?'99+':String(total);
+  if(badge){
+    badge.textContent=displayCount;
+    badge.style.display=total?'inline-flex':'none';
+    badge.setAttribute('aria-label',total?`有 ${total} 条未读通知或待审核事项`:'没有未读通知');
+  }
+  if(menu)menu.textContent=total?`（${displayCount}）`:'';
 }
 async function loadQYNotifications(){
   const host=document.getElementById('qyNotificationsRoot');if(!host)return;

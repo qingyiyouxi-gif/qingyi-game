@@ -212,3 +212,18 @@
 .public-player-stats strong{display:block;font-size:20px;color:var(--blue,#2563eb)}
 .public-player-stats small{display:block;margin-top:3px;font-size:10px;color:var(--muted,#64748b)}
 @media(max-width:520px){.public-player-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Player follow system */
+.public-follow-row{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:15px 0;padding:12px;border:1px solid var(--line,#e5eaf1);border-radius:12px;background:#fff}
+.public-follow-counts{display:flex;gap:22px}
+.public-follow-counts a{text-decoration:none;display:flex;align-items:baseline;gap:5px;color:inherit}
+.public-follow-counts strong{font-size:19px;color:var(--blue,#2563eb)}
+.public-follow-counts small{font-size:11px;color:var(--muted,#64748b)}
+.community-toolbar-actions{display:flex;gap:8px;align-items:center}
+.follow-user-row{display:flex;align-items:center;gap:12px;padding:13px 4px;border-bottom:1px solid var(--line,#e5eaf1);text-decoration:none;color:inherit}
+.follow-user-row .profile-avatar{width:42px;height:42px;flex-basis:42px;font-size:18px}
+.follow-user-row>div:nth-child(2){flex:1;min-width:0}
+.follow-user-row strong,.follow-user-row small{display:block}
+.follow-user-row small{margin-top:3px;color:var(--muted,#64748b);font-size:11px}
+.follow-user-row>span{font-size:11px;color:var(--blue,#2563eb)}
+@media(max-width:520px){.public-follow-row{align-items:flex-start;flex-direction:column}.community-toolbar-actions{flex-wrap:wrap}}

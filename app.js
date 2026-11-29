@@ -270,9 +270,19 @@ async function publicPlayerPage(userId){
     const level=Math.max(1,Number(data.level)||1);
     const achievements=Array.isArray(data.achievements)?data.achievements:[];
     const levelTitle=level>=50?"青衣宗师":level>=30?"一代名侠":level>=20?"江湖高手":level>=10?"青衣侠客":level>=5?"江湖新秀":"初入江湖";
+    const {data:followInfo,error:followError}=await supabase.rpc("qy_get_player_follow_info",{p_target_user_id:userId});
+    if(followError)throw followError;
+    const isSelf=!!activeSession&&activeSession.user.id===userId;
     panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${data.avatar_url?`<img src="${safe(data.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(data.display_name||"青衣玩家")}</h3><p>公开玩家资料</p><span class="pill">${data.role==="admin"?"管理员":"普通玩家"}</span></div></div>
       <section class="player-growth"><div class="player-level-row"><div><small>玩家等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${Number(data.experience)||0} EXP</strong><small>累计经验</small></div></div>
       ${data.featured_icon?`<div class="public-featured-badge"><span>${safe(data.featured_icon)}</span><div><strong>${safe(data.featured_title)}</strong><small>玩家展示徽章</small></div></div>`:"<div class='player-rank-hint'>该玩家暂未设置展示徽章。</div>"}
+      <div class="public-follow-row">
+        <div class="public-follow-counts">
+          <a href="#player-followers/${userId}"><strong>${Number(followInfo.follower_count)||0}</strong><small>粉丝</small></a>
+          <a href="#player-following/${userId}"><strong>${Number(followInfo.following_count)||0}</strong><small>关注</small></a>
+        </div>
+        ${!isSelf?`<button class="${followInfo.is_following?"ghost":"primary"}" id="playerFollowBtn">${followInfo.is_following?"已关注":"＋ 关注"}</button>`:""}
+      </div>
       <div class="public-player-stats">
         <div><strong>${Number(data.post_count)||0}</strong><small>发布帖子</small></div>
         <div><strong>${Number(data.comment_count)||0}</strong><small>发表评论</small></div>
@@ -281,7 +291,29 @@ async function publicPlayerPage(userId){
       </div></section>
       <section class="profile-ledger"><div class="ledger-heading"><h3>已解锁成就</h3><span>${achievements.length} 枚徽章</span></div><div class="public-achievement-grid">${achievements.map(a=>`<div class="public-achievement"><span>${safe(a.icon||"🏅")}</span><div><strong>${safe(a.title)}</strong><small>${safe(a.description||"")}</small></div></div>`).join("")||'<div class="empty">该玩家暂未解锁成就。</div>'}</div></section>
       <div class="profile-shortcuts"><a class="more" href="#community">返回玩家社区 →</a></div>`;
+    $("#playerFollowBtn")?.addEventListener("click",()=>togglePlayerFollow(userId,followInfo.is_following));
   }catch(err){panel.innerHTML=`<div class="empty"><h3>无法读取玩家资料</h3><p>${safe(err.message||"请稍后重试。")}</p><a href="#community">返回社区</a></div>`}
+}
+
+async function togglePlayerFollow(targetUserId,isFollowing){
+  if(!activeSession){openAuth();return}
+  try{
+    const {error}=await supabase.rpc(isFollowing?"qy_unfollow_player":"qy_follow_player",{p_target_user_id:targetUserId});
+    if(error)throw error;
+    toast(isFollowing?"已取消关注":"关注成功");
+    await publicPlayerPage(targetUserId);
+  }catch(err){toast(err.message||"关注操作失败")}
+}
+async function playerFollowListPage(userId,mode){
+  const title=mode==="followers"?"粉丝列表":"关注列表";
+  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>${title}</h2><p>查看玩家的社交关系</p></div></div><div class="panel follow-list-panel"><div class="profile-loading">正在加载…</div></div><div class="profile-shortcuts"><a class="more" href="#player/${userId}">返回玩家主页 →</a></div></section>`;
+  const panel=$(".follow-list-panel");
+  try{
+    const {data,error}=await supabase.rpc("qy_get_player_follow_list",{p_target_user_id:userId,p_mode:mode});
+    if(error)throw error;
+    const rows=Array.isArray(data)?data:[];
+    panel.innerHTML=rows.length?rows.map(x=>`<a class="follow-user-row" href="#player/${x.user_id}"><div class="profile-avatar">${x.avatar_url?`<img src="${safe(x.avatar_url)}" alt="">`:"♙"}</div><div><strong>${safe(x.display_name||"青衣玩家")}</strong><small>${safe(x.level_title||"初入江湖")} · Lv.${Number(x.level)||1}</small></div><span>查看主页 →</span></a>`).join(""):'<div class="empty">这里暂时没有玩家。</div>';
+  }catch(err){panel.innerHTML=`<div class="empty">加载失败：${safe(err.message||"请稍后重试")}</div>`}
 }
 
 async function communityPage(){
@@ -299,11 +331,12 @@ async function communityPage(){
       <div class="community-compose-foot"><span class="muted-note">请遵守社区规则，禁止灌水与刷互动。</span><button class="primary" type="submit">发布帖子</button></div>
       <p id="communityPostMessage" class="profile-message" role="status"></p>
     </form>`:`<div class="panel community-login"><strong>登录后参与社区</strong><p>游客可以浏览帖子，登录后才能发布、点赞和评论。</p><button class="primary" id="communityLogin">登录 / 注册</button></div>`}
-    <div class="community-toolbar"><h3>最新帖子</h3><button class="ghost" id="communityRefresh">刷新</button></div>
+    <div class="community-toolbar"><h3 id="communityFeedTitle">最新帖子</h3><div class="community-toolbar-actions">${signed?'<button class="ghost" id="followingFeedBtn">关注动态</button>':""}<button class="ghost" id="communityRefresh">刷新</button></div></div>
     <div id="communityFeed"><div class="profile-loading">正在加载社区内容…</div></div>
   </section>`;
   $("#communityLogin")?.addEventListener("click",openAuth);
   $("#communityRefresh").onclick=communityPage;
+  $("#followingFeedBtn")?.addEventListener("click",()=>loadCommunityFeed(true));
   $("#communityPostForm")?.addEventListener("submit",async e=>{
     e.preventDefault();const btn=e.currentTarget.querySelector("button[type=submit]"),msg=$("#communityPostMessage");
     btn.disabled=true;msg.classList.remove("error");msg.textContent="正在发布…";
@@ -319,14 +352,32 @@ async function communityPage(){
   });
   await loadCommunityFeed();
 }
-async function loadCommunityFeed(){
+async function loadCommunityFeed(followOnly=false){
   const feed=$("#communityFeed");if(!feed)return;
   try{
-    const {data:posts,error}=await supabase.from("community_posts")
+    let followedIds=null;
+    if(followOnly){
+      if(!activeSession){openAuth();return}
+      const {data:following,error:followingError}=await supabase.rpc("qy_get_my_following_ids");
+      if(followingError)throw followingError;
+      followedIds=Array.isArray(following)?following:[];
+      $("#communityFeedTitle").textContent="关注动态";
+      $("#followingFeedBtn").textContent="查看全部帖子";
+      $("#followingFeedBtn").onclick=()=>loadCommunityFeed(false);
+    }else{
+      $("#communityFeedTitle").textContent="最新帖子";
+      const b=$("#followingFeedBtn");if(b){b.textContent="关注动态";b.onclick=()=>loadCommunityFeed(true)}
+    }
+    let query=supabase.from("community_posts")
       .select("id,author_id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count")
-      .order("created_at",{ascending:false}).limit(50);
+      .order("created_at",{ascending:false}).limit(100);
+    if(followOnly){
+      if(!followedIds.length){feed.innerHTML='<div class="panel empty">你还没有关注任何玩家。进入玩家主页关注感兴趣的玩家吧。</div>';return}
+      query=query.in("author_id",followedIds);
+    }
+    const {data:posts,error}=await query;
     if(error)throw error;
-    if(!posts?.length){feed.innerHTML='<div class="panel empty">还没有帖子，来发布第一篇吧。</div>';return}
+    if(!posts?.length){feed.innerHTML=followOnly?'<div class="panel empty">你关注的玩家暂时还没有发布帖子。</div>':'<div class="panel empty">还没有帖子，来发布第一篇吧。</div>';return}
     const ids=[...new Set(posts.map(p=>p.author_id))];
     const [{data:profiles,error:pe},{data:likes,error:le},{data:comments,error:ce},{data:playerCards,error:playerError}]=await Promise.all([
       supabase.from("qy_profiles").select("id,display_name,role").in("id",ids),
@@ -434,6 +485,8 @@ function route(){
   if(page==="profile")profilePage();
   else if(page==="achievements")achievementsPage();
   else if(page==="player"&&id)publicPlayerPage(id);
+  else if(page==="player-followers"&&id)playerFollowListPage(id,"followers");
+  else if(page==="player-following"&&id)playerFollowListPage(id,"following");
   else if(page==="checkin")checkinPage();
   else if(page==="games")gamesPage();
   else if(page==="game"&&id)detail(id);

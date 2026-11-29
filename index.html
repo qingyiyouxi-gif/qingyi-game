@@ -2625,28 +2625,63 @@ function escapeHtml(str) {
   }[s]));
 }
 
-function linkOrDisabled(url, text, alt = false, extraClass = '') {
-  if (url) {
-    return `<a class="${alt ? "alt" : ""} ${extraClass}" href="${escapeHtml(url)}" target="_blank" rel="noopener">${text}</a>`;
+// URL 安全校验：只接受绝对 HTTP(S) URL，拒绝 javascript:、data:、blob: 等协议。
+function qySafeHttpUrl(value) {
+  try {
+    const parsed = new URL(String(value || '').trim(), window.location.href);
+    if (!['https:', 'http:'].includes(parsed.protocol)) return '';
+    if (parsed.username || parsed.password) return '';
+    return parsed.href;
+  } catch (_) {
+    return '';
   }
-  return `<a class="disabled ${extraClass}">${text}（暂无）</a>`;
+}
+
+// 社区图片只能来自本项目 community-images 公共 Bucket，避免外部追踪资源及伪造地址。
+function qySafeCommunityImageUrl(value) {
+  const safe = qySafeHttpUrl(value);
+  if (!safe) return '';
+  try {
+    const parsed = new URL(safe);
+    const expectedOrigin = new URL(SUPABASE_URL).origin;
+    const prefix = '/storage/v1/object/public/community-images/';
+    if (parsed.origin !== expectedOrigin || !parsed.pathname.startsWith(prefix)) return '';
+    const objectPath = parsed.pathname.slice(prefix.length);
+    if (!objectPath || objectPath.split('/').some(part => !part || part === '.' || part === '..')) return '';
+    return parsed.href;
+  } catch (_) {
+    return '';
+  }
+}
+
+function linkOrDisabled(url, text, alt = false, extraClass = '') {
+  const safeUrl = qySafeHttpUrl(url);
+  if (safeUrl) {
+    return `<a class="${alt ? "alt" : ""} ${extraClass}" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  }
+  return `<a class="disabled ${extraClass}">${text}（暂无或链接无效）</a>`;
 }
 
 function renderAvatar(game, secretClick = false) {
   const name = game.name || "?";
   const initial = escapeHtml(name.charAt(0).toUpperCase());
+  const avatarUrl = qySafeHttpUrl(game.avatar);
+  const secretAttrs = secretClick
+    ? `data-secret-game-id="${escapeHtml(game.id)}" title="青衣游戏"`
+    : "";
 
-  if (game.avatar) {
+  if (avatarUrl) {
     return `
-      <div class="avatar-wrap" ${secretClick ? `onclick="handleSecretClick('${escapeHtml(game.id)}')" title="青衣游戏"` : ""}>
-        <img src="${escapeHtml(game.avatar)}" alt="${escapeHtml(name)}封面，点击放大查看" loading="lazy"
-             onclick="openImage('${escapeHtml(game.avatar)}')" title="点击放大查看"
+      <div class="avatar-wrap" ${secretAttrs}>
+        <img src="${escapeHtml(avatarUrl)}" data-open-image="${escapeHtml(avatarUrl)}"
+             alt="${escapeHtml(name)}封面，点击放大查看" loading="lazy"
+             title="点击放大查看"
              onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
         <div class="avatar-fallback" style="display:none;">${initial}</div>
       </div>`;
   }
 
-  return `<div class="avatar-wrap" ${secretClick ? `onclick="handleSecretClick('${escapeHtml(game.id)}')" title="青衣游戏"` : ""}><div class="avatar-fallback">${initial}</div></div>`;
+  return `<div class="avatar-wrap" ${secretAttrs}><div class="avatar-fallback">${initial}</div></div>`;
 }
 
 function showHome() {
@@ -2853,7 +2888,7 @@ function showDetail(gameId) {
           ? `即将过期：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
           : validExpiry
             ? `有效期至：${expiry.toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})}`
-            : '有效期：官方未注明 / 待确认';
+            : (item.expiryLabel || '有效期：官方未注明 / 待确认');
     return `<div class="code-item ${exclusive ? 'exclusive-code-item' : ''} ${isExpired ? 'code-item-expired' : ''}">
       <div class="code-text">
         <span class="code-val">${escapeHtml(item.code)}</span>
@@ -3057,7 +3092,7 @@ async function refreshReviewUser() {
   if(registerBtn) registerBtn.style.display=reviewUser?'none':'';
   if(userBtn){userBtn.style.display=reviewUser?'inline-flex':'none';}
   const globalName=document.getElementById('globalUserName'); if(globalName) globalName.textContent=reviewUser?.user_metadata?.display_name || reviewUser?.email?.split('@')[0] || '玩家';
-  const globalAvatar=document.querySelector('#globalUserBtn > span:first-child'); if(globalAvatar) globalAvatar.innerHTML=reviewUser?.user_metadata?.avatar_url?`<img src="${escapeHtml(reviewUser.user_metadata.avatar_url)}" alt="头像" style="width:26px;height:26px;border-radius:50%;object-fit:cover;vertical-align:middle">`:'👤';
+  const globalAvatar=document.querySelector('#globalUserBtn > span:first-child'); if(globalAvatar){globalAvatar.replaceChildren();const avatarUrl=qySafeHttpUrl(reviewUser?.user_metadata?.avatar_url);if(avatarUrl){const avatarImg=document.createElement('img');avatarImg.src=avatarUrl;avatarImg.alt='头像';avatarImg.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;vertical-align:middle';globalAvatar.appendChild(avatarImg);}else{globalAvatar.textContent='👤';}}
   const menuEmail=document.getElementById('globalMenuEmail'); if(menuEmail) menuEmail.textContent=reviewUser?.email || '';
   if(reviewUser) closeAccountModal();
   renderReviewForm();
@@ -3352,12 +3387,48 @@ function renderCommunityPost(p,like,commentCount,author){
   const own=reviewUser?.id===p.author_id;const admin=communityIsAdmin();const locked=!!p.is_locked;const mayManage=admin||(!locked&&own);const images=Array.isArray(p.image_urls)?p.image_urls:[];
   const pid=String(p.id);
   return `<article class="community-post" id="community-post-${communityEsc(pid)}"><div class="community-post-top"><div><span class="community-tag">${communityEsc(COMMUNITY_CATEGORY_NAMES[p.category]||'玩家交流')}</span><span class="community-tag">${communityEsc(communityGameName(p.game_id))}</span>${locked?'<span class="community-tag">🔒 已锁定</span>':''}<div class="community-post-title">${communityEsc(p.title)}</div></div><span class="community-tag">${communityEsc(COMMUNITY_STATUS_NAMES[p.status]||'待处理')}</span></div>
-  <div class="community-post-meta">${communityEsc(author?.display_name||'玩家')} · 发布于 ${new Date(p.created_at).toLocaleString('zh-CN',{hour12:false})} · 👁 ${Number(p.view_count||0)} 浏览 · 最近互动 ${new Date(p.last_activity_at||p.created_at).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}</div><div class="community-post-body">${communityEsc(p.content)}</div>${images.length?`<div class="community-post-images">${images.map(url=>`<img src="${communityEsc(url)}" alt="帖子图片" loading="lazy" onclick="openImage('${String(url).replace(/'/g,'%27')}')">`).join('')}</div>`:''}
+  <div class="community-post-meta">${communityEsc(author?.display_name||'玩家')} · 发布于 ${new Date(p.created_at).toLocaleString('zh-CN',{hour12:false})} · 👁 ${Number(p.view_count||0)} 浏览 · 最近互动 ${new Date(p.last_activity_at||p.created_at).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})}</div><div class="community-post-body">${communityEsc(p.content)}</div>${images.length?`<div class="community-post-images">${images.map(url=>{const safeUrl=qySafeCommunityImageUrl(url);return safeUrl?`<img src="${communityEsc(safeUrl)}" data-open-image="${communityEsc(safeUrl)}" alt="帖子图片" loading="lazy">`:''}).join('')}</div>`:''}
   <div class="community-post-actions"><button class="community-btn" data-post-id="${communityEsc(pid)}" onclick="${!reviewUser?"openAccountModal('login')":"toggleCommunityLike(this.dataset.postId)"}" ${communityIsBanned()?'disabled':''}>${like.mine?'♥':'♡'} ${Number(p.like_count??like.count??0)} 点赞</button><button class="community-btn" onclick="toggleCommunityComments('${communityEsc(pid)}')">💬 ${commentCount} 评论</button>${mayManage?`<button class="community-btn" onclick="editCommunityPost('${communityEsc(pid)}')">编辑</button><button class="community-btn danger" onclick="deleteCommunityPost('${communityEsc(pid)}')">删除</button>`:''}</div>
   ${admin?`<div class="community-admin-tools"><button class="community-btn" onclick="toggleCommunityLock('${communityEsc(pid)}',${!locked})">${locked?'解锁帖子':'锁定帖子'}</button><select aria-label="更新帖子状态" onchange="updateCommunityStatus('${communityEsc(pid)}',this.value)"><option value="">更新处理状态…</option>${Object.entries(COMMUNITY_STATUS_NAMES).map(([k,v])=>`<option value="${k}" ${p.status===k?'selected':''}>${v}</option>`).join('')}</select></div>`:''}
   <div class="community-comments" id="community-comments-${communityEsc(pid)}" data-locked="${locked?'1':'0'}" style="display:none"><div class="community-comment-list">正在读取评论…</div>${locked?'<div class="community-login-hint">该帖子已被管理员锁定，暂时不能继续回复。</div>':reviewUser&&!communityIsBanned()?`<form class="community-comment-form" onsubmit="submitCommunityComment(event,'${communityEsc(pid)}')"><textarea maxlength="2000" required placeholder="写下你的评论…"></textarea><button class="community-btn primary">发表评论</button></form>`:'<div class="community-login-hint">登录后即可评论。 <button type="button" class="community-btn primary" onclick="openAccountModal(&#39;login&#39;)">登录</button></div>'}</div></div></article>`;
 }
-async function uploadCommunityImages(files){const urls=[];for(const file of [...files].slice(0,4)){if(!file.type.startsWith('image/'))throw new Error('只能上传图片文件');if(file.size>5*1024*1024)throw new Error('单张图片不能超过 5MB');const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');const path=`${reviewUser.id}/${crypto.randomUUID()}.${ext}`;const {error}=await qySupabase.storage.from('community-images').upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;const {data}=qySupabase.storage.from('community-images').getPublicUrl(path);urls.push(data.publicUrl);}return urls;}
+async function qyValidateImageFile(file, allowedTypes = ['image/jpeg','image/png','image/webp','image/gif']) {
+  if (!file || !allowedTypes.includes(file.type)) throw new Error('图片仅支持 JPG、PNG、WebP 或 GIF 格式');
+  if (file.size <= 0 || file.size > 5 * 1024 * 1024) throw new Error('图片大小必须大于 0 且不能超过 5MB');
+  const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const isJpeg = head.length >= 3 && head[0] === 0xFF && head[1] === 0xD8 && head[2] === 0xFF;
+  const isPng = head.length >= 8 && [0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A].every((v,i)=>head[i]===v);
+  const isGif = head.length >= 6 && String.fromCharCode(...head.slice(0,6)).match(/^GIF8[79]a$/);
+  const isWebp = head.length >= 12 && String.fromCharCode(...head.slice(0,4)) === 'RIFF' && String.fromCharCode(...head.slice(8,12)) === 'WEBP';
+  const matches = (file.type === 'image/jpeg' && isJpeg) ||
+    (file.type === 'image/png' && isPng) ||
+    (file.type === 'image/gif' && isGif) ||
+    (file.type === 'image/webp' && isWebp);
+  if (!matches) throw new Error('文件内容与图片格式不匹配，已拒绝上传');
+  return file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1];
+}
+
+async function uploadCommunityImages(files) {
+  if (!reviewUser || communityIsBanned()) throw new Error('请登录并确保账号未被限制后再上传图片');
+  const selected = [...(files || [])];
+  if (selected.length > 4) throw new Error('每篇帖子最多上传 4 张图片');
+  const urls = [];
+  for (const file of selected) {
+    const ext = await qyValidateImageFile(file);
+    const path = `${reviewUser.id}/${crypto.randomUUID()}.${ext}`;
+    const { error } = await qySupabase.storage.from('community-images').upload(path, file, {
+      upsert: false,
+      contentType: file.type,
+      cacheControl: '3600'
+    });
+    if (error) throw error;
+    const { data } = qySupabase.storage.from('community-images').getPublicUrl(path);
+    const safeUrl = qySafeCommunityImageUrl(data?.publicUrl);
+    if (!safeUrl) throw new Error('图片上传成功，但返回的图片地址不符合本站存储规则');
+    urls.push(safeUrl);
+  }
+  return urls;
+}
 async function submitCommunityPost(e){e.preventDefault();if(!reviewUser||communityIsBanned())return;const status=document.getElementById('communityComposeStatus');const btn=document.getElementById('communityPublishBtn');const title=document.getElementById('communityNewTitle').value.trim();const content=document.getElementById('communityNewContent').value.trim();if(!title||!content)return;if(btn){btn.disabled=true;btn.textContent='正在发布…';}try{const files=document.getElementById('communityNewImages').files;status.textContent='正在上传图片…';const image_urls=await uploadCommunityImages(files);const payload={author_id:reviewUser.id,game_id:document.getElementById('communityNewGame').value||null,category:document.getElementById('communityNewCategory').value,title,content,image_urls};const {error}=await qySupabase.from('community_posts').insert(payload);if(error)throw error;status.textContent='发布成功！';document.getElementById('communityPostForm').reset();await loadCommunityPosts();refreshCommunityCategoryCounts();refreshCommunityStats();}catch(err){status.textContent='发布失败：'+(err.message||'未知错误');}finally{if(btn){btn.disabled=false;btn.textContent='发布帖子';}}}
 async function toggleCommunityLike(postId){
   if(!reviewUser||communityIsBanned())return;
@@ -3510,7 +3581,7 @@ function refreshCommunityStats(){
     qySupabase.from('community_likes').select('post_id',{count:'exact',head:true})
   ]).then(([p,c,l])=>{el.innerHTML=`<div><strong>${p.count||0}</strong><span>篇帖子</span></div><div><strong>${c.count||0}</strong><span>条评论</span></div><div><strong>${l.count||0}</strong><span>次点赞</span></div>`;});
 }
-function playerAvatarHtml(url,name){return url?`<img src="${communityEsc(url)}" alt="玩家头像">`:`<span>${communityEsc((name||'玩家').slice(0,1).toUpperCase())}</span>`;}
+function playerAvatarHtml(url,name){const safeUrl=qySafeHttpUrl(url);return safeUrl?`<img src="${communityEsc(safeUrl)}" alt="玩家头像">`:`<span>${communityEsc((name||'玩家').slice(0,1).toUpperCase())}</span>`;}
 async function loadPlayerProfile(){
  const root=document.getElementById('qyProfileRoot');if(!root)return;
  if(!reviewUser){root.innerHTML=`<div class="community-login-hint">登录后即可查看个人中心。<button class="community-btn primary" onclick="openAccountModal('login')">登录</button></div>`;return;}
@@ -3537,7 +3608,7 @@ async function savePlayerProfile(e){
  if(!name)return;
  status.textContent='正在保存…';let avatar=reviewUser.user_metadata?.avatar_url||'';
  try{
-  if(file){if(!['image/png','image/jpeg','image/webp'].includes(file.type))throw new Error('头像仅支持 PNG、JPG 或 WebP');if(!avatarCropBlob)throw new Error('请先完成头像裁剪');const path=`${reviewUser.id}/avatar-${Date.now()}.jpg`;const up=await qySupabase.storage.from('community-images').upload(path,avatarCropBlob,{upsert:false,contentType:'image/jpeg'});if(up.error)throw up.error;avatar=qySupabase.storage.from('community-images').getPublicUrl(path).data.publicUrl;}
+  if(file){await qyValidateImageFile(file,['image/png','image/jpeg','image/webp']);if(!avatarCropBlob)throw new Error('请先完成头像裁剪');const avatarBytes=new Uint8Array(await avatarCropBlob.slice(0,3).arrayBuffer());if(avatarCropBlob.type!=='image/jpeg'||avatarBytes[0]!==0xFF||avatarBytes[1]!==0xD8||avatarBytes[2]!==0xFF)throw new Error('头像裁剪结果无效，请重新裁剪');const path=`${reviewUser.id}/avatar-${crypto.randomUUID()}.jpg`;const up=await qySupabase.storage.from('community-images').upload(path,avatarCropBlob,{upsert:false,contentType:'image/jpeg'});if(up.error)throw up.error;const publicUrl=qySupabase.storage.from('community-images').getPublicUrl(path).data.publicUrl;avatar=qySafeCommunityImageUrl(publicUrl);if(!avatar)throw new Error('头像地址不符合本站存储规则');}
   const {data,error}=await qySupabase.auth.updateUser({data:{display_name:name,avatar_url:avatar}});if(error)throw error;reviewUser=data.user;
   if(communityProfile?.role!=='admin'){const upd=await qySupabase.from('qy_profiles').update({display_name:name}).eq('id',reviewUser.id);if(upd.error)console.warn('资料昵称同步提示：',upd.error.message);}
   await refreshReviewUser();await refreshCommunityAccount();await loadPlayerProfile();
@@ -3636,11 +3707,25 @@ function closeRedeemCodes() {
 function openImage(src) {
   const modal = document.getElementById('imageModal');
   const img = document.getElementById('modalImg');
+  const safeSrc = qySafeHttpUrl(src);
+  if (!modal || !img || !safeSrc) return;
 
-  img.src = src;
+  img.src = safeSrc;
   modal.style.display = 'flex';
   document.body.style.overflow = 'hidden';
 }
+
+// 使用事件委托读取经过 HTML 属性转义的数据，不再把 URL 拼接进 inline JavaScript。
+document.addEventListener('click', event => {
+  const image = event.target.closest('img[data-open-image]');
+  if (image) {
+    event.preventDefault();
+    event.stopPropagation();
+    openImage(image.dataset.openImage || '');
+  }
+  const secretAvatar = event.target.closest('.avatar-wrap[data-secret-game-id]');
+  if (secretAvatar) handleSecretClick(secretAvatar.dataset.secretGameId || '');
+});
 
 function closeImage() {
   const modal = document.getElementById('imageModal');
@@ -4064,7 +4149,7 @@ function renderAnnouncements() {
             <span>所属游戏：${escapeHtml(item.gameName)}</span>
             <span>分类：${escapeHtml(item.category)}</span>
           </div>
-          ${Array.isArray(item.bannerImages) && item.bannerImages.length ? `<div class="announcement-media-stack">${item.bannerImages.map(src => `<img class="announcement-banner" src="${escapeHtml(src)}" alt="${escapeHtml(item.title)}宣传图" loading="lazy">`).join("")}</div>` : ""}
+          ${Array.isArray(item.bannerImages) && item.bannerImages.length ? `<div class="announcement-media-stack">${item.bannerImages.map(src => {const safeSrc=qySafeHttpUrl(src);return safeSrc?`<img class="announcement-banner" src="${escapeHtml(safeSrc)}" alt="${escapeHtml(item.title)}宣传图" loading="lazy">`:''}).join("")}</div>` : ""}
           <div class="announcement-rich-content">
             <div class="announcement-content">${escapeHtml(item.content).replace(/\n/g, "<br>")}</div>
             ${Array.isArray(item.redeemCodes) && item.redeemCodes.length ? item.redeemCodes.map(code => `<div class="announcement-code-panel"><div><div class="announcement-code-label">🎁 活动兑换码</div><div class="announcement-code-value">${escapeHtml(code)}</div></div><button type="button" class="announcement-copy-code" data-code="${escapeHtml(code)}">复制兑换码</button></div>`).join("") : ""}

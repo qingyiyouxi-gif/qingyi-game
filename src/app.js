@@ -6,6 +6,10 @@ let data, currentGame = null;
 let homeCarouselTimer = null;
 let homeTickerTimers = [];
 let headerProfileUserId = null;
+let gameReturnContext = null;
+let gameSubpageReturnContext = null;
+let pendingGameScrollRestore = null;
+let gameDetailScrollHandler = null;
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 function img(g){
@@ -227,49 +231,240 @@ function gamesPage(){
 function detailSection(title,content){
   return `<section class="detail-extra"><h3>${safe(title)}</h3>${content}</section>`;
 }
-function renderVersionSettings(items){
-  if(!Array.isArray(items)||!items.length)return "";
-  return detailSection("版本与成长规划",items.map(s=>`<div class="info-block"><h4>${safe(s.title||"阶段说明")}</h4>${s.content?`<p>${safe(s.content)}</p>`:""}${Array.isArray(s.items)&&s.items.length?`<ul>${s.items.map(x=>`<li>${safe(x)}</li>`).join("")}</ul>`:""}${s.note?`<p class="muted-note">${safe(s.note)}</p>`:""}</div>`).join(""));
+function formatGameText(value){
+  const lines=String(value??"").replace(/\r/g,"").split("\n");
+  const output=[];let listOpen=false;
+  const inline=line=>safe(line).replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>");
+  for(const raw of lines){
+    const line=raw.trim();
+    if(!line){if(listOpen){output.push("</ul>");listOpen=false;}continue;}
+    const bullet=line.match(/^(?:[-*•]|\d+[.、])\s+(.+)$/);
+    if(bullet){if(!listOpen){output.push('<ul class="game-rich-list">');listOpen=true;}output.push(`<li>${inline(bullet[1])}</li>`);continue;}
+    if(listOpen){output.push("</ul>");listOpen=false;}
+    output.push(`<p>${inline(line)}</p>`);
+  }
+  if(listOpen)output.push("</ul>");
+  return output.join("")||'<p class="muted-note">暂无资料</p>';
 }
-function renderRechargePackages(packages){
-  if(!packages||!Array.isArray(packages.sections))return "";
-  return detailSection("充值与礼包",`${packages.intro?`<p class="muted-note">${safe(packages.intro)}</p>`:""}${packages.sections.map(s=>`<div class="info-block"><h4>${safe(s.title||"礼包专区")}</h4>${s.subtitle?`<p class="muted-note">${safe(s.subtitle)}</p>`:""}<div class="package-grid">${(s.items||[]).map(item=>`<div class="package-card"><strong>${safe(item.name||"礼包")}</strong><p>${safe(item.reward||"奖励内容暂未提供")}</p>${item.note?`<small>${safe(item.note)}</small>`:""}</div>`).join("")}</div>${s.note?`<p class="muted-note">${safe(s.note)}</p>`:""}</div>`).join("")}`);
+function compactGamePreview(value,max=116){
+  const text=String(value??"").replace(/\s+/g," ").trim();
+  if(!text)return "点击阅读全文，查看完整资料。";
+  return text.length>max?`${text.slice(0,max)}…`:text;
+}
+function renderFullVersionItem(item){
+  return `<article class="game-content-detail-card"><h2>${safe(item.title||"版本设定")}</h2>${item.content?formatGameText(item.content):""}${Array.isArray(item.items)&&item.items.length?`<ul class="game-rich-list">${item.items.map(value=>`<li>${safe(value)}</li>`).join("")}</ul>`:""}${item.note?`<p class="muted-note">${safe(item.note)}</p>`:""}</article>`;
+}
+function renderFullPackageSection(section){
+  return `<article class="game-content-detail-card"><h2>${safe(section.title||"礼包资料")}</h2>${section.subtitle?`<p class="game-content-detail-subtitle">${safe(section.subtitle)}</p>`:""}${Array.isArray(section.items)&&section.items.length?`<div class="game-package-list">${section.items.map(item=>`<div class="game-package-item"><strong>${safe(item.name||"礼包")}</strong><p>${safe(item.reward||"奖励内容暂未提供")}</p>${item.note?`<small>${safe(item.note)}</small>`:""}</div>`).join("")}</div>`:'<p class="muted-note">该项目暂未提供详细内容。</p>'}${section.note?`<p class="muted-note">${safe(section.note)}</p>`:""}</article>`;
+}
+function renderVersionSettings(items,gameId){
+  if(!Array.isArray(items)||!items.length)return '<div class="game-detail-empty">该游戏暂未提供版本设定资料。</div>';
+  return `<div class="game-reading-grid">${items.map((item,index)=>{
+    const teaser=compactGamePreview(item.content||(item.items||[]).slice(0,2).join("；")||item.note||"");
+    const count=Array.isArray(item.items)?item.items.length:0;
+    return `<article class="game-reading-card"><span class="game-reading-eyebrow">VERSION GUIDE · ${String(index+1).padStart(2,"0")}</span><h3>${safe(item.title||"版本设定")}</h3><p>${safe(teaser)}</p><div class="game-reading-card-footer"><small>${count?`${count} 项设定`:"阶段说明"}</small><a href="#game-content/${encodeURIComponent(gameId)}/version-${index}">阅读全文 <span aria-hidden="true">→</span></a></div></article>`;
+  }).join("")}</div>`;
+}
+function renderPackageSections(entries,gameId,kind){
+  if(!Array.isArray(entries)||!entries.length)return "";
+  const label=kind==="crown"?"冠名规则":"玩家礼包";
+  return `<div class="game-reading-grid">${entries.map(({section,index})=>{
+    const items=Array.isArray(section.items)?section.items:[];
+    const teaser=compactGamePreview(section.subtitle||items.slice(0,2).map(item=>`${item.name||""}：${item.reward||""}`).join("；")||section.note||"");
+    const token=`${kind}-${index}`;
+    return `<article class="game-reading-card"><span class="game-reading-eyebrow">${safe(label)} · ${items.length} 项内容</span><h3>${safe(section.title||label)}</h3><p>${safe(teaser)}</p><div class="game-reading-card-footer"><small>${items.length?`${items.length} 项资料`:"详细说明"}</small><a href="#game-content/${encodeURIComponent(gameId)}/${token}">阅读全文 <span aria-hidden="true">→</span></a></div></article>`;
+  }).join("")}</div>`;
+}
+function splitGamePackages(game){
+  const pkg=game?.rechargePackages||{};
+  const sections=Array.isArray(pkg.sections)?pkg.sections:[];
+  const entries=sections.map((section,index)=>({section,index}));
+  const crown=entries.filter(({section})=>/冠名/.test(String(section.title||"")));
+  const gifts=entries.filter(entry=>!crown.includes(entry));
+  return {intro:String(pkg.intro||""),gifts,crown};
+}
+function rememberGameSubpageOrigin(gameId){
+  gameSubpageReturnContext={gameId,scrollY:Math.max(0,window.scrollY||0)};
+}
+function gameContentDetail(gameId,token){
+  const game=(data.games||[]).find(item=>item.id===gameId);
+  if(!game){location.hash="games";return;}
+  const pkg=game.rechargePackages||{};
+  const sections=Array.isArray(pkg.sections)?pkg.sections:[];
+  let category="游戏资料",title="资料详情",subtitle="",content="";
+  let match;
+  if((match=String(token||"").match(/^version-(\d+)$/))){
+    const item=(Array.isArray(game.versionSettings)?game.versionSettings:[])[Number(match[1])];
+    if(!item){location.hash=`game/${encodeURIComponent(gameId)}`;return;}
+    category="版本设定";title=item.title||"版本设定";subtitle="游戏版本与成长阶段的完整说明。";content=renderFullVersionItem(item);
+  }else if(token==="gift-daily"&&game.dailyBenefits){
+    category="玩家礼包";title="每日福利";subtitle="该游戏提供的每日福利说明。";content=`<article class="game-content-detail-card">${formatGameText(game.dailyBenefits)}</article>`;
+  }else if((match=String(token||"").match(/^(gift|crown)-(\d+)$/))){
+    const index=Number(match[2]);const section=sections[index];
+    if(!section||((match[1]==="crown")!==/冠名/.test(String(section.title||"")))){location.hash=`game/${encodeURIComponent(gameId)}`;return;}
+    category=match[1]==="crown"?"冠名规则与奖励":"玩家礼包";title=section.title||category;subtitle=section.subtitle||pkg.intro||"查看该项目的完整资料。";content=renderFullPackageSection(section);
+  }else{location.hash=`game/${encodeURIComponent(gameId)}`;return;}
+  app.innerHTML=`<article class="game-detail-page game-content-detail-page">
+    <div class="game-detail-backbar"><a class="game-back-button" href="#game/${encodeURIComponent(gameId)}" data-game-subpage-back><span aria-hidden="true">←</span> 返回游戏详情</a><span class="game-detail-backbar-label">${safe(game.name)}</span><span class="game-detail-backbar-spacer" aria-hidden="true"></span></div>
+    <header class="game-content-detail-hero"><span class="game-reading-eyebrow">${safe(category)}</span><h1>${safe(title)}</h1><p>${safe(subtitle)}</p><div class="game-content-parent">所属游戏：${safe(game.name)}</div></header>
+    <div class="game-content-detail-body">${content}</div>
+  </article>
+  <aside class="game-detail-actions" aria-label="游戏快捷操作"><div class="game-detail-action-inner">${gameAction("立即注册",game.registerUrl,"register","✎")}${gameAction("下载游戏",game.downloadUrl,"download","↓")}${gameAction("游戏商城",game.shopUrl,"shop","▣")}</div></aside>`;
+  window.scrollTo({top:0,behavior:"auto"});
+}
+function codeExpiryInfo(code){
+  const explicit=String(code.expiryLabel||code.expiryNote||"").trim();
+  const source=String(code.source||"");
+  if(code.expiresAt){
+    const stamp=Date.parse(code.expiresAt);
+    const date=Number.isFinite(stamp)?new Intl.DateTimeFormat("zh-CN",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(stamp)):String(code.expiresAt);
+    return {label:explicit||`有效期至 ${date}`,status:Number.isFinite(stamp)&&stamp<Date.now()?"expired":"active",statusText:Number.isFinite(stamp)&&stamp<Date.now()?"已过期":"有效"};
+  }
+  const label=explicit||(/有效期至内测结束/.test(source)?"有效期至内测结束":"有效期未注明");
+  if(/有效期至内测结束/.test(label)||/有效期至内测结束/.test(source))return {label,status:"test-period",statusText:"内测期间"};
+  if(/永久有效|长期有效/.test(label))return {label,status:"active",statusText:"有效"};
+  return {label,status:"unknown",statusText:"状态待确认"};
+}
+function renderRedeemCodes(codes){
+  if(!Array.isArray(codes)||!codes.length)return '<div class="game-detail-empty">这款游戏暂时没有可展示的兑换码。</div>';
+  return `<div class="redeem-code-list">${codes.map((code,index)=>{
+    const expiry=codeExpiryInfo(code);
+    return `<article class="redeem-code-row"><div class="redeem-code-main"><div class="redeem-code-top"><span class="redeem-code-index">${String(index+1).padStart(2,"0")}</span><code class="redeem-code-text" aria-label="兑换码，可手动选择复制">${safe(code.code||"未命名兑换码")}</code><span class="redeem-code-status is-${expiry.status}">${safe(expiry.statusText)}</span></div><p class="redeem-code-reward">${safe(code.reward||"奖励内容暂未提供").replace(/\n/g,"<br>")}</p><small class="redeem-code-expiry">${safe(expiry.label)}</small></div><button type="button" class="code-chip redeem-copy-btn" data-copy="${safe(code.code||"")}">复制兑换码</button></article>`;
+  }).join("")}</div><p class="redeem-manual-hint">也可以长按或拖动选中兑换码文本，使用设备自带的复制功能。</p>`;
+}
+function validGameExternalUrl(value){
+  if(typeof value!=="string"||!value.trim())return "";
+  try{const url=new URL(value.trim());return ["http:","https:"].includes(url.protocol)?url.href:"";}catch{return "";}
+}
+function gameAction(label,url,kind,icon){
+  const href=validGameExternalUrl(url);
+  return href?`<a class="game-detail-action ${kind}" href="${safe(href)}" target="_blank" rel="noopener noreferrer"><span class="game-detail-action-icon" aria-hidden="true">${icon}</span><span>${label}</span><span class="game-detail-action-arrow" aria-hidden="true">↗</span></a>`:`<span class="game-detail-action is-disabled ${kind}" aria-disabled="true" title="该游戏暂未提供此链接"><span class="game-detail-action-icon" aria-hidden="true">${icon}</span><span>${label}</span><small>暂未开放</small></span>`;
+}
+function stopGameDetailScrollTracking(){
+  if(gameDetailScrollHandler){
+    window.removeEventListener("scroll",gameDetailScrollHandler);
+    window.removeEventListener("resize",gameDetailScrollHandler);
+    gameDetailScrollHandler=null;
+  }
+}
+function bindGameDetailNavigation(){
+  stopGameDetailScrollTracking();
+  const sections=[...document.querySelectorAll("[data-game-detail-section]")];
+  const tabs=[...document.querySelectorAll("[data-game-section]")];
+  if(!sections.length||!tabs.length)return;
+  let ticking=false;
+  let lastActiveSection=null;
+  const update=()=>{
+    const stickyBottom=(document.querySelector(".game-detail-tabs")?.getBoundingClientRect().bottom||130)+32;
+    let active=sections[0];
+    for(const section of sections){if(section.getBoundingClientRect().top<=stickyBottom)active=section;else break;}
+    const activeName=active.dataset.gameDetailSection;
+    tabs.forEach(tab=>{
+      const selected=tab.dataset.gameSection===activeName;
+      tab.classList.toggle("is-active",selected);
+      if(selected)tab.setAttribute("aria-current","location");else tab.removeAttribute("aria-current");
+    });
+    if(activeName!==lastActiveSection){
+      lastActiveSection=activeName;
+      const activeTab=tabs.find(tab=>tab.dataset.gameSection===activeName);
+      const tabNav=activeTab?.parentElement;
+      if(activeTab&&tabNav&&tabNav.scrollWidth>tabNav.clientWidth){
+        const targetLeft=Math.max(0,activeTab.offsetLeft-(tabNav.clientWidth-activeTab.offsetWidth)/2);
+        tabNav.scrollTo({left:targetLeft,behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+      }
+    }
+  };
+  gameDetailScrollHandler=()=>{
+    if(ticking)return;ticking=true;
+    requestAnimationFrame(()=>{update();ticking=false;});
+  };
+  window.addEventListener("scroll",gameDetailScrollHandler,{passive:true});
+  window.addEventListener("resize",gameDetailScrollHandler,{passive:true});
+  update();
+}
+function rememberGameNavigationOrigin(){
+  const current=location.hash||"#home";
+  const currentPage=current.slice(1).split("/")[0];
+  if(currentPage==="game")return;
+  gameReturnContext={hash:current,scrollY:window.scrollY||0};
+}
+function returnFromGameDetail(){
+  const context=gameReturnContext;
+  if(!context){location.hash="games";return;}
+  gameReturnContext=null;
+  const target=context.hash||"#home";
+  pendingGameScrollRestore=Math.max(0,Number(context.scrollY)||0);
+  if(location.hash===target){
+    const y=pendingGameScrollRestore;pendingGameScrollRestore=null;window.scrollTo({top:y,behavior:"auto"});
+  }else location.hash=target.startsWith("#")?target.slice(1):target;
 }
 function detail(id){
   const g=data.games.find(x=>x.id===id);if(!g){route();return}
   currentGame=g;
-  const codes=g.redeemCodes||[],servers=g.serverSchedule||[],anns=g.announcements||[];
+  const codes=Array.isArray(g.redeemCodes)?g.redeemCodes:[];
+  const servers=Array.isArray(g.serverSchedule)?g.serverSchedule:[];
+  const anns=Array.isArray(g.announcements)?g.announcements:[];
   const gameNewsItems=anns.map((item,index)=>({item,index})).filter(({item})=>!isNewGameAnnouncement(item))
     .sort((a,b)=>`${b.item.date||""} ${b.item.publishTime||""}`.localeCompare(`${a.item.date||""} ${a.item.publishTime||""}`));
-  const intro=`<div class="detail-copy">${safe(g.longDescription||g.description||"暂无介绍").replace(/\n/g,"<br>")}</div>
-    ${g.notice?`<div class="notice detail-notice">${safe(g.notice)}</div>`:""}
-    <div class="game-facts">${[["游戏类型",g.type],["游戏状态",g.statusLabel||g.status],["运营地区",g.region],["游戏平台",Array.isArray(g.platforms)?g.platforms.join("、"):g.platforms],["游戏语言",g.language],["上架时间",g.newGameDate||"暂无资料"]].filter(x=>x[1]).map(x=>`<div><small>${safe(x[0])}</small><strong>${safe(x[1])}</strong></div>`).join("")}</div>
-    ${renderVersionSettings(g.versionSettings)}
-    ${g.dailyBenefits?detailSection("每日福利",`<p>${safe(g.dailyBenefits)}</p>`):""}
-    ${renderRechargePackages(g.rechargePackages)}`;
-  const serverHtml=servers.map(s=>`<div class="list-row"><div><strong>${safe(s.server||"新区")}</strong>${s.season?`<small>${safe(s.season)}</small>`:""}</div><span>${safe(s.time||s.opensAt||"时间待公布")}</span></div>`).join("")||'<div class="empty">暂无开服信息</div>';
-  const codeHtml=codes.map(x=>`<div class="list-row"><div><strong>${safe(x.code)}</strong><small>${safe(x.reward||"奖励内容暂未提供")} · ${safe(x.expiryLabel||x.expiresAt||"有效期未注明")}</small></div><button class="code-chip" data-copy="${safe(x.code)}">复制</button></div>`).join("")||'<div class="empty">暂无兑换码</div>';
-  const newsHtml=gameNewsItems.map(({item,index})=>{
-    const excerpt=String(item.content||"公告详情请进入阅读全文查看。").replace(/\s+/g," ").trim();
-    return `<article class="game-news-card">
-      <div class="announcement-meta"><span class="tag">${safe(item.category||"游戏公告")}</span><span>${safe(item.date||"")}${item.publishTime?` · ${safe(item.publishTime)}`:""}</span></div>
-      <h3>${safe(item.title||"游戏公告")}</h3>
-      <p>${safe(excerpt.slice(0,112))}${excerpt.length>112?"…":""}</p>
-      <a class="more" href="#game-announcement/${safe(g.id)}/${index}">阅读全文 →</a>
-    </article>`;
-  }).join("")||'<div class="empty">暂无游戏公告</div>';
-  const links=[["游戏下载",g.downloadUrl],["PC游戏下载",g.pcDownloadUrl],["游戏注册",g.registerUrl],["游戏商城",g.shopUrl],["游戏官网/后台",g.adminUrl]].filter(x=>x[1]&&x[1]!=="#");
-  app.innerHTML=`<button class="ghost" onclick="history.back()">← 返回</button><article class="detail">
-    <div class="detail-head">${img(g)}<div><h1>${safe(g.name)}</h1><div class="type">${safe(g.type||"")} · ${safe(g.statusLabel||g.status||"")}</div><div class="meta"><span>★ ${safe(g.score??"暂无评分")}</span><span>上架时间：${safe(g.newGameDate||"暂无资料")}</span></div></div></div>
-    <div class="detail-tabs"><button class="active" data-tab="intro">游戏介绍</button><button data-tab="servers">开服信息 (${servers.length})</button><button data-tab="codes">兑换码 (${codes.length})</button><button data-tab="news">游戏公告 (${gameNewsItems.length})</button></div>
-    <div id="detailContent" class="detail-body">${intro}</div>
-    ${links.length?`<div class="game-links">${links.map(([label,url])=>`<a class="more" href="${safe(url)}" target="_blank" rel="noopener noreferrer">${safe(label)} ↗</a>`).join("")}</div>`:""}
-  </article>`;
-  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
-    document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));
-    const c=$("#detailContent");
-    c.innerHTML=b.dataset.tab==="intro"?intro:b.dataset.tab==="servers"?serverHtml:b.dataset.tab==="codes"?codeHtml:newsHtml;
-  });
+  const packageGroups=splitGamePackages(g);
+  const heroSrc=localGameImage(g);
+  const introHtml=`<div class="game-intro-copy">${formatGameText(g.longDescription||g.description||"暂无介绍")}</div>${g.notice?`<aside class="game-detail-notice"><strong>温馨提示</strong><p>${safe(g.notice)}</p></aside>`:""}`;
+  const serverHtml=`${g.serverScheduleNote?`<p class="game-section-note">${safe(g.serverScheduleNote)}</p>`:""}${servers.length?`<div class="game-server-list">${servers.map((server,index)=>`<article class="game-server-row"><div class="game-server-name"><span>${String(index+1).padStart(2,"0")}</span><div><strong>${safe(server.server||"新区")}</strong>${server.season?`<small>${safe(server.season)}</small>`:""}</div></div><div class="game-server-time"><strong>${safe(server.time||server.opensAt||"时间待公布")}</strong><small>开服时间以游戏实际公告为准</small></div></article>`).join("")}</div>`:'<div class="game-detail-empty">暂无开服时间表，后续有新区资料时会在这里更新。</div>'}`;
+  const newsHtml=gameNewsItems.length?`<div class="game-news-list">${gameNewsItems.map(({item,index})=>{
+    const excerpt=String(item.content||"").replace(/\s+/g," ").trim();
+    const banner=Array.isArray(item.bannerImages)&&item.bannerImages.length;
+    return `<article class="game-news-card"><div class="announcement-meta"><span class="tag">${safe(item.category||"游戏公告")}</span><span>${safe(item.date||"")}${item.publishTime?` · ${safe(item.publishTime)}`:""}</span></div><h3>${safe(item.title||"游戏公告")}</h3><p>${safe(excerpt.slice(0,138)|| (banner?"本公告包含图片内容，请进入详情查看。":"公告详情请进入阅读全文查看。"))}${excerpt.length>138?"…":""}</p><a class="more" href="#game-announcement/${encodeURIComponent(g.id)}/${index}">阅读全文 <span aria-hidden="true">→</span></a></article>`;
+  }).join("")}</div>`:'<div class="game-detail-empty">暂无游戏公告。游戏更新、活动和福利公告会显示在这里。</div>';
+  const giftDailyCard=g.dailyBenefits?`<article class="game-reading-card daily-benefit-card"><span class="game-reading-eyebrow">DAILY BENEFITS</span><h3>每日福利</h3><p>${safe(compactGamePreview(g.dailyBenefits))}</p><div class="game-reading-card-footer"><small>福利说明</small><a href="#game-content/${encodeURIComponent(g.id)}/gift-daily">阅读全文 <span aria-hidden="true">→</span></a></div></article>`:"";
+  const giftIntro=packageGroups.gifts.length&&packageGroups.intro?`<p class="game-section-note">${safe(packageGroups.intro)}</p>`:"";
+  const giftContent=`${giftIntro}${giftDailyCard}${packageGroups.gifts.length?renderPackageSections(packageGroups.gifts,g.id,"gift"):""}`;
+  const giftHtml=giftContent||'<div class="game-detail-empty">该游戏暂未提供玩家礼包资料。</div>';
+  const crownIntro=packageGroups.crown.length&&!packageGroups.gifts.length&&packageGroups.intro?`<p class="game-section-note">${safe(packageGroups.intro)}</p>`:"";
+  const crownHtml=packageGroups.crown.length?`${crownIntro}${renderPackageSections(packageGroups.crown,g.id,"crown")}`:'<div class="game-detail-empty">该游戏暂未提供冠名规则与奖励资料。</div>';
+  const platforms=Array.isArray(g.platforms)?g.platforms.filter(Boolean):[g.platforms].filter(Boolean);
+  const tags=Array.isArray(g.tags)?g.tags.filter(Boolean):[];
+  const facts=[
+    {label:"游戏类型",value:g.type||"暂未提供"},
+    {label:"游戏标签",value:tags.length?tags.join("、"):"暂未设置标签"},
+    {label:"游戏平台",value:platforms.length?platforms.join("、"):"暂未提供"},
+    {label:"运营地区",value:g.region||"暂未提供"},
+    {label:"游戏语言",value:g.language||"暂未提供"},
+    {label:"游戏状态",value:g.statusLabel||g.status||"暂未提供"}
+  ];
+  const infoHtml=`<div class="game-info-grid">${facts.map(f=>`<div class="game-info-item"><small>${safe(f.label)}</small><strong>${safe(f.value)}</strong></div>`).join("")}</div>${validGameExternalUrl(g.pcDownloadUrl)?`<a class="game-pc-download" href="${safe(validGameExternalUrl(g.pcDownloadUrl))}" target="_blank" rel="noopener noreferrer">PC 版本下载 ↗</a>`:""}`;
+  const adminUrl=validGameExternalUrl(g.adminUrl);
+  app.innerHTML=`<article class="game-detail-page">
+    <div class="game-detail-backbar"><button class="game-back-button" type="button" data-game-back><span aria-hidden="true">←</span> 返回</button><span class="game-detail-backbar-label">游戏详情</span><span class="game-detail-backbar-spacer" aria-hidden="true"></span></div>
+    <header class="game-detail-hero" ${heroSrc?`style="--game-hero-art:url('${safe(heroSrc)}')"`:""}>
+      <div class="game-detail-hero-content">
+        <div class="game-detail-avatar">${img(g)}</div>
+        <div class="game-detail-identity"><div class="game-detail-status"><span>${safe(g.statusLabel||g.status||"游戏")}</span>${g.newGameDate?`<span>上架 ${safe(g.newGameDate)}</span>`:""}</div><h1>${safe(g.name)}</h1><p>${safe(g.description||"游戏详情与最新资讯")}</p><div class="game-detail-type">${safe(g.type||"游戏")}</div></div>
+      </div>
+    </header>
+    <nav class="game-detail-tabs" aria-label="游戏详情导航">
+      <button type="button" class="is-active" data-game-section="intro" aria-current="location">游戏介绍</button>
+      <button type="button" data-game-section="servers">开服时间表</button>
+      <button type="button" data-game-section="news">游戏公告</button>
+      <button type="button" data-game-section="version">版本设定</button>
+      <button type="button" data-game-section="gifts">玩家礼包</button>
+      <button type="button" data-game-section="crown">冠名规则与奖励</button>
+      <button type="button" data-game-section="codes">游戏兑换码</button>
+    </nav>
+    ${adminUrl?`<div class="game-admin-entry"><a href="${safe(adminUrl)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">⚙</span> 后台修改</a></div>`:""}
+    <div class="game-detail-sections">
+      <section class="game-detail-section" id="game-section-intro" data-game-detail-section="intro"><div class="game-section-heading"><span>01 / INTRODUCTION</span><h2>游戏介绍</h2><p>了解游戏背景与核心玩法。</p></div><div class="game-detail-panel">${introHtml}</div></section>
+      <section class="game-detail-section" id="game-section-servers" data-game-detail-section="servers"><div class="game-section-heading"><span>02 / SERVER SCHEDULE</span><h2>开服时间表</h2><p>查看新区开放安排及相关说明。</p></div><div class="game-detail-panel">${serverHtml}</div></section>
+      <section class="game-detail-section" id="game-section-news" data-game-detail-section="news"><div class="game-section-heading"><span>03 / GAME NEWS</span><h2>游戏公告</h2><p>查看这款游戏的更新、活动与福利通知。</p></div><div class="game-detail-panel">${newsHtml}</div></section>
+      <section class="game-detail-section" id="game-section-version" data-game-detail-section="version"><div class="game-section-heading"><span>04 / VERSION GUIDE</span><h2>版本设定</h2><p>游戏版本、成长阶段及相关设定。</p></div><div class="game-detail-panel">${renderVersionSettings(g.versionSettings,g.id)}</div></section>
+      <section class="game-detail-section" id="game-section-gifts" data-game-detail-section="gifts"><div class="game-section-heading"><span>05 / PLAYER BENEFITS</span><h2>玩家礼包</h2><p>查看现有礼包及福利资料。</p></div><div class="game-detail-panel">${giftHtml}</div></section>
+      <section class="game-detail-section" id="game-section-crown" data-game-detail-section="crown"><div class="game-section-heading"><span>06 / SERVER NAMING</span><h2>冠名规则与奖励</h2><p>查看区服冠名条件及对应奖励。</p></div><div class="game-detail-panel">${crownHtml}</div></section>
+      <section class="game-detail-section" id="game-section-codes" data-game-detail-section="codes"><div class="game-section-heading"><span>07 / REDEEM CODES</span><h2>游戏兑换码 <small>共 ${codes.length} 个</small></h2><p>直接选择兑换码复制，或使用右侧一键复制。</p></div><div class="game-detail-panel game-code-panel">${renderRedeemCodes(codes)}</div></section>
+    </div>
+    <section class="game-detail-info-section"><div class="game-section-heading"><span>GAME INFORMATION</span><h2>游戏信息</h2><p>类型、标签、平台及其他游戏资料。</p></div><div class="game-detail-panel">${infoHtml}</div></section>
+  </article>
+  <aside class="game-detail-actions" aria-label="游戏快捷操作"><div class="game-detail-action-inner">${gameAction("立即注册",g.registerUrl,"register","✎")}${gameAction("下载游戏",g.downloadUrl,"download","↓")}${gameAction("游戏商城",g.shopUrl,"shop","▣")}</div></aside>`;
+  if(pendingGameScrollRestore===null)window.scrollTo({top:0,behavior:"auto"});
+  bindGameDetailNavigation();
 }
 function announcementRelatedGames(a){
   const codes = Array.isArray(a.redeemCodes) ? a.redeemCodes : [];
@@ -357,7 +552,7 @@ function gameAnnouncementDetail(gameId,index){
     .map(code=>(game.redeemCodes||[]).find(item=>item.code===code)).filter(Boolean);
   app.innerHTML=`<section class="announcement-detail-page game-announcement-detail-page">
     <nav class="announcement-breadcrumb" aria-label="面包屑"><a href="#home">首页</a><span>/</span><a href="#games">游戏大厅</a><span>/</span><a href="#game/${safe(game.id)}">${safe(game.name)}</a><span>/</span><span>游戏公告</span></nav>
-    <a class="announcement-back" href="#game/${safe(game.id)}">← 返回${safe(game.name)}</a>
+    <a class="announcement-back" href="#game/${safe(game.id)}" data-game-subpage-back>← 返回${safe(game.name)}</a>
     <article class="announcement-detail panel">
       <div class="announcement-detail-meta"><span class="announcement-category-tag game-category-tag">${safe(announcement.category||"游戏公告")}</span><time>${safe(announcement.date||"")}${announcement.publishTime?` · ${safe(announcement.publishTime)}`:""}</time></div>
       <h1>${safe(announcement.title||"游戏公告")}</h1>
@@ -367,6 +562,7 @@ function gameAnnouncementDetail(gameId,index){
       <div class="related-games"><h2>所属游戏</h2><a class="related-game" href="#game/${safe(game.id)}">${safe(game.name)} →</a></div>
     </article>
   </section>`;
+  window.scrollTo({top:0,behavior:"auto"});
 }
 
 async function profilePage(){
@@ -844,15 +1040,20 @@ async function communityPostPage(postId){
 
 function route(){
   stopHomeTimers();
+  stopGameDetailScrollTracking();
   const [page,id,subId]=location.hash.slice(1).split("/");
   const activePage=page||"home";
+  const isGameSubpage=page==="game-content"||page==="game-announcement";
+  const isSubpageReturn=page==="game"&&gameSubpageReturnContext?.gameId===id;
+  if(gameSubpageReturnContext&&!isGameSubpage&&!isSubpageReturn)gameSubpageReturnContext=null;
+  document.body.classList.toggle("is-game-detail",(page==="game"||page==="game-content")&&!!id);
   document.querySelectorAll("[data-nav-route]").forEach(link=>{
     const key=link.dataset.navRoute;
     const active=(key===activePage)||
       (key==="home"&&activePage==="home")||
       (key==="community"&&["community","community-post"].includes(activePage))||
       (key==="announcements"&&["announcements","new-game-announcement"].includes(activePage))||
-      (key==="games"&&["games","game","game-announcement"].includes(activePage));
+      (key==="games"&&["games","game","game-content","game-announcement"].includes(activePage));
     link.classList.toggle("active",active);
     if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
   });
@@ -864,7 +1065,11 @@ function route(){
   else if(page==="messages")messagesPage(id||null);
   else if(page==="checkin")checkinPage();
   else if(page==="games")gamesPage();
-  else if(page==="game"&&id)detail(id);
+  else if(page==="game"&&id){
+    if(gameSubpageReturnContext?.gameId===id){pendingGameScrollRestore=Math.max(0,Number(gameSubpageReturnContext.scrollY)||0);gameSubpageReturnContext=null;}
+    detail(id);
+  }
+  else if(page==="game-content"&&id&&subId)gameContentDetail(decodeURIComponent(id),decodeURIComponent(subId));
   else if(page==="announcements"&&id!==undefined)announcementDetail(id);
   else if(page==="announcements")announcementsPage();
   else if(page==="new-game-announcement"&&id&&subId!==undefined)newGameAnnouncementDetail(decodeURIComponent(id),subId);
@@ -875,6 +1080,7 @@ function route(){
   else if(page==="community")communityLandingPage();
   else if(page==="community-post"&&id)communityPostPage(id);
   else {stopHomeTimers();home();}
+  if(pendingGameScrollRestore!==null){const restoreY=pendingGameScrollRestore;pendingGameScrollRestore=null;requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"auto"})));}
 }
 // Image errors do not bubble, so listen in capture phase and replace failed covers safely.
 document.addEventListener("error", e => {
@@ -890,12 +1096,27 @@ document.addEventListener("error", e => {
 document.addEventListener("keydown",e=>{
   if(e.key!=="Enter"&&e.key!==" ")return;
   if(e.target.matches("[data-announcement]")){e.preventDefault();location.hash="announcements/"+e.target.dataset.announcement;return;}
-  if(e.target.matches("[data-game]")){e.preventDefault();location.hash="game/"+e.target.dataset.game;}
+  if(e.target.matches("[data-game]")){e.preventDefault();rememberGameNavigationOrigin();location.hash="game/"+e.target.dataset.game;}
 });
 document.addEventListener("click",e=>{
+  const gameSubpageBack=e.target.closest("[data-game-subpage-back]");
+  if(gameSubpageBack){e.preventDefault();const href=gameSubpageBack.getAttribute("href")||"";if(href.startsWith("#game/"))location.hash=href.slice(1);return;}
+  const back=e.target.closest("[data-game-back]");if(back){e.preventDefault();returnFromGameDetail();return;}
+  const sectionTab=e.target.closest("[data-game-section]");if(sectionTab){
+    const section=document.getElementById(`game-section-${sectionTab.dataset.gameSection}`);
+    if(section){section.scrollIntoView({behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});}
+    return;
+  }
   const announcement=e.target.closest("[data-announcement]");if(announcement){location.hash="announcements/"+announcement.dataset.announcement;return;}
-  const enterGame=e.target.closest("[data-enter-game]");if(enterGame){location.hash="game/"+enterGame.dataset.enterGame;return;}
-  const game=e.target.closest("[data-game]");if(game){location.hash="game/"+game.dataset.game;return;}
+  const enterGame=e.target.closest("[data-enter-game]");if(enterGame){rememberGameNavigationOrigin();location.hash="game/"+enterGame.dataset.enterGame;return;}
+  const game=e.target.closest("[data-game]");if(game){rememberGameNavigationOrigin();location.hash="game/"+game.dataset.game;return;}
+  const gameSubpageLink=e.target.closest('a[href^="#game-content/"],a[href^="#game-announcement/"]');
+  if(gameSubpageLink){
+    const parts=gameSubpageLink.getAttribute("href").slice(1).split("/");
+    if(parts[1])rememberGameSubpageOrigin(decodeURIComponent(parts[1]));
+    return;
+  }
+  const gameLink=e.target.closest('a[href^="#game/"]');if(gameLink){rememberGameNavigationOrigin();return;}
   const copy=e.target.closest("[data-copy]");if(copy){
     if(navigator.clipboard?.writeText)navigator.clipboard.writeText(copy.dataset.copy).then(()=>toast("已复制")).catch(()=>toast("复制失败，请手动复制"));
     else toast("当前浏览器不支持自动复制，请手动选择复制");

@@ -932,7 +932,7 @@
 
   .tag-wechat { color: #07c160; font-weight: bold; }
   .tag-qq { color: #12b7f5; font-weight: bold; }
-  .tag-discord { color: #5865F2; font-weight: bold; }
+  .tag-discord { color: #5865F2; font-weight: bold; }\n  .tag-telegram { color: #2AABEE; font-weight: bold; }
 
   .empty {
     color: var(--sub);
@@ -2141,6 +2141,31 @@
   }
 
 
+
+  /* 充值礼包：独立入口与手机友好弹窗 */
+  .recharge-trigger-wrap{margin:16px 0}
+  .recharge-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:15px 18px;border:1px solid rgba(66,225,224,.42);border-radius:15px;color:#fff;cursor:pointer;text-align:left;background:linear-gradient(115deg,rgba(32,116,139,.96),rgba(85,55,139,.96));box-shadow:0 8px 22px rgba(8,10,35,.2);font-weight:750;font-size:15px}
+  .recharge-trigger:hover{filter:brightness(1.12);transform:translateY(-1px)}
+  .recharge-trigger small{display:block;margin-top:4px;color:#d6faff;font-size:11px;font-weight:400;line-height:1.5}
+  .recharge-trigger .trigger-icon{font-size:23px;flex:0 0 auto}
+  .recharge-source{display:none!important}
+  .recharge-modal{display:none;position:fixed;inset:0;z-index:10022;padding:16px;align-items:center;justify-content:center;background:rgba(5,7,22,.82);backdrop-filter:blur(8px)}
+  .recharge-modal.show{display:flex}
+  .recharge-dialog{box-sizing:border-box;position:relative;width:min(820px,100%);max-height:88vh;overflow:auto;padding:22px;border:1px solid rgba(66,225,224,.42);border-radius:20px;background:linear-gradient(145deg,#111d35,#24183e);box-shadow:0 24px 80px rgba(0,0,0,.5);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  .recharge-title{margin:0 48px 8px 0;color:#8ef5f0;font-size:20px;line-height:1.4}
+  .recharge-intro{margin:0 0 14px;color:#b9c8dc;font-size:12px;line-height:1.65}
+  .recharge-section{margin:12px 0;padding:14px;border:1px solid rgba(130,174,220,.2);border-radius:14px;background:rgba(8,15,30,.58);min-width:0}
+  .recharge-section h4{margin:0;color:#ffe0a0;font-size:15px;line-height:1.45}
+  .recharge-subtitle{margin:3px 0 10px;color:#92c9e8;font-size:11px;line-height:1.5}
+  .recharge-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .recharge-item{min-width:0;padding:10px 11px;border:1px solid rgba(116,160,211,.16);border-radius:10px;background:rgba(33,47,73,.58)}
+  .recharge-item strong{display:block;margin-bottom:4px;color:#8fe9e7;font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+  .recharge-item p{margin:0;color:#e1e8f4;font-size:12px;line-height:1.7;overflow-wrap:anywhere;word-break:break-word}
+  .recharge-item small{display:block;margin-top:5px;color:#ffd58a;font-size:11px;line-height:1.55}
+  .recharge-note{margin:10px 0 0;padding:9px 10px;border-left:3px solid #58cfd0;border-radius:6px;background:rgba(50,113,135,.13);color:#b9d7e8;font-size:11px;line-height:1.65;overflow-wrap:anywhere}
+  .recharge-close{position:sticky;float:right;top:0;margin:-8px -8px 0 0;z-index:2;width:38px;height:38px;border:1px solid rgba(255,255,255,.25);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:24px;cursor:pointer}
+  @media(max-width:600px){.recharge-modal{padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom));overflow:hidden}.recharge-dialog{width:100%;max-height:88dvh;padding:13px;border-radius:15px}.recharge-title{font-size:17px;margin-bottom:7px}.recharge-intro{font-size:11px}.recharge-section{padding:10px;margin:9px 0}.recharge-section h4{font-size:14px}.recharge-items{grid-template-columns:1fr;gap:7px}.recharge-item{padding:9px 10px}.recharge-item strong{font-size:13px}.recharge-item p{font-size:12px;line-height:1.65}.recharge-note{font-size:11px}.recharge-trigger{padding:13px 14px;font-size:14px}}
+
 /* ===== Supabase 游戏评分与账号系统 ===== */
 .review-section{margin-top:28px;padding:20px;border:1px solid rgba(108,140,255,.28);border-radius:16px;background:rgba(15,20,34,.82)}
 .review-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -2283,14 +2308,16 @@ img{max-width:100%}
   #globalUserMenu button { min-height: 42px; white-space: normal; }
 
   .version-settings-modal,
-  .redeem-codes-modal {
+  .redeem-codes-modal,
+  .recharge-modal {
     box-sizing: border-box;
     padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
     align-items: center;
     overflow: hidden;
   }
   .version-settings-dialog,
-  .redeem-codes-dialog {
+  .redeem-codes-dialog,
+  .recharge-dialog {
     box-sizing: border-box;
     width: 100% !important;
     max-width: 100%;
@@ -2337,6 +2364,52 @@ img{max-width:100%}
 .qy-notification-icon{flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:rgba(110,153,255,.16);font-size:19px}
 .qy-notification-copy{flex:1;min-width:0}.qy-notification-copy strong{display:block;color:#f0f5ff;margin-bottom:4px}.qy-notification-copy p{color:#b7c5e1;font-size:13px;overflow-wrap:anywhere}.qy-notification-copy small{color:#8298bd;font-size:11px}.qy-notification-unread-dot{width:8px;height:8px;flex:0 0 8px;margin-top:7px;border-radius:50%;background:#66aaff}
 @media(max-width:600px){.qy-notification-item{padding:12px;gap:9px}.qy-notification-icon{width:33px;height:33px;flex-basis:33px}.qy-notifications-heading{align-items:flex-start}}
+
+
+/* ===== 玩家社区布局修复：避免页脚覆盖内容 ===== */
+main {
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
+}
+footer {
+  position: relative;
+  z-index: 0;
+}
+#view-community .community-cards {
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+#view-community .wechat-group-card,
+#view-community #groupList,
+#view-community #groupList .contact-item {
+  min-height: 0;
+  height: auto;
+}
+#view-community #groupList .contact-item {
+  justify-content: flex-start;
+  padding: 28px 20px;
+}
+#view-community #groupList .contact-item > div {
+  gap: 12px;
+}
+#view-community #groupList .community-link {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+@media (max-width: 700px) {
+  #view-community .community-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  #view-community .wechat-group-card,
+  #view-community #groupList .contact-item {
+    padding: 20px 14px;
+  }
+}
+
 </style>
 </head>
 <body>
@@ -2602,6 +2675,14 @@ img{max-width:100%}
   </div>
 </div>
 
+<div id="rechargeModal" class="recharge-modal" role="dialog" aria-modal="true" aria-labelledby="rechargeDialogTitle" onclick="closeRechargePackages()">
+  <div class="recharge-dialog" onclick="event.stopPropagation()">
+    <button class="recharge-close" type="button" aria-label="关闭充值礼包" onclick="closeRechargePackages()">×</button>
+    <h3 id="rechargeDialogTitle" class="recharge-title">💎 充值礼包与累充福利</h3>
+    <div id="rechargeModalBody"></div>
+  </div>
+</div>
+
 <div id="imageModal" class="image-modal" role="dialog" aria-modal="true" aria-label="图片预览" onclick="closeImage()">
   <button class="image-modal-close" type="button" aria-label="关闭图片预览" onclick="event.stopPropagation();closeImage()">×</button>
   <img id="modalImg" src="" alt="放大图片" onclick="event.stopPropagation()">
@@ -2833,6 +2914,19 @@ function showDetail(gameId) {
   }
 
 
+
+  let rechargePackagesHtml = '';
+  if (game.id === 'games02' && game.rechargePackages && Array.isArray(game.rechargePackages.sections)) {
+    const rechargeSections = game.rechargePackages.sections.map(section => {
+      const items = (Array.isArray(section.items) ? section.items : []).map(item => `
+        <article class="recharge-item"><strong>${escapeHtml(item.name || '礼包内容')}</strong><p>${escapeHtml(item.reward || '')}</p>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ''}</article>
+      `).join('');
+      return `<section class="recharge-section"><h4>${escapeHtml(section.title || '礼包')}</h4>${section.subtitle ? `<p class="recharge-subtitle">${escapeHtml(section.subtitle)}</p>` : ''}<div class="recharge-items">${items}</div>${section.note ? `<p class="recharge-note">${escapeHtml(section.note)}</p>` : ''}</section>`;
+    }).join('');
+    const rechargeBody = `<p class="recharge-intro">${escapeHtml(game.rechargePackages.intro || '礼包信息仅供参考，请以游戏内显示为准。')}</p>${rechargeSections}`;
+    rechargePackagesHtml = `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages()"><span>💎 充值礼包<small>查看新手礼包、赛季礼包、特权卡、累充奖励及限时活动</small></span><span class="trigger-icon">✦　›</span></button><div id="rechargePackagesSource" class="recharge-source">${rechargeBody}</div></div>`;
+  }
+
   let scheduleHtml = '';
 
   if (Array.isArray(game.serverSchedule) && game.serverSchedule.length > 0) {
@@ -2947,6 +3041,7 @@ function showDetail(gameId) {
     ${scheduleHtml}
     ${versionSettingsHtml}
     ${codesSection}
+    ${rechargePackagesHtml}
 
     <section class="review-section" id="gameReviewSection">
       <div class="review-heading">
@@ -3704,6 +3799,23 @@ function closeRedeemCodes() {
   document.body.style.overflow = '';
 }
 
+function openRechargePackages() {
+  const source = document.getElementById('rechargePackagesSource');
+  const modal = document.getElementById('rechargeModal');
+  const body = document.getElementById('rechargeModalBody');
+  if (!source || !modal || !body) return;
+  body.innerHTML = source.innerHTML;
+  modal.classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeRechargePackages() {
+  const modal = document.getElementById('rechargeModal');
+  if (!modal) return;
+  modal.classList.remove('show');
+  document.body.style.overflow = '';
+}
+
 function openImage(src) {
   const modal = document.getElementById('imageModal');
   const img = document.getElementById('modalImg');
@@ -3912,15 +4024,16 @@ function renderContact(contact) {
   const groupRows = [
     { label: "微信", value: contact.groupWechat, class: "tag-wechat", type: "text" },
     { label: "QQ", value: contact.groupQQ, class: "tag-qq", type: "text" },
-    { label: "Discord", value: contact.groupDiscord, class: "tag-discord", type: "url" }
+    { label: "Discord", value: contact.groupDiscord, class: "tag-discord", type: "url", linkText: "加入 Discord 服务器 ↗" },
+    { label: "Telegram", value: contact.groupTelegram, class: "tag-telegram", type: "url", linkText: "加入 Telegram 群组 ↗" }
   ].filter(item => isAvailable(item.value));
 
   groupEl.innerHTML = groupRows.length
     ? groupRows.map(item => {
         const value = String(item.value).trim();
-        const isDiscordUrl = item.type === "url" && /^https:\/\//i.test(value);
-        const valueHtml = isDiscordUrl
-          ? `<a class="community-link" href="${escapeHtml(value)}" target="_blank" rel="noopener noreferrer">加入 Discord 服务器 ↗</a>`
+        const safeGroupUrl = item.type === "url" && /^https:\/\/(?:t\.me|discord\.gg|discord\.com)\//i.test(value);
+        const valueHtml = safeGroupUrl
+          ? `<a class="community-link" href="${escapeHtml(value)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.linkText || "加入群组 ↗")}</a>`
           : `<span>${escapeHtml(value)}</span>`;
         return `
           <div class="contact-item">

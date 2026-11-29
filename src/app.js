@@ -193,6 +193,145 @@ function dateKeyOffset(offset){
   return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
 }
 
+
+async function communityPage(){
+  if(!authReady()){
+    app.innerHTML=`<div class="panel empty"><h2>玩家社区暂不可用</h2><p>请先完成 Supabase 配置。</p></div>`;return;
+  }
+  const signed=!!activeSession;
+  app.innerHTML=`<section class="community-page">
+    <div class="section-head"><div><h2>玩家社区</h2><p>分享游戏心得，与其他玩家交流</p></div></div>
+    ${signed?`<form id="communityPostForm" class="panel community-compose">
+      <h3>发布新帖子</h3>
+      <input id="communityTitle" maxlength="80" required placeholder="帖子标题">
+      <div class="community-compose-row"><select id="communityCategory"><option value="综合讨论">综合讨论</option><option value="游戏攻略">游戏攻略</option><option value="问题求助">问题求助</option><option value="活动分享">活动分享</option></select></div>
+      <textarea id="communityContent" maxlength="10000" rows="5" required placeholder="分享你的想法或游戏经验…"></textarea>
+      <div class="community-compose-foot"><span class="muted-note">请遵守社区规则，禁止灌水与刷互动。</span><button class="primary" type="submit">发布帖子</button></div>
+      <p id="communityPostMessage" class="profile-message" role="status"></p>
+    </form>`:`<div class="panel community-login"><strong>登录后参与社区</strong><p>游客可以浏览帖子，登录后才能发布、点赞和评论。</p><button class="primary" id="communityLogin">登录 / 注册</button></div>`}
+    <div class="community-toolbar"><h3>最新帖子</h3><button class="ghost" id="communityRefresh">刷新</button></div>
+    <div id="communityFeed"><div class="profile-loading">正在加载社区内容…</div></div>
+  </section>`;
+  $("#communityLogin")?.addEventListener("click",openAuth);
+  $("#communityRefresh").onclick=communityPage;
+  $("#communityPostForm")?.addEventListener("submit",async e=>{
+    e.preventDefault();const btn=e.currentTarget.querySelector("button[type=submit]"),msg=$("#communityPostMessage");
+    btn.disabled=true;msg.textContent="正在发布…";
+    try{
+      const title=$("#communityTitle").value.trim(),content=$("#communityContent").value.trim();
+      if(!title||!content)throw new Error("请填写标题和正文。");
+      const {error}=await supabase.from("community_posts").insert({
+        author_id:activeSession.user.id,title,content,category:$("#communityCategory").value,status:"published"
+      });
+      if(error)throw error;
+      toast("帖子发布成功");await communityPage();
+    }catch(err){msg.textContent=err.message||"发布失败。";btn.disabled=false}
+  });
+  await loadCommunityFeed();
+}
+async function loadCommunityFeed(){
+  const feed=$("#communityFeed");if(!feed)return;
+  try{
+    const {data:posts,error}=await supabase.from("community_posts")
+      .select("id,author_id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count")
+      .order("created_at",{ascending:false}).limit(50);
+    if(error)throw error;
+    if(!posts?.length){feed.innerHTML='<div class="panel empty">还没有帖子，来发布第一篇吧。</div>';return}
+    const ids=[...new Set(posts.map(p=>p.author_id))];
+    const [{data:profiles,error:pe},{data:likes,error:le},{data:comments,error:ce}]=await Promise.all([
+      supabase.from("qy_profiles").select("id,display_name,role").in("id",ids),
+      supabase.from("community_likes").select("post_id,user_id").in("post_id",posts.map(p=>p.id)),
+      supabase.from("community_comments").select("post_id").in("post_id",posts.map(p=>p.id))
+    ]);
+    if(pe)throw pe;if(le)throw le;if(ce)throw ce;
+    const names=new Map((profiles||[]).map(x=>[x.id,x]));
+    const likeCounts=new Map(),commentCounts=new Map(),mine=new Set();
+    (likes||[]).forEach(x=>{likeCounts.set(x.post_id,(likeCounts.get(x.post_id)||0)+1);if(activeSession&&x.user_id===activeSession.user.id)mine.add(x.post_id)});
+    (comments||[]).forEach(x=>commentCounts.set(x.post_id,(commentCounts.get(x.post_id)||0)+1));
+    feed.innerHTML=posts.map(p=>{
+      const author=names.get(p.author_id),own=activeSession&&p.author_id===activeSession.user.id;
+      return `<article class="panel community-post">
+        <div class="community-post-meta"><span>${safe(author?.display_name||"青衣玩家")}${author?.role==="admin"?' · 管理员':""}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${p.is_locked?'<span class="pill">已锁定</span>':""}</div>
+        <a class="community-post-title" href="#community-post/${p.id}">${safe(p.title)}</a>
+        <p>${safe((p.content||"").slice(0,220))}${(p.content||"").length>220?"…":""}</p>
+        <div class="community-post-meta"><span>${safe(p.category||"综合讨论")}</span><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCounts.get(p.id)||0}</span><span>评论 ${commentCounts.get(p.id)||0}</span></div>
+        <div class="community-post-actions">
+          ${activeSession&&!p.is_locked?`<button class="ghost" data-post-like="${p.id}">${mine.has(p.id)?"取消点赞":"点赞"}</button>`:""}
+          <a class="ghost" href="#community-post/${p.id}">查看讨论 →</a>
+          ${own&&!p.is_locked?`<button class="ghost" data-post-edit="${p.id}">编辑</button>`:""}
+          ${own?`<button class="ghost danger-text" data-post-delete="${p.id}">删除</button>`:""}
+        </div>
+      </article>`;
+    }).join("");
+    feed.querySelectorAll("[data-post-like]").forEach(b=>b.onclick=()=>togglePostLike(Number(b.dataset.postLike)));
+    feed.querySelectorAll("[data-post-delete]").forEach(b=>b.onclick=()=>deletePost(Number(b.dataset.postDelete)));
+    feed.querySelectorAll("[data-post-edit]").forEach(b=>b.onclick=()=>editPost(Number(b.dataset.postEdit)));
+  }catch(err){feed.innerHTML=`<div class="panel empty"><h3>社区内容加载失败</h3><p>${safe(err.message||"请检查数据库权限与 RLS。")}</p></div>`}
+}
+async function togglePostLike(postId){
+  if(!activeSession){openAuth();return}
+  try{
+    const {data:existing,error}=await supabase.from("community_likes").select("id").eq("post_id",postId).eq("user_id",activeSession.user.id).maybeSingle();
+    if(error)throw error;
+    const result=existing
+      ?await supabase.from("community_likes").delete().eq("id",existing.id)
+      :await supabase.from("community_likes").insert({post_id:postId,user_id:activeSession.user.id});
+    if(result.error)throw result.error;
+    await loadCommunityFeed();
+  }catch(err){toast(err.message||"点赞操作失败")}
+}
+async function deletePost(postId){
+  if(!confirm("确定删除这篇帖子吗？"))return;
+  try{const {error}=await supabase.from("community_posts").delete().eq("id",postId);if(error)throw error;toast("帖子已删除");await loadCommunityFeed()}
+  catch(err){toast(err.message||"删除失败")}
+}
+async function editPost(postId){
+  const {data:p,error}=await supabase.from("community_posts").select("title,content,category").eq("id",postId).single();
+  if(error){toast(error.message);return}
+  const title=prompt("修改帖子标题",p.title);if(title===null)return;
+  const content=prompt("修改帖子正文",p.content);if(content===null)return;
+  try{const {error:e}=await supabase.from("community_posts").update({title:title.trim(),content:content.trim()}).eq("id",postId);if(e)throw e;toast("帖子已更新");await loadCommunityFeed()}
+  catch(err){toast(err.message||"更新失败")}
+}
+async function communityPostPage(postId){
+  if(!authReady()){app.innerHTML='<div class="panel empty">社区服务尚未配置。</div>';return}
+  app.innerHTML='<div class="profile-loading">正在加载帖子…</div>';
+  try{
+    const {data:p,error}=await supabase.from("community_posts").select("*").eq("id",postId).single();if(error)throw error;
+    const [{data:author},{data:comments,error:ce},{data:likes,error:le}]=await Promise.all([
+      supabase.from("qy_profiles").select("display_name,role").eq("id",p.author_id).maybeSingle(),
+      supabase.from("community_comments").select("id,post_id,author_id,content,parent_comment_id,created_at").eq("post_id",postId).order("created_at",{ascending:true}),
+      supabase.from("community_likes").select("user_id").eq("post_id",postId)
+    ]);
+    if(ce)throw ce;if(le)throw le;
+    const commentIds=(comments||[]).map(c=>c.id);
+    const {data:commentLikes,error:cle}=commentIds.length?await supabase.from("community_comment_likes").select("id,comment_id,user_id").in("comment_id",commentIds):{data:[],error:null};
+    if(cle)throw cle;
+    const authorIds=[...new Set((comments||[]).map(c=>c.author_id))];
+    const {data:commentAuthors,error:ae}=authorIds.length?await supabase.from("qy_profiles").select("id,display_name,role").in("id",authorIds):{data:[],error:null};
+    if(ae)throw ae;
+    const nm=new Map((commentAuthors||[]).map(x=>[x.id,x]));
+    const likeCount=likes?.length||0,liked=!!activeSession&&likes?.some(x=>x.user_id===activeSession.user.id);
+    const own=!!activeSession&&p.author_id===activeSession.user.id;
+    const locked=!!p.is_locked;
+    app.innerHTML=`<button class="ghost" onclick="location.hash='community'">← 返回社区</button>
+      <article class="panel community-post-detail"><div class="community-post-meta"><span>${safe(author?.display_name||"青衣玩家")}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${locked?'<span class="pill">已锁定</span>':""}</div>
+      <h1>${safe(p.title)}</h1><p class="community-post-category">${safe(p.category||"综合讨论")}</p><div class="community-post-content">${safe(p.content).replace(/\n/g,"<br>")}</div>
+      <div class="community-post-actions"><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCount}</span>${activeSession&&!locked?`<button class="ghost" id="detailLike">${liked?"取消点赞":"点赞"}</button>`:""}${own&&!locked?`<button class="ghost" id="detailEdit">编辑帖子</button>`:""}${own?`<button class="ghost danger-text" id="detailDelete">删除帖子</button>`:""}</div></article>
+      <section class="community-comments"><h2>评论（${comments?.length||0}）</h2>
+      ${activeSession&&!locked?`<form id="commentForm" class="panel community-compose"><textarea id="commentContent" rows="3" maxlength="3000" required placeholder="写下你的评论…"></textarea><button class="primary" type="submit">发表评论</button><p id="commentMessage" class="profile-message"></p></form>`:locked?'<div class="panel empty">帖子已锁定，暂时不能继续评论或回复。</div>': '<div class="panel empty">登录后即可发表评论。</div>'}
+      <div class="community-comment-list">${(comments||[]).map(c=>{const ca=nm.get(c.author_id);return `<article class="community-comment"><div class="community-post-meta"><strong>${safe(ca?.display_name||"青衣玩家")}</strong><span>${safe(new Date(c.created_at).toLocaleString("zh-CN"))}</span></div><p>${safe(c.content).replace(/\n/g,"<br>")}</p>${c.parent_comment_id?'<small>回复评论</small>':""}${activeSession&&!locked?`<button class="ghost" data-comment-like="${c.id}">${(commentLikes||[]).some(x=>x.comment_id===c.id&&x.user_id===activeSession.user.id)?"取消赞":"点赞"} · ${(commentLikes||[]).filter(x=>x.comment_id===c.id).length}</button><button class="ghost" data-reply="${c.id}">回复</button>`:""}${activeSession&&c.author_id===activeSession.user.id&&!locked?`<button class="ghost" data-comment-edit="${c.id}">编辑</button><button class="ghost" data-comment-delete="${c.id}">删除</button>`:""}</article>`}).join("")||'<div class="panel empty">还没有评论。</div>'}</div></section>`;
+    $("#detailLike")?.addEventListener("click",async()=>{try{const {data:x,error:e}=await supabase.from("community_likes").select("id").eq("post_id",postId).eq("user_id",activeSession.user.id).maybeSingle();if(e)throw e;const q=x?await supabase.from("community_likes").delete().eq("id",x.id):await supabase.from("community_likes").insert({post_id:postId,user_id:activeSession.user.id});if(q.error)throw q.error;await communityPostPage(postId)}catch(err){toast(err.message)}});
+    $("#detailEdit")?.addEventListener("click",()=>editPost(postId).then(()=>communityPostPage(postId)));
+    $("#detailDelete")?.addEventListener("click",async()=>{if(confirm("确定删除帖子吗？")){const {error:e}=await supabase.from("community_posts").delete().eq("id",postId);if(e)toast(e.message);else location.hash="community"}});
+    $("#commentForm")?.addEventListener("submit",async e=>{e.preventDefault();const msg=$("#commentMessage");try{const content=$("#commentContent").value.trim();if(!content)throw Error("评论内容不能为空。");const {error:e}=await supabase.from("community_comments").insert({post_id:postId,author_id:activeSession.user.id,content});if(e)throw e;await communityPostPage(postId)}catch(err){msg.textContent=err.message}});
+    document.querySelectorAll("[data-reply]").forEach(b=>b.onclick=async()=>{const content=prompt("回复内容");if(!content?.trim())return;const {error:e}=await supabase.from("community_comments").insert({post_id:postId,author_id:activeSession.user.id,parent_comment_id:Number(b.dataset.reply),content:content.trim()});if(e)toast(e.message);else await communityPostPage(postId)});
+    document.querySelectorAll("[data-comment-like]").forEach(b=>b.onclick=async()=>{try{const cid=Number(b.dataset.commentLike);const {data:x,error:e}=await supabase.from("community_comment_likes").select("id").eq("comment_id",cid).eq("user_id",activeSession.user.id).maybeSingle();if(e)throw e;const q=x?await supabase.from("community_comment_likes").delete().eq("id",x.id):await supabase.from("community_comment_likes").insert({comment_id:cid,user_id:activeSession.user.id});if(q.error)throw q.error;await communityPostPage(postId)}catch(err){toast(err.message||"评论点赞失败")}});
+    document.querySelectorAll("[data-comment-edit]").forEach(b=>b.onclick=async()=>{const cid=Number(b.dataset.commentEdit);const old=comments.find(x=>x.id===cid);const content=prompt("修改评论",old?.content||"");if(content===null)return;const {error:e}=await supabase.from("community_comments").update({content:content.trim()}).eq("id",cid);if(e)toast(e.message);else await communityPostPage(postId)});
+    document.querySelectorAll("[data-comment-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("确定删除这条评论吗？"))return;const {error:e}=await supabase.from("community_comments").delete().eq("id",Number(b.dataset.commentDelete));if(e)toast(e.message);else await communityPostPage(postId)});
+  }catch(err){app.innerHTML=`<div class="panel empty"><h3>帖子加载失败</h3><p>${safe(err.message||"请稍后重试")}</p><a href="#community">返回社区</a></div>`}
+}
+
 function route(){
   const [page,id]=location.hash.slice(1).split("/");
   if(page==="profile")profilePage();
@@ -201,7 +340,8 @@ function route(){
   else if(page==="game"&&id)detail(id);
   else if(page==="announcements"&&id!==undefined)announcementDetail(id);
   else if(page==="announcements")announcementsPage();
-  else if(page==="community"){app.innerHTML=`<div class="panel"><h2>玩家社区</h2><p>社区登录、发帖、评论功能将在接入 Supabase 后启用。现阶段旧站保持正常运行。</p></div>`}
+  else if(page==="community")communityPage();
+  else if(page==="community-post"&&id)communityPostPage(Number(id));
   else home();
 }
 // Image errors do not bubble, so listen in capture phase and replace failed covers safely.

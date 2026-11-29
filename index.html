@@ -4252,14 +4252,18 @@ function createSmallCard(game) {
 }
 
 function getBeijingDateKey(date=new Date()) {
-  return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(date);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(date);
+  const part = type => parts.find(item => item.type === type)?.value || '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 function renderTodayNewGames() {
   const grid=document.getElementById('todayNewGamesGrid'), label=document.getElementById('todayNewGamesDate');
   if(!grid)return;
   const today=getBeijingDateKey();
   if(label)label.textContent=today;
-  const rows=(globalData.games||[]).filter(g=>g.newGameDate===today);
+  const rows=(globalData.games||[]).filter(g=>String(g.newGameDate||'').slice(0,10)===today);
   grid.innerHTML=rows.length?rows.map(createSmallCard).join(''):'<div class="empty" style="grid-column:1/-1;">今天暂时没有标记为新上线的游戏</div>';
 }
 function renderHome() {

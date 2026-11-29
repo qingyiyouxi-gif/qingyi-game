@@ -1344,7 +1344,8 @@
           "expiryLabel": "有效期至内测结束",
           "source": "玩家内测福利"
         }
-      ]
+      ],
+      "newGameDate": "2026-11-29"
     },
     {
       "id": "games13",
@@ -1393,7 +1394,8 @@
           "expiryLabel": "有效期至：内测结束",
           "source": "内测兑换码"
         }
-      ]
+      ],
+      "newGameDate": "2026-11-29"
     },
     {
       "id": "games14",
@@ -1438,7 +1440,8 @@
           "source": "内测福利（有效期至内测结束）",
           "expiryNote": "有效期至内测结束"
         }
-      ]
+      ],
+      "newGameDate": "2026-11-29"
     },
     {
       "id": "games15",
@@ -1473,7 +1476,8 @@
       "language": "中文",
       "updatedAt": "2026-11-29",
       "statusLabel": "准备中",
-      "redeemCodes": []
+      "redeemCodes": [],
+      "newGameDate": "2026-11-29"
     }
   ],
   "announcements": [

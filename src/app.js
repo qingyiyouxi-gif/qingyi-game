@@ -221,7 +221,7 @@ async function communityPage(){
       const title=$("#communityTitle").value.trim(),content=$("#communityContent").value.trim();
       if(!title||!content)throw new Error("请填写标题和正文。");
       const {error}=await supabase.from("community_posts").insert({
-        author_id:activeSession.user.id,title,content,category:$("#communityCategory").value,status:"published"
+        author_id:activeSession.user.id,title,content,category:$("#communityCategory").value,status:"normal"
       });
       if(error)throw error;
       toast("帖子发布成功");await communityPage();

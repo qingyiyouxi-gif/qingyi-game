@@ -1,4 +1,4 @@
-import { authReady, signUpWithEmail, signInWithEmail, sendPasswordReset, signOut, getSession, onAuthStateChange } from "./auth.js";
+import { supabase, authReady, signUpWithEmail, signInWithEmail, sendPasswordReset, signOut, getSession, onAuthStateChange } from "./auth.js";
 
 const $ = (s, root=document) => root.querySelector(s);
 const app = $("#app");
@@ -112,9 +112,46 @@ function announcementDetail(index){
       ${related.length?`<div class="related-games"><h2>相关游戏</h2>${related.map(g=>`<a class="related-game" href="#game/${safe(g.id)}">${safe(g.name)} →</a>`).join("")}</div>`:""}
     </article>`;
 }
+
+async function profilePage(){
+  if(!activeSession){
+    app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后即可查看个人资料。</p><button class="primary" id="profileLogin">登录 / 注册</button></div>`;
+    $("#profileLogin").onclick=openAuth;
+    return;
+  }
+  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>个人中心</h2><p>管理你的青衣游戏账号资料</p></div></div><div class="panel profile-panel"><div class="profile-loading">正在读取用户资料…</div></div></section>`;
+  const panel=$(".profile-panel");
+  try{
+    const {data:profile,error}=await supabase.from("qy_profiles")
+      .select("id,display_name,role,is_banned,created_at,avatar_url")
+      .eq("id",activeSession.user.id).single();
+    if(error)throw error;
+    const joined=profile.created_at?new Date(profile.created_at).toLocaleDateString("zh-CN"):"暂无资料";
+    panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(profile.display_name||"青衣玩家")}</h3><p>${safe(activeSession.user.email||"")}</p><span class="pill">${profile.role==="admin"?"管理员":"普通玩家"}</span></div></div>
+    <form id="profileForm" class="profile-form"><label>玩家昵称<input id="profileName" maxlength="24" required value="${safe(profile.display_name||"")}" placeholder="请输入昵称"></label><label>注册时间<input value="${safe(joined)}" disabled></label><label>账号状态<input value="${profile.is_banned?"已封禁":"正常"}" disabled></label><button class="primary" type="submit">保存昵称</button><p class="profile-message" id="profileMessage" role="status"></p></form>
+    <div class="profile-note">邮箱地址与账号权限由系统管理，不能在此页面自行修改。</div>`;
+    $("#profileForm").addEventListener("submit",async e=>{
+      e.preventDefault();
+      const name=$("#profileName").value.trim(),msg=$("#profileMessage"),btn=e.currentTarget.querySelector("button");
+      if(!name){msg.textContent="昵称不能为空。";return}
+      btn.disabled=true;msg.textContent="正在保存…";
+      try{
+        const {error:updateError}=await supabase.from("qy_profiles").update({display_name:name}).eq("id",activeSession.user.id);
+        if(updateError)throw updateError;
+        msg.textContent="昵称已保存。";
+        const heading=panel.querySelector(".profile-head h3");if(heading)heading.textContent=name;
+      }catch(err){msg.textContent=err.message||"保存失败，请稍后重试。"}
+      finally{btn.disabled=false}
+    });
+  }catch(err){
+    panel.innerHTML=`<div class="empty"><h3>暂时无法读取个人资料</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请确认 qy_profiles 的 RLS 允许用户读取自己的记录。</p></div>`;
+  }
+}
+
 function route(){
   const [page,id]=location.hash.slice(1).split("/");
-  if(page==="games")gamesPage();
+  if(page==="profile")profilePage();
+  else if(page==="games")gamesPage();
   else if(page==="game"&&id)detail(id);
   else if(page==="announcements"&&id!==undefined)announcementDetail(id);
   else if(page==="announcements")announcementsPage();

@@ -10,6 +10,8 @@ export const supabase = configured
     })
   : null;
 
+export { supabase };
+
 export function authReady(){ return Boolean(supabase); }
 export async function signUpWithEmail(email,password,displayName){
   if(!supabase) throw new Error("尚未配置 Supabase。请先编辑 src/supabase-config.js。");

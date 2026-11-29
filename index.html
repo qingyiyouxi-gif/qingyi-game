@@ -2479,6 +2479,25 @@ footer {
     line-height:1;
     vertical-align:middle;
   }
+
+  .qy-admin-feedback-overlay{position:fixed;inset:0;z-index:5000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,7,18,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+  .qy-admin-feedback-card{width:min(680px,100%);max-height:min(82vh,760px);overflow:auto;padding:22px;border:1px solid rgba(153,171,255,.38);border-radius:18px;background:linear-gradient(145deg,rgba(28,30,55,.98),rgba(19,20,39,.98));box-shadow:0 24px 80px rgba(0,0,0,.5),0 0 30px rgba(108,140,255,.12);color:var(--text);}
+  .qy-admin-feedback-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,.1);}
+  .qy-admin-feedback-kicker{margin-bottom:5px;color:var(--gold);font-size:12px;font-weight:800;}
+  .qy-admin-feedback-header h3{font-size:20px;line-height:1.45;overflow-wrap:anywhere;}
+  .qy-admin-feedback-close{flex:0 0 36px;width:36px;height:36px;border:1px solid rgba(255,255,255,.18);border-radius:50%;background:rgba(255,255,255,.07);color:#fff;font-size:25px;line-height:1;cursor:pointer;}
+  .qy-admin-feedback-meta{margin:13px 0;color:var(--sub);font-size:12px;}
+  .qy-admin-feedback-content{padding:16px;border:1px solid rgba(255,255,255,.09);border-radius:12px;background:rgba(8,10,22,.42);font-size:14px;line-height:1.85;white-space:pre-wrap;overflow-wrap:anywhere;}
+  .qy-admin-feedback-images{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;}
+  .qy-admin-feedback-images img{width:clamp(100px,24%,150px);max-height:150px;object-fit:cover;border-radius:9px;border:1px solid var(--border);cursor:zoom-in;}
+  .qy-admin-feedback-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;color:var(--sub);font-size:12px;}
+  @media(max-width:600px){.qy-admin-feedback-overlay{padding:10px;align-items:flex-end;}.qy-admin-feedback-card{max-height:88vh;padding:17px;border-radius:17px 17px 12px 12px;}.qy-admin-feedback-header h3{font-size:17px;}.qy-admin-feedback-content{padding:13px;font-size:13px;}}
+
+  .remembered-accounts{margin:5px 0 8px;}
+  .remembered-accounts[hidden]{display:none!important;}
+  .remembered-accounts label{display:block;margin:4px 0;color:#b8c5e7;font-size:12px;}
+  .remembered-accounts select{width:100%;padding:10px;border:1px solid #46557f;border-radius:9px;background:#0d152b;color:#eaf0ff;}
+  .account-password-tip{margin-top:7px;color:#91a4ce;font-size:11px;line-height:1.5;}
 </style>
 </head>
 <body>
@@ -2504,8 +2523,14 @@ footer {
     <button class="account-close" type="button" onclick="closeAccountModal()" aria-label="关闭">×</button>
     <h2 id="accountModalTitle">登录青衣游戏</h2>
     <p id="accountModalIntro">登录后即可参与游戏评分和玩家社区互动。</p>
-    <input id="accountModalEmail" type="email" autocomplete="email" placeholder="电子邮箱">
-    <input id="accountModalPassword" type="password" autocomplete="current-password" placeholder="密码（至少 6 位）">
+    <input id="accountModalEmail" name="email" type="email" autocomplete="username" placeholder="电子邮箱">
+    <div id="rememberedAccountsWrap" class="remembered-accounts" hidden>
+      <label for="rememberedAccountsSelect">已记住的账号</label>
+      <select id="rememberedAccountsSelect" onchange="selectRememberedAccount(this.value)">
+        <option value="">选择之前使用的账号</option>
+      </select>
+    </div>
+    <input id="accountModalPassword" name="password" type="password" autocomplete="current-password" placeholder="密码（至少 6 位）">
     <input id="accountModalDisplayName" type="text" maxlength="24" placeholder="公开显示的昵称（注册时填写）" style="display:none">
     <div class="account-dialog-actions">
       <button class="primary" id="accountModalSubmit" type="button" onclick="submitAccountModal()">登录</button>
@@ -2516,6 +2541,7 @@ footer {
 </div>
 <div id="globalUserMenu" style="display:none;position:fixed;z-index:1001;right:18px;top:105px;background:#192342;border:1px solid #526493;border-radius:12px;padding:12px;box-shadow:0 12px 35px #0008;min-width:150px" onclick="event.stopPropagation()">
   <div id="globalMenuEmail" style="font-size:12px;color:#aebde0;padding:5px 8px;max-width:220px;overflow-wrap:anywhere"></div>
+  <button type="button" onclick="openAccountSwitcher()" style="display:block;width:100%;padding:9px;background:transparent;color:#b9d5ff;border:0;text-align:left;cursor:pointer">🔄 切换账号</button>
   <button type="button" onclick="showPage('profile');document.getElementById('globalUserMenu').style.display='none'" style="display:block;width:100%;padding:9px;background:transparent;color:white;border:0;text-align:left;cursor:pointer">👤 个人中心</button>
   <button type="button" onclick="showPage('forum');document.getElementById('globalUserMenu').style.display='none'" style="display:block;width:100%;padding:9px;background:transparent;color:white;border:0;text-align:left;cursor:pointer">🗨️ 玩家论坛</button>
   <button type="button" onclick="showPage('notifications');document.getElementById('globalUserMenu').style.display='none'" style="display:block;width:100%;padding:9px;background:transparent;color:white;border:0;text-align:left;cursor:pointer">🔔 我的通知 <span id="qyMenuNotificationBadge"></span></button>
@@ -2874,7 +2900,7 @@ function showPage(page, navButton, updateAddress = true) {
   if (navButton) navButton.classList.add('active');
   if (page === 'community') { refreshCommunityAccount(); }
   if (page === 'forum') { refreshCommunityAccount(); loadCommunityPosts(); refreshCommunityStats(); refreshCommunityCategoryCounts(); }
-  if (page === 'profile') { refreshCommunityAccount().then(()=>loadPlayerProfile()); }
+  if (page === 'profile') { refreshReviewUser().then(()=>refreshCommunityAccount()).then(()=>loadPlayerProfile()); }
   if (page === 'notifications') { loadQYNotifications(); }
 
   window.scrollTo(0, 0);
@@ -3049,8 +3075,25 @@ function showDetail(gameId) {
 
   let scheduleHtml = '';
 
-  if (Array.isArray(game.serverSchedule) && game.serverSchedule.length > 0) {
-    const rows = game.serverSchedule.map((item, index) => {
+  const normalizedServerSchedule = (Array.isArray(game.serverSchedule) ? game.serverSchedule : [])
+    .filter(item => item && typeof item === 'object')
+    .map(item => ({
+      ...item,
+      server: String(item.server || item.name || item.zone || '').trim(),
+      time: String(item.time || item.openTime || '').trim(),
+      opensAt: String(item.opensAt || item.open_at || '').trim()
+    }))
+    .filter(item => item.server && (item.opensAt || item.time))
+    .sort((a, b) => {
+      const da = a.opensAt ? new Date(a.opensAt).getTime() : (parseLegacyServerTime(a.time)?.getTime() || 0);
+      const db = b.opensAt ? new Date(b.opensAt).getTime() : (parseLegacyServerTime(b.time)?.getTime() || 0);
+      return db - da;
+    })
+    // 只展示开服时间最新的两个区服
+    .slice(0, 2);
+
+  if (normalizedServerSchedule.length > 0) {
+    const rows = normalizedServerSchedule.map((item, index) => {
       const date = item.opensAt ? new Date(item.opensAt) : parseLegacyServerTime(item.time);
       const now = Date.now();
       const validDate = date && !Number.isNaN(date.getTime());
@@ -3297,6 +3340,25 @@ function reviewStatus(message, isError=false) {
 }
 
 let accountModalMode='login';
+const QY_REMEMBERED_ACCOUNTS_KEY='qy_remembered_accounts_v1';
+function getQYRememberedAccounts(){
+  try{const a=JSON.parse(localStorage.getItem(QY_REMEMBERED_ACCOUNTS_KEY)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)).slice(0,10):[];}catch(_){return [];}
+}
+function rememberQYAccount(email){
+  const e=String(email||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))return;
+  const a=getQYRememberedAccounts().filter(x=>x!==e);a.unshift(e);try{localStorage.setItem(QY_REMEMBERED_ACCOUNTS_KEY,JSON.stringify(a.slice(0,10)));}catch(_){}
+}
+function renderRememberedQYAccounts(preferred=''){
+  const wrap=document.getElementById('rememberedAccountsWrap'),sel=document.getElementById('rememberedAccountsSelect');if(!wrap||!sel)return;
+  const a=getQYRememberedAccounts();sel.innerHTML='<option value="">选择之前使用的账号</option>'+a.map(e=>`<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join('');
+  wrap.hidden=accountModalMode!=='login'||!a.length;if(preferred&&a.includes(preferred))sel.value=preferred;
+}
+function selectRememberedAccount(email){const input=document.getElementById('accountModalEmail');if(input&&email)input.value=email;document.getElementById('accountModalPassword')?.focus();}
+function openAccountSwitcher(){
+  const email=reviewUser?.email||'';const menu=document.getElementById('globalUserMenu');if(menu)menu.style.display='none';
+  openAccountModal('login');const input=document.getElementById('accountModalEmail');if(input&&email)input.value=email;
+  renderRememberedQYAccounts(email.toLowerCase());document.getElementById('accountModalPassword')?.focus();
+}
 function openAccountModal(mode='login'){
   accountModalMode=mode; const modal=document.getElementById('accountModal'); if(!modal)return;
   modal.classList.add('open'); document.getElementById('accountModalTitle').textContent=mode==='register'?'创建青衣游戏账号':'登录青衣游戏';
@@ -3305,6 +3367,10 @@ function openAccountModal(mode='login'){
   document.getElementById('accountModalSubmit').textContent=mode==='register'?'注册并发送验证邮件':'登录';
   document.getElementById('accountModalSwitch').textContent=mode==='register'?'已有账号？登录':'创建账号';
   document.getElementById('accountModalStatus').textContent='';
+  renderRememberedQYAccounts();
+  let tip=document.getElementById('accountPasswordTip');
+  if(!tip){tip=document.createElement('div');tip.id='accountPasswordTip';tip.className='account-password-tip';document.querySelector('#accountModal .account-dialog')?.appendChild(tip);}
+  tip.textContent=mode==='login'?'账号邮箱会保存在本浏览器；密码请交给 Chrome/Edge 密码管理器保存并自动填充，网站不会明文保存密码。':'为安全起见，网站不会在本地保存注册密码。';
   setTimeout(()=>document.getElementById('accountModalEmail')?.focus(),50);
 }
 function closeAccountModal(){document.getElementById('accountModal')?.classList.remove('open');}
@@ -3331,6 +3397,13 @@ function toggleGlobalUserMenu(){
 }
 window.addEventListener('resize',()=>{const m=document.getElementById('globalUserMenu');if(m&&m.style.display==='block')m.style.display='none';});
 window.addEventListener('scroll',()=>{const m=document.getElementById('globalUserMenu');if(m&&m.style.display==='block')m.style.display='none';},{passive:true});
+// 用户从其他标签页/设备完成头像审核后，回到本站时重新读取已审核头像。
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&reviewUser)refreshReviewUser().catch(err=>console.warn('刷新账号头像失败：',err));
+});
+window.addEventListener('focus',()=>{
+  if(reviewUser)refreshReviewUser().catch(err=>console.warn('刷新账号头像失败：',err));
+});
 
 async function refreshReviewUser() {
   if (!qySupabase) { reviewStatus('Supabase SDK 加载失败，请刷新页面后重试。', true); return; }
@@ -3367,7 +3440,25 @@ async function refreshReviewUser() {
   if(registerBtn) registerBtn.style.display=reviewUser?'none':'';
   if(userBtn){userBtn.style.display=reviewUser?'inline-flex':'none';}
   const globalName=document.getElementById('globalUserName'); if(globalName) globalName.textContent=reviewUser?.user_metadata?.display_name || reviewUser?.email?.split('@')[0] || '玩家';
-  const globalAvatar=document.querySelector('#globalUserBtn > span:first-child'); if(globalAvatar){globalAvatar.replaceChildren();const avatarUrl=qySafeHttpUrl(reviewUser?.user_metadata?.avatar_url);if(avatarUrl){const avatarImg=document.createElement('img');avatarImg.src=avatarUrl;avatarImg.alt='头像';avatarImg.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;vertical-align:middle';globalAvatar.appendChild(avatarImg);}else{globalAvatar.textContent='👤';}}
+  // 已审核头像以 qy_profiles.avatar_url 为准；user_metadata.avatar_url 只作为旧账号兼容回退。
+  let approvedAvatarUrl='';
+  if(reviewUser){
+    const {data:avatarProfile,error:avatarProfileError}=await qySupabase.from('qy_profiles').select('avatar_url').eq('id',reviewUser.id).maybeSingle();
+    if(avatarProfileError)console.warn('读取已审核头像失败：',avatarProfileError.message);
+    approvedAvatarUrl=avatarProfile?.avatar_url||'';
+  }
+  const globalAvatar=document.querySelector('#globalUserBtn > span:first-child');
+  if(globalAvatar){
+    globalAvatar.replaceChildren();
+    const avatarUrl=qySafeCommunityImageUrl(approvedAvatarUrl)||qySafeHttpUrl(reviewUser?.user_metadata?.avatar_url);
+    if(avatarUrl){
+      const avatarImg=document.createElement('img');
+      avatarImg.src=avatarUrl;avatarImg.alt='头像';
+      avatarImg.style.cssText='width:26px;height:26px;border-radius:50%;object-fit:cover;vertical-align:middle';
+      avatarImg.onerror=()=>{globalAvatar.textContent='👤';};
+      globalAvatar.appendChild(avatarImg);
+    }else globalAvatar.textContent='👤';
+  }
   const menuEmail=document.getElementById('globalMenuEmail'); if(menuEmail) menuEmail.textContent=reviewUser?.email || '';
   if(reviewUser) closeAccountModal();
   renderReviewForm();
@@ -3404,6 +3495,8 @@ async function loginReviewAccount() {
   const { data, error } = await qySupabase.auth.signInWithPassword({ email, password });
   if (error) return reviewStatus(error.message, true);
   reviewUser = data.user;
+  rememberQYAccount(email);
+  renderRememberedQYAccounts(email.toLowerCase());
   reviewStatus('登录成功。');
   await refreshReviewUser();
   if (currentDetailGameId) await loadGameReviews(currentDetailGameId);
@@ -3955,9 +4048,7 @@ async function savePlayerProfile(e){
    const publicUrl=qySupabase.storage.from('community-images').getPublicUrl(path).data.publicUrl;
    const pendingUrl=qySafeCommunityImageUrl(publicUrl);
    if(!pendingUrl)throw new Error('头像地址不符合本站存储规则');
-   const request=await qySupabase.from('qy_avatar_requests').insert({
-    user_id:reviewUser.id,avatar_url:pendingUrl,storage_path:path,status:'pending'
-   }).select('id').single();
+   const request=await qySupabase.from('qy_avatar_requests').insert({user_id:reviewUser.id,avatar_url:pendingUrl,storage_path:path,status:'pending'});
    if(request.error)throw request.error;
    avatarRequestSubmitted=true;
   }
@@ -3969,7 +4060,18 @@ async function savePlayerProfile(e){
    if(upd.error)console.warn('资料昵称同步提示：',upd.error.message);
   }
   await refreshReviewUser();await refreshCommunityAccount();await loadPlayerProfile();
-  status.textContent=avatarRequestSubmitted?'昵称已保存，头像申请已提交，审核通过后才会正式启用。':'资料已保存。';
+  const successMessage=avatarRequestSubmitted
+    ?'头像申请已提交，正在等待管理员审核。审核通过后，新头像才会正式启用。当前头像暂时保持不变。'
+    :'资料已保存。';
+  const profileRoot=document.getElementById('qyProfileRoot');
+  if(profileRoot){
+    const notice=document.createElement('div');
+    notice.className='community-status';
+    notice.setAttribute('role','status');
+    notice.style.cssText='margin:12px 0;padding:12px 14px;border:1px solid rgba(255,212,121,.5);border-radius:10px;background:rgba(255,212,121,.09);color:#ffe3a3;font-weight:700';
+    notice.textContent=successMessage;
+    profileRoot.prepend(notice);
+  }
  }catch(err){status.textContent='保存失败：'+(err.message||'未知错误');}
 }
 function switchPlayerProfileTab(tab){playerProfileTab=tab;document.querySelectorAll('.qy-profile-tabs button').forEach(b=>b.classList.toggle('active',b.textContent.includes(tab==='posts'?'我的帖子':tab==='comments'?'我的评论':'我的点赞')));loadPlayerProfileTab();}
@@ -4835,9 +4937,18 @@ async function loadQYAdminAlerts(){
   if(!isAdmin||!qySupabase)return;
   const {data,error}=await qySupabase.from('community_admin_notifications')
     .select('id,post_id,category,title,created_at,read_at').order('created_at',{ascending:false}).limit(50);
-  if(error){host.innerHTML='<div class="community-empty">管理员提醒暂不可用，请先执行随附的 Supabase SQL。</div>';console.warn(error.message);return;}
+  if(error){
+    host.innerHTML='<div class="community-empty">管理员反馈提醒暂不可用；仍将尝试加载头像审核队列。</div>';
+    console.warn(error.message);
+    await loadQYAvatarRequests();
+    return;
+  }
   const rows=data||[];
-  if(!rows.length){host.innerHTML='<div class="community-empty">暂无论坛建议或 Bug 反馈。</div>';return;}
+  if(!rows.length){
+    host.innerHTML='<div class="community-empty">暂无论坛建议或 Bug 反馈。</div>';
+    await loadQYAvatarRequests();
+    return;
+  }
   host.innerHTML=rows.map(r=>`<article class="qy-admin-alert-item ${r.read_at?'':'unread'}"><strong>${communityEsc(({'bug':'论坛 Bug 反馈','suggestion':'论坛建议','game_bug':'游戏 Bug 反馈','game_suggestion':'游戏建议'}[r.category]||'玩家反馈'))}：${communityEsc(r.title)}</strong><small>帖子 #${Number(r.post_id)} · ${new Date(r.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Kuala_Lumpur',hour12:false})}</small><button class="community-btn" type="button" style="margin-top:8px" onclick="openQYAdminAlert(${Number(r.id)},${Number(r.post_id)})">查看帖子</button></article>`).join('');
   await loadQYAvatarRequests();
 }
@@ -4880,10 +4991,115 @@ async function reviewQYAvatarRequest(requestId,decision){
  await loadQYAdminAlerts();
 }
 async function openQYAdminAlert(alertId,postId){
-  if(!communityIsAdmin())return;
-  const {error}=await qySupabase.from('community_admin_notifications').update({read_at:new Date().toISOString()}).eq('id',alertId);
-  if(error){alert('标记提醒失败：'+error.message);return;}
-  showPage('forum');setTimeout(()=>document.getElementById('community-post-'+postId)?.scrollIntoView({behavior:'smooth',block:'center'}),350);
+  if(!communityIsAdmin()||!qySupabase)return;
+
+  // 直接读取反馈帖子内容，在当前页面弹窗展示，不再跳转论坛。
+  const {data:post,error:postError}=await qySupabase.from('community_posts')
+    .select('id,author_id,category,title,content,image_urls,status,created_at')
+    .eq('id',postId).maybeSingle();
+  if(postError){alert('读取反馈内容失败：'+postError.message);return;}
+  if(!post){alert('这篇反馈帖子可能已被删除。');return;}
+
+  let authorName='玩家';
+  if(post.author_id){
+    const {data:profile}=await qySupabase.from('qy_profiles')
+      .select('display_name').eq('id',post.author_id).maybeSingle();
+    authorName=profile?.display_name||'玩家';
+  }
+
+  const {error:readError}=await qySupabase.from('community_admin_notifications')
+    .update({read_at:new Date().toISOString()}).eq('id',alertId);
+  if(readError)console.warn('管理员提醒标记已读失败：',readError.message);
+
+  showQYAdminFeedbackModal(post,authorName);
+  await refreshQYNotificationBadge();
+  await loadQYAdminAlerts();
+}
+
+function showQYAdminFeedbackModal(post,authorName){
+  document.getElementById('qyAdminFeedbackModal')?.remove();
+
+  const categoryNames={bug:'论坛 Bug 反馈',suggestion:'论坛建议',game_bug:'游戏 Bug 反馈',game_suggestion:'游戏建议'};
+  const overlay=document.createElement('div');
+  overlay.id='qyAdminFeedbackModal';
+  overlay.className='qy-admin-feedback-overlay';
+  overlay.setAttribute('role','dialog');
+  overlay.setAttribute('aria-modal','true');
+  overlay.setAttribute('aria-labelledby','qyAdminFeedbackTitle');
+
+  const card=document.createElement('div');
+  card.className='qy-admin-feedback-card';
+
+  const header=document.createElement('div');
+  header.className='qy-admin-feedback-header';
+  const heading=document.createElement('div');
+  const kicker=document.createElement('div');
+  kicker.className='qy-admin-feedback-kicker';
+  kicker.textContent=categoryNames[post.category]||'玩家反馈';
+  const title=document.createElement('h3');
+  title.id='qyAdminFeedbackTitle';
+  title.textContent=post.title||'未命名反馈';
+  heading.append(kicker,title);
+
+  const close=document.createElement('button');
+  close.type='button';
+  close.className='qy-admin-feedback-close';
+  close.textContent='×';
+  close.setAttribute('aria-label','关闭反馈详情');
+  close.onclick=()=>overlay.remove();
+  header.append(heading,close);
+
+  const meta=document.createElement('div');
+  meta.className='qy-admin-feedback-meta';
+  const dateText=post.created_at?new Date(post.created_at).toLocaleString('zh-CN',{timeZone:'Asia/Kuala_Lumpur',hour12:false}):'时间未知';
+  meta.textContent=`${authorName} · 帖子 #${Number(post.id)} · ${dateText}`;
+
+  const content=document.createElement('div');
+  content.className='qy-admin-feedback-content';
+  content.textContent=post.content||'玩家没有填写具体内容。';
+
+  card.append(header,meta,content);
+
+  const imageUrls=Array.isArray(post.image_urls)?post.image_urls:[];
+  const safeImages=imageUrls.map(qySafeCommunityImageUrl).filter(Boolean);
+  if(safeImages.length){
+    const images=document.createElement('div');
+    images.className='qy-admin-feedback-images';
+    safeImages.forEach((url,index)=>{
+      const img=document.createElement('img');
+      img.src=url;
+      img.alt=`反馈附件 ${index+1}`;
+      img.loading='lazy';
+      img.onclick=()=>window.open(url,'_blank','noopener');
+      images.appendChild(img);
+    });
+    card.appendChild(images);
+  }
+
+  const footer=document.createElement('div');
+  footer.className='qy-admin-feedback-footer';
+  const status=document.createElement('span');
+  status.textContent=`当前状态：${({normal:'待处理',in_progress:'处理中',fixed:'已修复',adopted:'已采纳',not_adopted:'暂不采纳'}[post.status]||'未设置')}`;
+  const done=document.createElement('button');
+  done.type='button';
+  done.className='community-btn primary';
+  done.textContent='关闭';
+  done.onclick=()=>overlay.remove();
+  footer.append(status,done);
+  card.appendChild(footer);
+  overlay.appendChild(card);
+
+  overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove();});
+  const escHandler=event=>{
+    if(event.key==='Escape'){
+      overlay.remove();
+      document.removeEventListener('keydown',escHandler);
+    }
+  };
+  overlay.addEventListener('remove',()=>document.removeEventListener('keydown',escHandler),{once:true});
+  document.addEventListener('keydown',escHandler);
+  document.body.appendChild(overlay);
+  close.focus();
 }
 async function openQYNotification(notificationId,postId,commentId){
   const {error}=await qySupabase.from('community_notifications').update({read_at:new Date().toISOString()}).eq('id',notificationId);
@@ -4931,7 +5147,7 @@ async function init() {
   setTimeout(()=>refreshQYNotificationBadge(),500);
 
   try {
-    const res = await fetch("data.json", { cache: "no-store" });
+    const res = await fetch(`data.json?v=${Date.now()}`, { cache: "no-store" });
 
     if (!res.ok) {
       throw new Error("数据加载失败");

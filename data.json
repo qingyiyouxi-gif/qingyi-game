@@ -7,7 +7,8 @@
     "hours": "每日 10:00 - 22:00",
     "groupQQ": "暂无",
     "groupDiscord": "https://discord.gg/GSWmzabxp",
-    "groupTelegram": "https://t.me/+dlhM_MvHJm9hNzU1"
+    "groupTelegram": "https://t.me/+dlhM_MvHJm9hNzU1",
+    "telegramSupport": "@zhou9759"
   },
   "ticker": [
     "欢迎来到青衣游戏，本站将为各位持续更新"
@@ -774,7 +775,7 @@
       "id": "games06",
       "name": "境界刀鸣",
       "avatar": "images/jjdm.png",
-      "type": "放置卡牌",
+      "type": "卡牌放置",
       "score": 8.0,
       "status": "public",
       "description": "《境·界 刀鸣》是一款3D热血动作手游。游戏高度还原原著经典剧情与尸魂界、现世、虚圈场景，独创“拼刀对决”与零帧无缝连携战斗系统，指尖操作释放华丽卍解，带你重燃死神热血，用刀说话！",

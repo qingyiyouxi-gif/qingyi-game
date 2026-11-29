@@ -1,0 +1,2 @@
+constraint_name,allowed_values
+community_posts_category_check,"CHECK ((category = ANY (ARRAY['bug'::text, 'suggestion'::text, 'discussion'::text, 'guide'::text, 'news'::text])))"

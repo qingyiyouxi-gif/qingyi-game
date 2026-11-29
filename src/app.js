@@ -204,7 +204,7 @@ async function communityPage(){
     ${signed?`<form id="communityPostForm" class="panel community-compose">
       <h3>发布新帖子</h3>
       <input id="communityTitle" maxlength="80" required placeholder="帖子标题">
-      <div class="community-compose-row"><select id="communityCategory"><option value="综合讨论">综合讨论</option><option value="游戏攻略">游戏攻略</option><option value="问题求助">问题求助</option><option value="活动分享">活动分享</option></select></div>
+      <div class="community-compose-row"><select id="communityCategory"><option value="discussion">综合讨论</option><option value="guide">游戏攻略</option><option value="bug">问题反馈</option><option value="suggestion">功能建议</option><option value="news">游戏资讯</option></select></div>
       <textarea id="communityContent" maxlength="10000" rows="5" required placeholder="分享你的想法或游戏经验…"></textarea>
       <div class="community-compose-foot"><span class="muted-note">请遵守社区规则，禁止灌水与刷互动。</span><button class="primary" type="submit">发布帖子</button></div>
       <p id="communityPostMessage" class="profile-message" role="status"></p>
@@ -216,7 +216,7 @@ async function communityPage(){
   $("#communityRefresh").onclick=communityPage;
   $("#communityPostForm")?.addEventListener("submit",async e=>{
     e.preventDefault();const btn=e.currentTarget.querySelector("button[type=submit]"),msg=$("#communityPostMessage");
-    btn.disabled=true;msg.textContent="正在发布…";
+    btn.disabled=true;msg.classList.remove("error");msg.textContent="正在发布…";
     try{
       const title=$("#communityTitle").value.trim(),content=$("#communityContent").value.trim();
       if(!title||!content)throw new Error("请填写标题和正文。");
@@ -225,7 +225,7 @@ async function communityPage(){
       });
       if(error)throw error;
       toast("帖子发布成功");await communityPage();
-    }catch(err){msg.textContent=err.message||"发布失败。";btn.disabled=false}
+    }catch(err){msg.classList.add("error");msg.textContent=err.message||"发布失败。";btn.disabled=false}
   });
   await loadCommunityFeed();
 }
@@ -254,7 +254,7 @@ async function loadCommunityFeed(){
         <div class="community-post-meta"><span>${safe(author?.display_name||"青衣玩家")}${author?.role==="admin"?' · 管理员':""}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${p.is_locked?'<span class="pill">已锁定</span>':""}</div>
         <a class="community-post-title" href="#community-post/${p.id}">${safe(p.title)}</a>
         <p>${safe((p.content||"").slice(0,220))}${(p.content||"").length>220?"…":""}</p>
-        <div class="community-post-meta"><span>${safe(p.category||"综合讨论")}</span><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCounts.get(p.id)||0}</span><span>评论 ${commentCounts.get(p.id)||0}</span></div>
+        <div class="community-post-meta"><span>${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[p.category]||p.category||"综合讨论"))}</span><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCounts.get(p.id)||0}</span><span>评论 ${commentCounts.get(p.id)||0}</span></div>
         <div class="community-post-actions">
           ${activeSession&&!p.is_locked?`<button class="ghost" data-post-like="${p.id}">${mine.has(p.id)?"取消点赞":"点赞"}</button>`:""}
           <a class="ghost" href="#community-post/${p.id}">查看讨论 →</a>
@@ -316,7 +316,7 @@ async function communityPostPage(postId){
     const locked=!!p.is_locked;
     app.innerHTML=`<button class="ghost" onclick="location.hash='community'">← 返回社区</button>
       <article class="panel community-post-detail"><div class="community-post-meta"><span>${safe(author?.display_name||"青衣玩家")}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${locked?'<span class="pill">已锁定</span>':""}</div>
-      <h1>${safe(p.title)}</h1><p class="community-post-category">${safe(p.category||"综合讨论")}</p><div class="community-post-content">${safe(p.content).replace(/\n/g,"<br>")}</div>
+      <h1>${safe(p.title)}</h1><p class="community-post-category">${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[p.category]||p.category||"综合讨论"))}</p><div class="community-post-content">${safe(p.content).replace(/\n/g,"<br>")}</div>
       <div class="community-post-actions"><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCount}</span>${activeSession&&!locked?`<button class="ghost" id="detailLike">${liked?"取消点赞":"点赞"}</button>`:""}${own&&!locked?`<button class="ghost" id="detailEdit">编辑帖子</button>`:""}${own?`<button class="ghost danger-text" id="detailDelete">删除帖子</button>`:""}</div></article>
       <section class="community-comments"><h2>评论（${comments?.length||0}）</h2>
       ${activeSession&&!locked?`<form id="commentForm" class="panel community-compose"><textarea id="commentContent" rows="3" maxlength="3000" required placeholder="写下你的评论…"></textarea><button class="primary" type="submit">发表评论</button><p id="commentMessage" class="profile-message"></p></form>`:locked?'<div class="panel empty">帖子已锁定，暂时不能继续评论或回复。</div>': '<div class="panel empty">登录后即可发表评论。</div>'}

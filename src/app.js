@@ -1,0 +1,202 @@
+import { authReady, signUpWithEmail, signInWithEmail, sendPasswordReset, signOut, getSession, onAuthStateChange } from "./auth.js";
+
+const $ = (s, root=document) => root.querySelector(s);
+const app = $("#app");
+let data, currentGame = null;
+const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+function img(g){
+  const fallback = safe((g.name || "青")[0]);
+  // Only load local image assets from the project's images directory.
+  const avatar = typeof g.avatar === "string" && /^images\/[\w./-]+$/.test(g.avatar) && !g.avatar.includes("..") ? g.avatar : "";
+  return avatar
+    ? `<img class="cover" src="./${safe(avatar)}" alt="${safe(g.name || "游戏封面")}" loading="lazy" data-fallback="${fallback}">`
+    : `<div class="cover cover-fallback" aria-label="${safe(g.name || "游戏封面")}">${fallback}</div>`;
+}
+function card(g){return `<article class="game-card" data-game="${safe(g.id)}"><div class="game-top">${img(g)}<div style="min-width:0"><h3>${safe(g.name)}</h3><div class="type">${safe(g.type||"游戏")}</div></div></div><p class="game-desc">${safe(g.description)}</p><div class="meta"><span>${safe(g.statusLabel||g.status||"")}</span><span>★ ${safe(g.score??"暂无评分")}</span></div></article>`}
+function section(title,sub,body,more=""){return `<section class="section"><div class="section-head"><div><h2>${title}</h2><p>${sub}</p></div>${more}</div>${body}</section>`}
+function home(){const games=data.games||[],today=games.filter(g=>g.newGameDate===dateKey()),best=games.filter(g=>g.isBest).slice(0,4),latest=games.flatMap(g=>(g.redeemCodes||[]).map(c=>({...c,game:g}))).slice(0,5),pinned=(data.announcements||[]).find(a=>a.pinned),ann=(data.announcements||[]).slice(0,3);
+app.innerHTML=`<div class="hero"><div><div class="eyebrow">WELCOME TO QINGYI GAMES</div><h1>发现好游戏<br>掌握第一手资讯</h1><p>游戏资讯、开服时间、福利兑换码与玩家交流，一站获取。</p><button class="primary" onclick="location.hash='games'">探索游戏大厅 →</button></div><div class="hero-art">🎮</div></div>
+${pinned?`<a class="notice announcement-link" href="#announcements/${(data.announcements||[]).indexOf(pinned)}"><span class="tag">置顶公告</span><strong>${safe(pinned.title)}</strong><small>${safe(pinned.date||"")}</small><span>查看 →</span></a>`:""}
+${section("今日上新游戏","仅展示明确标记为今天上架的游戏",today.length?`<div class="game-grid">${today.map(card).join("")}</div>`:`<div class="panel empty">今天暂时没有新上架的游戏</div>`)}
+${section("编辑精选","值得关注的热门游戏",`<div class="game-grid">${best.map(card).join("")||'<div class="empty">暂无精选游戏</div>'}</div>`,'<a class="more" href="#games">全部游戏 →</a>')}
+<div class="two-col">${section("最新公告","关注游戏活动与官方动态",`<div class="panel">${ann.map(a=>`<div class="list-row"><div><strong>${safe(a.title)}</strong><small>${safe(a.date||"")} · ${safe(a.category||"公告")}</small></div></div>`).join("")||'<div class="empty">暂无公告</div>'}</div>`)}${section("最新兑换码","及时领取游戏福利",`<div class="panel">${latest.map(c=>`<div class="list-row"><div><strong>${safe(c.game.name)}</strong><small>${safe(c.reward||"福利兑换码")}</small></div><button class="code-chip" data-copy="${safe(c.code)}">${safe(c.code)}</button></div>`).join("")||'<div class="empty">暂无兑换码</div>'}</div>`)}</div>
+${section("热门游戏","浏览全部游戏与详细资料",`<div class="game-grid">${games.slice(0,8).map(card).join("")}</div>`,'<a class="more" href="#games">进入游戏大厅 →</a>')}
+<div class="footer">© ${new Date().getFullYear()} 青衣游戏 · 游戏资讯分享站</div>`}
+function gamesPage(){
+  const types=[...new Set((data.games||[]).map(g=>g.type).filter(Boolean))];
+  app.innerHTML=`<section><div class="section-head"><div><h2>游戏大厅</h2><p>按名称、类型、状态查找游戏，并查看开服与专属福利</p></div><span class="pill">${data.games.length} 款游戏</span></div>
+  <div class="game-tools"><input class="search" id="gameSearch" placeholder="搜索游戏名称、类型或关键词…" aria-label="搜索游戏">
+  <div class="filter-row"><select id="gameType" aria-label="游戏类型"><option value="">全部类型</option>${types.map(t=>`<option value="${safe(t)}">${safe(t)}</option>`).join("")}</select>
+  <select id="gameStatus" aria-label="游戏状态"><option value="">全部状态</option>${[...new Set(data.games.map(g=>g.statusLabel||g.status).filter(Boolean))].map(s=>`<option value="${safe(s)}">${safe(s)}</option>`).join("")}</select>
+  <select id="gameSort" aria-label="排序方式"><option value="default">默认排序</option><option value="score">评分优先</option><option value="name">名称排序</option><option value="newest">上架时间优先</option></select></div></div>
+  <div class="filter-summary" id="gameCount"></div><div class="game-grid" id="gameGrid"></div></section>`;
+  const search=$("#gameSearch"),type=$("#gameType"),status=$("#gameStatus"),sort=$("#gameSort");
+  function update(){
+    const q=search.value.trim().toLowerCase();
+    let list=data.games.filter(g=>(`${g.name||""} ${g.type||""} ${g.description||""} ${g.region||""} ${(g.platforms||[]).join(" ")}`).toLowerCase().includes(q)
+      &&(!type.value||g.type===type.value)&&(!status.value||(g.statusLabel||g.status)===status.value));
+    if(sort.value==="score")list.sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
+    if(sort.value==="name")list.sort((a,b)=>(a.name||"").localeCompare(b.name||"","zh-CN"));
+    if(sort.value==="newest")list.sort((a,b)=>(b.newGameDate||"").localeCompare(a.newGameDate||""));
+    $("#gameGrid").innerHTML=list.map(card).join("")||'<div class="empty">没有找到符合条件的游戏</div>';
+    $("#gameCount").textContent=`显示 ${list.length} / ${data.games.length} 款游戏`;
+  }
+  [search,type,status,sort].forEach(el=>el.addEventListener(el===search?"input":"change",update));
+  update();
+}
+function detailSection(title,content){
+  return `<section class="detail-extra"><h3>${safe(title)}</h3>${content}</section>`;
+}
+function renderVersionSettings(items){
+  if(!Array.isArray(items)||!items.length)return "";
+  return detailSection("版本与成长规划",items.map(s=>`<div class="info-block"><h4>${safe(s.title||"阶段说明")}</h4>${s.content?`<p>${safe(s.content)}</p>`:""}${Array.isArray(s.items)&&s.items.length?`<ul>${s.items.map(x=>`<li>${safe(x)}</li>`).join("")}</ul>`:""}${s.note?`<p class="muted-note">${safe(s.note)}</p>`:""}</div>`).join(""));
+}
+function renderRechargePackages(packages){
+  if(!packages||!Array.isArray(packages.sections))return "";
+  return detailSection("充值与礼包",`${packages.intro?`<p class="muted-note">${safe(packages.intro)}</p>`:""}${packages.sections.map(s=>`<div class="info-block"><h4>${safe(s.title||"礼包专区")}</h4>${s.subtitle?`<p class="muted-note">${safe(s.subtitle)}</p>`:""}<div class="package-grid">${(s.items||[]).map(item=>`<div class="package-card"><strong>${safe(item.name||"礼包")}</strong><p>${safe(item.reward||"奖励内容暂未提供")}</p>${item.note?`<small>${safe(item.note)}</small>`:""}</div>`).join("")}</div>${s.note?`<p class="muted-note">${safe(s.note)}</p>`:""}</div>`).join("")}`);
+}
+function detail(id){
+  const g=data.games.find(x=>x.id===id);if(!g){route();return}
+  currentGame=g;
+  const codes=g.redeemCodes||[],servers=g.serverSchedule||[],anns=g.announcements||[];
+  const intro=`<div class="detail-copy">${safe(g.longDescription||g.description||"暂无介绍").replace(/\n/g,"<br>")}</div>
+    ${g.notice?`<div class="notice detail-notice">${safe(g.notice)}</div>`:""}
+    <div class="game-facts">${[["游戏类型",g.type],["游戏状态",g.statusLabel||g.status],["运营地区",g.region],["游戏平台",Array.isArray(g.platforms)?g.platforms.join("、"):g.platforms],["游戏语言",g.language],["上架时间",g.newGameDate||"暂无资料"]].filter(x=>x[1]).map(x=>`<div><small>${safe(x[0])}</small><strong>${safe(x[1])}</strong></div>`).join("")}</div>
+    ${renderVersionSettings(g.versionSettings)}
+    ${g.dailyBenefits?detailSection("每日福利",`<p>${safe(g.dailyBenefits)}</p>`):""}
+    ${renderRechargePackages(g.rechargePackages)}`;
+  const serverHtml=servers.map(s=>`<div class="list-row"><div><strong>${safe(s.server||"新区")}</strong>${s.season?`<small>${safe(s.season)}</small>`:""}</div><span>${safe(s.time||s.opensAt||"时间待公布")}</span></div>`).join("")||'<div class="empty">暂无开服信息</div>';
+  const codeHtml=codes.map(x=>`<div class="list-row"><div><strong>${safe(x.code)}</strong><small>${safe(x.reward||"奖励内容暂未提供")} · ${safe(x.expiryLabel||x.expiresAt||"有效期未注明")}</small></div><button class="code-chip" data-copy="${safe(x.code)}">复制</button></div>`).join("")||'<div class="empty">暂无兑换码</div>';
+  const newsHtml=anns.map(x=>`<article class="game-news"><div class="announcement-meta"><span class="tag">${safe(x.category||"游戏公告")}</span><span>${safe(x.date||"")}${x.publishTime?` · ${safe(x.publishTime)}`:""}</span></div><h3>${safe(x.title||"游戏公告")}</h3><div>${safe(x.content||"暂无公告内容").replace(/\n/g,"<br>")}</div>${Array.isArray(x.bannerImages)?x.bannerImages.filter(src=>/^images\/[\w./-]+$/.test(src)&&!src.includes("..")).map(src=>`<img src="./${safe(src)}" alt="${safe(x.title||"公告图片")}" loading="lazy">`).join(""):""}</article>`).join("")||'<div class="empty">暂无游戏公告</div>';
+  const links=[["游戏下载",g.downloadUrl],["PC游戏下载",g.pcDownloadUrl],["游戏注册",g.registerUrl],["游戏商城",g.shopUrl],["游戏官网/后台",g.adminUrl]].filter(x=>x[1]&&x[1]!=="#");
+  app.innerHTML=`<button class="ghost" onclick="history.back()">← 返回</button><article class="detail">
+    <div class="detail-head">${img(g)}<div><h1>${safe(g.name)}</h1><div class="type">${safe(g.type||"")} · ${safe(g.statusLabel||g.status||"")}</div><div class="meta"><span>★ ${safe(g.score??"暂无评分")}</span><span>上架时间：${safe(g.newGameDate||"暂无资料")}</span></div></div></div>
+    <div class="detail-tabs"><button class="active" data-tab="intro">游戏介绍</button><button data-tab="servers">开服信息 (${servers.length})</button><button data-tab="codes">兑换码 (${codes.length})</button><button data-tab="news">游戏公告 (${anns.length})</button></div>
+    <div id="detailContent" class="detail-body">${intro}</div>
+    ${links.length?`<div class="game-links">${links.map(([label,url])=>`<a class="more" href="${safe(url)}" target="_blank" rel="noopener noreferrer">${safe(label)} ↗</a>`).join("")}</div>`:""}
+  </article>`;
+  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{
+    document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("active",x===b));
+    const c=$("#detailContent");
+    c.innerHTML=b.dataset.tab==="intro"?intro:b.dataset.tab==="servers"?serverHtml:b.dataset.tab==="codes"?codeHtml:newsHtml;
+  });
+}
+function announcementRelatedGames(a){
+  const codes = Array.isArray(a.redeemCodes) ? a.redeemCodes : [];
+  return (data.games||[]).filter(g =>
+    (codes.length && (g.redeemCodes||[]).some(c=>codes.includes(c.code))) ||
+    (a.title||"").includes(g.name)
+  );
+}
+function announcementsPage(){
+  const items = (data.announcements||[]).map((a,i)=>({...a,_index:i}));
+  app.innerHTML = `${section("公告资讯","全站公告与活动信息，点击公告查看完整内容",
+    `<div class="announcement-list">${items.map(a=>`<article class="announcement-card" data-announcement="${a._index}" tabindex="0" role="link">
+      <div class="announcement-meta"><span class="tag">${safe(a.category||"公告")}</span><span>${safe(a.date||"")}${a.publishTime?` · ${safe(a.publishTime)}`:""}</span>${a.pinned?'<span class="pin-label">置顶</span>':""}</div>
+      <h3>${safe(a.title||"未命名公告")}</h3><p>${safe((a.content||"").slice(0,180))}${(a.content||"").length>180?"…":""}</p><span class="more">阅读公告 →</span>
+    </article>`).join("")||'<div class="panel empty">暂无公告</div>'}</div>`)}`
+}
+function announcementDetail(index){
+  const a=(data.announcements||[])[Number(index)];
+  if(!a){announcementsPage();return}
+  const related=announcementRelatedGames(a);
+  const codeItems=related.flatMap(g=>(g.redeemCodes||[]).filter(c=>(a.redeemCodes||[]).includes(c.code)).map(c=>({game:g,code:c})));
+  app.innerHTML=`<button class="ghost" onclick="location.hash='announcements'">← 返回公告列表</button>
+    <article class="announcement-detail panel">
+      <div class="announcement-meta"><span class="tag">${safe(a.category||"公告")}</span><span>${safe(a.date||"")}${a.publishTime?` · ${safe(a.publishTime)}`:""}</span>${a.pinned?'<span class="pin-label">置顶公告</span>':""}</div>
+      <h1>${safe(a.title||"未命名公告")}</h1>
+      <div class="announcement-content">${safe(a.content||"暂无公告内容").replace(/\n/g,"<br>")}</div>
+      ${a.bannerImages?.length?`<div class="announcement-banners">${a.bannerImages.map(src=>/^images\/[\w./-]+$/.test(src)&&!src.includes("..")?`<img src="./${safe(src)}" alt="${safe(a.title||"公告图片")}" loading="lazy">`:"").join("")}</div>`:""}
+      ${codeItems.length?`<section class="related-codes"><h2>本公告相关兑换码</h2><p>兑换码资料直接读取对应游戏详情页，避免重复维护。</p>${codeItems.map(({game,code})=>`<div class="list-row"><div><strong>${safe(game.name)} · ${safe(code.code)}</strong><small>${safe(code.reward||"奖励内容暂未提供")} · ${safe(code.expiryLabel||code.expiresAt||"有效期未注明")}</small></div><button class="code-chip" data-copy="${safe(code.code)}">复制</button></div>`).join("")}<a class="more" href="#game/${safe(related[0].id)}">查看游戏详情 →</a></section>`:""}
+      ${related.length?`<div class="related-games"><h2>相关游戏</h2>${related.map(g=>`<a class="related-game" href="#game/${safe(g.id)}">${safe(g.name)} →</a>`).join("")}</div>`:""}
+    </article>`;
+}
+function route(){
+  const [page,id]=location.hash.slice(1).split("/");
+  if(page==="games")gamesPage();
+  else if(page==="game"&&id)detail(id);
+  else if(page==="announcements"&&id!==undefined)announcementDetail(id);
+  else if(page==="announcements")announcementsPage();
+  else if(page==="community"){app.innerHTML=`<div class="panel"><h2>玩家社区</h2><p>社区登录、发帖、评论功能将在接入 Supabase 后启用。现阶段旧站保持正常运行。</p></div>`}
+  else home();
+}
+// Image errors do not bubble, so listen in capture phase and replace failed covers safely.
+document.addEventListener("error", e => {
+  const image = e.target;
+  if (!(image instanceof HTMLImageElement) || !image.classList.contains("cover") || image.dataset.failed) return;
+  image.dataset.failed = "1";
+  const fallback = document.createElement("div");
+  fallback.className = "cover cover-fallback";
+  fallback.textContent = image.dataset.fallback || "青";
+  fallback.setAttribute("aria-label", image.alt || "游戏封面");
+  image.replaceWith(fallback);
+}, true);
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("[data-announcement]")){e.preventDefault();location.hash="announcements/"+e.target.dataset.announcement}});
+document.addEventListener("click",e=>{const announcement=e.target.closest("[data-announcement]");if(announcement){location.hash="announcements/"+announcement.dataset.announcement;return}const game=e.target.closest("[data-game]");if(game){location.hash="game/"+game.dataset.game;return}const copy=e.target.closest("[data-copy]");if(copy){navigator.clipboard?.writeText(copy.dataset.copy).then(()=>toast("兑换码已复制")).catch(()=>toast("复制失败，请手动复制"));}});
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),1800)}
+let authMode="login", activeSession=null;
+const authBackdrop=$("#authBackdrop"), authForm=$("#authForm"), authMessage=$("#authMessage");
+function updateAuthUI(){
+  const label=activeSession ? "退出登录" : "登录 / 注册";
+  $("#loginBtn").textContent=label;
+  $("#mobileLogin").innerHTML=activeSession ? '↪<span>退出</span>' : '♙<span>我的</span>';
+  $("#loginBtn").title=activeSession ? (activeSession.user?.email||"已登录") : "登录或注册";
+}
+function handleAuthButton(){
+  if(!activeSession){openAuth();return;}
+  if(!authReady()){activeSession=null;updateAuthUI();return;}
+  if(!confirm("确定退出当前账号吗？"))return;
+  signOut().then(()=>{activeSession=null;updateAuthUI();toast("已退出登录");})
+    .catch(err=>toast(err.message||"退出失败，请稍后重试"));
+}
+function showAuthMessage(message,isError=false){authMessage.textContent=message;authMessage.classList.toggle("error",isError)}
+function setAuthMode(mode){
+  authMode=mode;
+  document.querySelectorAll("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===mode));
+  $("#displayNameWrap").hidden=mode!=="signup";
+  $("#authPassword").autocomplete=mode==="signup"?"new-password":"current-password";
+  $("#authTitle").textContent=mode==="signup"?"创建青衣账号":"邮箱登录";
+  $("#authSubmit").textContent=mode==="signup"?"注册并发送验证邮件":"登录";
+  $("#authHint").textContent=mode==="signup"?"注册后必须完成邮箱验证，才能登录。":"请输入已验证的注册邮箱和密码。";
+  showAuthMessage("");
+}
+function openAuth(){authBackdrop.hidden=false;setAuthMode("login");$("#authEmail").focus()}
+function closeAuth(){authBackdrop.hidden=true}
+$("#loginBtn").onclick=$("#mobileLogin").onclick=handleAuthButton;
+$("#authClose").onclick=closeAuth;
+authBackdrop.addEventListener("click",e=>{if(e.target===authBackdrop)closeAuth()});
+document.querySelectorAll("[data-auth-mode]").forEach(b=>b.addEventListener("click",()=>setAuthMode(b.dataset.authMode)));
+authForm.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const email=$("#authEmail").value.trim(),password=$("#authPassword").value;
+  const submit=$("#authSubmit");submit.disabled=true;showAuthMessage("正在处理，请稍候…");
+  try{
+    if(!authReady())throw new Error("账号系统尚未启用：请先配置 src/supabase-config.js 中的 Supabase URL 和 anon/public key。");
+    if(authMode==="signup"){
+      const displayName=$("#authDisplayName").value.trim();
+      if(!displayName)throw new Error("请填写玩家昵称。");
+      const result=await signUpWithEmail(email,password,displayName);
+      if(result.session){activeSession=result.session;updateAuthUI();showAuthMessage("注册成功，账号已登录。");}
+      else showAuthMessage("注册申请已提交！请检查邮箱并点击验证链接，验证完成后再登录。");
+    }else{
+      const result=await signInWithEmail(email,password);
+      activeSession=result.session;updateAuthUI();showAuthMessage("登录成功！");setTimeout(closeAuth,900);
+    }
+  }catch(err){showAuthMessage(err.message||"操作失败，请稍后重试。",true)}
+  finally{submit.disabled=false}
+});
+$("#authReset").onclick=async()=>{
+  const email=$("#authEmail").value.trim();
+  if(!email){showAuthMessage("请先填写注册邮箱。",true);$("#authEmail").focus();return}
+  try{await sendPasswordReset(email);showAuthMessage("如果该邮箱已注册，系统会发送密码重置邮件，请检查收件箱。")}
+  catch(err){showAuthMessage(err.message||"暂时无法发送重置邮件。",true)}
+};
+if(authReady()){
+  getSession().then(s=>{activeSession=s;updateAuthUI()}).catch(()=>{});
+  onAuthStateChange((_event,session)=>{activeSession=session;updateAuthUI()});
+}
+updateAuthUI();
+$("#menuBtn").onclick=()=>toast("请使用底部导航切换页面");
+window.addEventListener("hashchange",route);
+fetch("./data/data.json").then(r=>{if(!r.ok)throw Error("数据加载失败");return r.json()}).then(d=>{data=d;route()}).catch(err=>{app.innerHTML=`<div class="panel empty">网站数据加载失败：${safe(err.message)}</div>`});

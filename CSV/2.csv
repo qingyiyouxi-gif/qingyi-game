@@ -1,0 +1,443 @@
+qy_security_audit
+"{
+    ""triggers"": [
+        {
+            ""table"": ""qy_profiles"",
+            ""enabled"": ""O"",
+            ""trigger"": ""qy_profiles_touch_updated_at"",
+            ""function"": ""qy_touch_updated_at()""
+        },
+        {
+            ""table"": ""community_posts"",
+            ""enabled"": ""O"",
+            ""trigger"": ""community_posts_touch_updated_at"",
+            ""function"": ""qy_touch_updated_at()""
+        },
+        {
+            ""table"": ""community_comments"",
+            ""enabled"": ""O"",
+            ""trigger"": ""community_comments_touch_updated_at"",
+            ""function"": ""qy_touch_updated_at()""
+        },
+        {
+            ""table"": ""community_likes"",
+            ""enabled"": ""O"",
+            ""trigger"": ""qy_community_like_count_insert"",
+            ""function"": ""qy_sync_community_like_count()""
+        },
+        {
+            ""table"": ""community_likes"",
+            ""enabled"": ""O"",
+            ""trigger"": ""qy_community_like_count_delete"",
+            ""function"": ""qy_sync_community_like_count()""
+        },
+        {
+            ""table"": ""community_comments"",
+            ""enabled"": ""O"",
+            ""trigger"": ""qy_community_comment_activity"",
+            ""function"": ""qy_touch_community_post_activity()""
+        },
+        {
+            ""table"": ""community_likes"",
+            ""enabled"": ""O"",
+            ""trigger"": ""qy_community_like_notification"",
+            ""function"": ""qy_notify_community_like()""
+        },
+        {
+            ""table"": ""community_comments"",
+            ""enabled"": ""O"",
+            ""trigger"": ""qy_community_comment_notification"",
+            ""function"": ""qy_notify_community_comment()""
+        },
+        {
+            ""table"": ""qy_profiles"",
+            ""enabled"": ""O"",
+            ""trigger"": ""qy_profiles_guard_sensitive_fields"",
+            ""function"": ""qy_guard_profile_sensitive_fields()""
+        },
+        {
+            ""table"": ""community_posts"",
+            ""enabled"": ""O"",
+            ""trigger"": ""community_posts_guard_sensitive_fields"",
+            ""function"": ""qy_guard_community_post_sensitive_fields()""
+        },
+        {
+            ""table"": ""community_comments"",
+            ""enabled"": ""O"",
+            ""trigger"": ""community_comments_guard_identity"",
+            ""function"": ""qy_guard_community_comment_identity()""
+        },
+        {
+            ""table"": ""community_posts"",
+            ""enabled"": ""O"",
+            ""trigger"": ""qy_notify_admin_forum_feedback_after_insert"",
+            ""function"": ""qy_notify_admin_forum_feedback()""
+        }
+    ],
+    ""profile_columns"": [
+        {
+            ""type"": ""uuid"",
+            ""table"": ""profiles"",
+            ""column"": ""id""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""profiles"",
+            ""column"": ""username""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""profiles"",
+            ""column"": ""avatar_url""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""profiles"",
+            ""column"": ""created_at""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""qy_profiles"",
+            ""column"": ""id""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""qy_profiles"",
+            ""column"": ""display_name""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""qy_profiles"",
+            ""column"": ""role""
+        },
+        {
+            ""type"": ""boolean"",
+            ""table"": ""qy_profiles"",
+            ""column"": ""is_banned""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""qy_profiles"",
+            ""column"": ""created_at""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""qy_profiles"",
+            ""column"": ""updated_at""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""qy_profiles"",
+            ""column"": ""avatar_url""
+        }
+    ],
+    ""community_columns"": [
+        {
+            ""type"": ""bigint"",
+            ""table"": ""community_comments"",
+            ""column"": ""id""
+        },
+        {
+            ""type"": ""bigint"",
+            ""table"": ""community_comments"",
+            ""column"": ""post_id""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""community_comments"",
+            ""column"": ""author_id""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""community_comments"",
+            ""column"": ""content""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""community_comments"",
+            ""column"": ""created_at""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""community_comments"",
+            ""column"": ""updated_at""
+        },
+        {
+            ""type"": ""bigint"",
+            ""table"": ""community_comments"",
+            ""column"": ""parent_comment_id""
+        },
+        {
+            ""type"": ""bigint"",
+            ""table"": ""community_likes"",
+            ""column"": ""id""
+        },
+        {
+            ""type"": ""bigint"",
+            ""table"": ""community_likes"",
+            ""column"": ""post_id""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""community_likes"",
+            ""column"": ""user_id""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""community_likes"",
+            ""column"": ""created_at""
+        },
+        {
+            ""type"": ""bigint"",
+            ""table"": ""community_posts"",
+            ""column"": ""id""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""community_posts"",
+            ""column"": ""author_id""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""community_posts"",
+            ""column"": ""game_id""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""community_posts"",
+            ""column"": ""category""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""community_posts"",
+            ""column"": ""title""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""community_posts"",
+            ""column"": ""content""
+        },
+        {
+            ""type"": ""ARRAY"",
+            ""table"": ""community_posts"",
+            ""column"": ""image_urls""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""community_posts"",
+            ""column"": ""status""
+        },
+        {
+            ""type"": ""boolean"",
+            ""table"": ""community_posts"",
+            ""column"": ""is_locked""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""community_posts"",
+            ""column"": ""locked_at""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""community_posts"",
+            ""column"": ""locked_by""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""community_posts"",
+            ""column"": ""created_at""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""community_posts"",
+            ""column"": ""updated_at""
+        },
+        {
+            ""type"": ""bigint"",
+            ""table"": ""community_posts"",
+            ""column"": ""view_count""
+        },
+        {
+            ""type"": ""bigint"",
+            ""table"": ""community_posts"",
+            ""column"": ""like_count""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""community_posts"",
+            ""column"": ""last_activity_at""
+        },
+        {
+            ""type"": ""bigint"",
+            ""table"": ""qy_avatar_requests"",
+            ""column"": ""id""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""qy_avatar_requests"",
+            ""column"": ""user_id""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""qy_avatar_requests"",
+            ""column"": ""avatar_url""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""qy_avatar_requests"",
+            ""column"": ""storage_path""
+        },
+        {
+            ""type"": ""text"",
+            ""table"": ""qy_avatar_requests"",
+            ""column"": ""status""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""qy_avatar_requests"",
+            ""column"": ""created_at""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""qy_avatar_requests"",
+            ""column"": ""reviewed_at""
+        },
+        {
+            ""type"": ""uuid"",
+            ""table"": ""qy_avatar_requests"",
+            ""column"": ""reviewed_by""
+        },
+        {
+            ""type"": ""timestamp with time zone"",
+            ""table"": ""qy_avatar_requests"",
+            ""column"": ""admin_seen_at""
+        }
+    ],
+    ""function_execute_grants"": [
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_sync_community_like_count()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_touch_community_post_activity()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""PUBLIC"",
+            ""function"": ""qy_touch_updated_at()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_touch_updated_at()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""PUBLIC"",
+            ""function"": ""qy_handle_new_user()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_handle_new_user()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_is_admin()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""authenticated"",
+            ""function"": ""qy_is_admin()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_consume_community_view_rate_limit(text,integer,integer)"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""service_role"",
+            ""function"": ""qy_consume_community_view_rate_limit(text,integer,integer)"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_notify_community_like()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_is_banned()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""authenticated"",
+            ""function"": ""qy_is_banned()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""PUBLIC"",
+            ""function"": ""qy_guard_profile_sensitive_fields()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_guard_profile_sensitive_fields()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""PUBLIC"",
+            ""function"": ""qy_guard_community_post_sensitive_fields()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_guard_community_post_sensitive_fields()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""PUBLIC"",
+            ""function"": ""qy_guard_community_comment_identity()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_guard_community_comment_identity()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_notify_community_comment()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_notify_admin_forum_feedback()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_review_avatar_request(bigint,text)"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""authenticated"",
+            ""function"": ""qy_review_avatar_request(bigint,text)"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""postgres"",
+            ""function"": ""qy_mark_all_admin_alerts_read()"",
+            ""privilege"": ""EXECUTE""
+        },
+        {
+            ""grantee"": ""authenticated"",
+            ""function"": ""qy_mark_all_admin_alerts_read()"",
+            ""privilege"": ""EXECUTE""
+        }
+    ]
+}"

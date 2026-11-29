@@ -1,0 +1,596 @@
+qy_audit_report
+"{
+    ""tables"": [
+        {
+            ""table"": ""community_admin_notifications"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""community_comments"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""community_likes"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""community_notifications"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""community_post_view_daily"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""community_posts"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""community_view_rate_limits"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""feedback_likes"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""feedback_replies"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""feedbacks"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""game_reviews"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""profiles"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""qy_avatar_requests"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        },
+        {
+            ""table"": ""qy_profiles"",
+            ""force_rls"": false,
+            ""rls_enabled"": true
+        }
+    ],
+    ""policies"": [
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_admin_notifications"",
+            ""using"": ""((admin_id = ( SELECT auth.uid() AS uid)) AND qy_is_admin())"",
+            ""policy"": ""Admins can mark their forum alerts read"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""((admin_id = ( SELECT auth.uid() AS uid)) AND qy_is_admin())""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_admin_notifications"",
+            ""using"": ""((admin_id = ( SELECT auth.uid() AS uid)) AND qy_is_admin())"",
+            ""policy"": ""Admins can read their forum alerts"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_comments"",
+            ""using"": ""((author_id = ( SELECT auth.uid() AS uid)) AND (NOT qy_is_banned()) AND (EXISTS ( SELECT 1\n   FROM community_posts p\n  WHERE ((p.id = community_comments.post_id) AND (p.is_locked = false)))))"",
+            ""policy"": ""Authors can update comments on unlocked posts"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""((author_id = ( SELECT auth.uid() AS uid)) AND (NOT qy_is_banned()) AND (EXISTS ( SELECT 1\n   FROM community_posts p\n  WHERE ((p.id = community_comments.post_id) AND (p.is_locked = false)))))""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_comments"",
+            ""using"": ""(((author_id = ( SELECT auth.uid() AS uid)) AND (NOT qy_is_banned()) AND (EXISTS ( SELECT 1\n   FROM community_posts p\n  WHERE ((p.id = community_comments.post_id) AND (p.is_locked = false))))) OR qy_is_admin())"",
+            ""policy"": ""Authors or admins can delete comments"",
+            ""command"": ""DELETE"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""table"": ""community_comments"",
+            ""using"": ""true"",
+            ""policy"": ""Public can read community comments"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_comments"",
+            ""using"": null,
+            ""policy"": ""Signed-in users can comment on unlocked posts"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""((author_id = ( SELECT auth.uid() AS uid)) AND (NOT qy_is_banned()) AND (EXISTS ( SELECT 1\n   FROM community_posts p\n  WHERE ((p.id = community_comments.post_id) AND (p.is_locked = false)))))""
+        },
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""table"": ""community_likes"",
+            ""using"": ""true"",
+            ""policy"": ""Public can read community likes"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_likes"",
+            ""using"": null,
+            ""policy"": ""Signed-in users can like posts"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""((user_id = ( SELECT auth.uid() AS uid)) AND (NOT qy_is_banned()) AND (EXISTS ( SELECT 1\n   FROM community_posts p\n  WHERE ((p.id = community_likes.post_id) AND (p.is_locked = false)))))""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_likes"",
+            ""using"": ""((user_id = ( SELECT auth.uid() AS uid)) OR qy_is_admin())"",
+            ""policy"": ""Users can remove own likes"",
+            ""command"": ""DELETE"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_notifications"",
+            ""using"": ""(recipient_id = ( SELECT auth.uid() AS uid))"",
+            ""policy"": ""Users can mark own community notifications read"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""(recipient_id = ( SELECT auth.uid() AS uid))""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_notifications"",
+            ""using"": ""(recipient_id = ( SELECT auth.uid() AS uid))"",
+            ""policy"": ""Users can read own community notifications"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_posts"",
+            ""using"": ""(((author_id = ( SELECT auth.uid() AS uid)) AND (is_locked = false) AND (NOT qy_is_banned())) OR qy_is_admin())"",
+            ""policy"": ""Authors can update unlocked own posts"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""(((author_id = ( SELECT auth.uid() AS uid)) AND (NOT qy_is_banned())) OR qy_is_admin())""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_posts"",
+            ""using"": ""(((author_id = ( SELECT auth.uid() AS uid)) AND (is_locked = false) AND (NOT qy_is_banned())) OR qy_is_admin())"",
+            ""policy"": ""Authors or admins can delete posts"",
+            ""command"": ""DELETE"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""table"": ""community_posts"",
+            ""using"": ""true"",
+            ""policy"": ""Public can read community posts"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""community_posts"",
+            ""using"": null,
+            ""policy"": ""Signed-in users can create community posts"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""((author_id = ( SELECT auth.uid() AS uid)) AND (NOT qy_is_banned()))""
+        },
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""table"": ""feedback_likes"",
+            ""using"": ""true"",
+            ""policy"": ""Likes are publicly readable"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""feedback_likes"",
+            ""using"": null,
+            ""policy"": ""Logged in users can like"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""(auth.uid() = user_id)""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""feedback_likes"",
+            ""using"": ""(auth.uid() = user_id)"",
+            ""policy"": ""Users can remove their own likes"",
+            ""command"": ""DELETE"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""feedback_replies"",
+            ""using"": null,
+            ""policy"": ""Logged in users can reply"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""(auth.uid() = user_id)""
+        },
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""table"": ""feedback_replies"",
+            ""using"": ""true"",
+            ""policy"": ""Replies are publicly readable"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""feedback_replies"",
+            ""using"": ""(auth.uid() = user_id)"",
+            ""policy"": ""Users can delete their own replies"",
+            ""command"": ""DELETE"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""feedback_replies"",
+            ""using"": ""(auth.uid() = user_id)"",
+            ""policy"": ""Users can update their own replies"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""(auth.uid() = user_id)""
+        },
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""table"": ""feedbacks"",
+            ""using"": ""true"",
+            ""policy"": ""Feedback is publicly readable"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""feedbacks"",
+            ""using"": null,
+            ""policy"": ""Logged in users can create feedback"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""(auth.uid() = user_id)""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""feedbacks"",
+            ""using"": ""(auth.uid() = user_id)"",
+            ""policy"": ""Users can delete their own feedback"",
+            ""command"": ""DELETE"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""feedbacks"",
+            ""using"": ""(auth.uid() = user_id)"",
+            ""policy"": ""Users can update their own feedback"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""(auth.uid() = user_id)""
+        },
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""table"": ""game_reviews"",
+            ""using"": ""true"",
+            ""policy"": ""Public can read game reviews"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""game_reviews"",
+            ""using"": ""(auth.uid() = user_id)"",
+            ""policy"": ""Users can delete their own game reviews"",
+            ""command"": ""DELETE"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""game_reviews"",
+            ""using"": null,
+            ""policy"": ""Users can submit their own game reviews"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""(auth.uid() = user_id)""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""game_reviews"",
+            ""using"": ""(auth.uid() = user_id)"",
+            ""policy"": ""Users can update their own game reviews"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""(auth.uid() = user_id)""
+        },
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""table"": ""profiles"",
+            ""using"": ""true"",
+            ""policy"": ""Profiles are publicly readable"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""profiles"",
+            ""using"": null,
+            ""policy"": ""Users can insert their own profile"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""(auth.uid() = id)""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""profiles"",
+            ""using"": ""(auth.uid() = id)"",
+            ""policy"": ""Users can update their own profile"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""(auth.uid() = id)""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""qy_avatar_requests"",
+            ""using"": null,
+            ""policy"": ""qy_avatar_requests_insert_own"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""((user_id = ( SELECT auth.uid() AS uid)) AND (status = 'pending'::text) AND (reviewed_at IS NULL) AND (reviewed_by IS NULL))""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""qy_avatar_requests"",
+            ""using"": ""(EXISTS ( SELECT 1\n   FROM qy_profiles p\n  WHERE ((p.id = ( SELECT auth.uid() AS uid)) AND (p.role = 'admin'::text))))"",
+            ""policy"": ""qy_avatar_requests_select_admin"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""qy_profiles"",
+            ""using"": ""qy_is_admin()"",
+            ""policy"": ""Admins can update community profiles"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""qy_is_admin()""
+        },
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""table"": ""qy_profiles"",
+            ""using"": ""true"",
+            ""policy"": ""Public can read community profiles"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""table"": ""qy_profiles"",
+            ""using"": ""(id = ( SELECT auth.uid() AS uid))"",
+            ""policy"": ""Users can update own community profile"",
+            ""command"": ""UPDATE"",
+            ""with_check"": ""((id = ( SELECT auth.uid() AS uid)) AND (role = 'user'::text) AND (is_banned = false))""
+        }
+    ],
+    ""functions"": [
+        {
+            ""name"": ""qy_consume_community_view_rate_limit"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_consume_community_view_rate_limit(p_rate_key text, p_window_seconds integer, p_max_requests integer)\n RETURNS boolean\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\nDECLARE\r\n    v_now timestamptz;\r\n    v_window_start timestamptz;\r\n    v_allowed boolean := false;\r\n    v_window_key text;\r\nBEGIN\r\n    IF p_rate_key IS NULL\r\n       OR pg_catalog.length(p_rate_key) < 32\r\n       OR pg_catalog.length(p_rate_key) > 128\r\n    THEN\r\n        RETURN false;\r\n    END IF;\r\n\r\n    IF NOT (\r\n        (p_window_seconds = 60 AND p_max_requests = 120)\r\n        OR\r\n        (p_window_seconds = 3600 AND p_max_requests = 1200)\r\n    )\r\n    THEN\r\n        RETURN false;\r\n    END IF;\r\n\r\n    v_now := pg_catalog.clock_timestamp();\r\n\r\n    v_window_start :=\r\n        pg_catalog.to_timestamp(\r\n            pg_catalog.floor(\r\n                EXTRACT(EPOCH FROM v_now) / p_window_seconds\r\n            ) * p_window_seconds\r\n        );\r\n\r\n    v_window_key :=\r\n        p_rate_key || ':' || p_window_seconds::text;\r\n\r\n    INSERT INTO public.community_view_rate_limits AS r (\r\n        rate_key,\r\n        window_start,\r\n        request_count,\r\n        created_at,\r\n        updated_at\r\n    )\r\n    VALUES (\r\n        v_window_key,\r\n        v_window_start,\r\n        1,\r\n        v_now,\r\n        v_now\r\n    )\r\n    ON CONFLICT (rate_key, window_start)\r\n    DO UPDATE SET\r\n        request_count = r.request_count + 1,\r\n        updated_at = v_now\r\n    WHERE r.request_count < p_max_requests\r\n    RETURNING true INTO v_allowed;\r\n\r\n    RETURN COALESCE(v_allowed, false);\r\nEND;\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_guard_community_comment_identity"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_guard_community_comment_identity()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nBEGIN\r\n\r\n    IF NEW.id IS DISTINCT FROM OLD.id\r\n       OR NEW.author_id IS DISTINCT FROM OLD.author_id\r\n       OR NEW.post_id IS DISTINCT FROM OLD.post_id\r\n       OR NEW.parent_comment_id IS DISTINCT FROM OLD.parent_comment_id\r\n       OR NEW.created_at IS DISTINCT FROM OLD.created_at\r\n    THEN\r\n        RAISE EXCEPTION\r\n            'You are not allowed to modify protected comment fields';\r\n    END IF;\r\n\r\n    RETURN NEW;\r\n\r\nEND;\r\n$function$\n"",
+            ""security_definer"": false
+        },
+        {
+            ""name"": ""qy_guard_community_post_sensitive_fields"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_guard_community_post_sensitive_fields()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nBEGIN\r\n    -- 帖子 ID 不允许修改\r\n    IF NEW.id IS DISTINCT FROM OLD.id THEN\r\n        RAISE EXCEPTION 'Post ID cannot be changed';\r\n    END IF;\r\n\r\n    -- 管理员拥有完整管理权限\r\n    IF public.qy_is_admin() THEN\r\n        RETURN NEW;\r\n    END IF;\r\n\r\n    -- 普通用户不能修改帖子身份和管理字段\r\n    IF NEW.author_id IS DISTINCT FROM OLD.author_id\r\n       OR NEW.status IS DISTINCT FROM OLD.status\r\n       OR NEW.is_locked IS DISTINCT FROM OLD.is_locked\r\n       OR NEW.locked_at IS DISTINCT FROM OLD.locked_at\r\n       OR NEW.locked_by IS DISTINCT FROM OLD.locked_by\r\n       OR NEW.created_at IS DISTINCT FROM OLD.created_at\r\n       OR NEW.view_count IS DISTINCT FROM OLD.view_count\r\n    THEN\r\n        RAISE EXCEPTION 'You are not allowed to modify protected post fields';\r\n    END IF;\r\n\r\n    -- like_count 和 last_activity_at 只允许可信数据库函数维护\r\n    IF current_user <> 'postgres'\r\n       AND (\r\n           NEW.like_count IS DISTINCT FROM OLD.like_count\r\n           OR NEW.last_activity_at IS DISTINCT FROM OLD.last_activity_at\r\n       )\r\n    THEN\r\n        RAISE EXCEPTION 'You are not allowed to modify system-maintained fields';\r\n    END IF;\r\n\r\n    RETURN NEW;\r\nEND;\r\n$function$\n"",
+            ""security_definer"": false
+        },
+        {
+            ""name"": ""qy_guard_profile_sensitive_fields"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_guard_profile_sensitive_fields()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nBEGIN\r\n    -- 用户 ID 不允许修改\r\n    IF NEW.id IS DISTINCT FROM OLD.id THEN\r\n        RAISE EXCEPTION 'Profile ID cannot be changed';\r\n    END IF;\r\n\r\n    -- 只有管理员可以修改角色、封禁状态和创建时间\r\n    IF NOT public.qy_is_admin() THEN\r\n        IF NEW.role IS DISTINCT FROM OLD.role\r\n           OR NEW.is_banned IS DISTINCT FROM OLD.is_banned\r\n           OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN\r\n            RAISE EXCEPTION 'You are not allowed to modify protected profile fields';\r\n        END IF;\r\n    END IF;\r\n\r\n    RETURN NEW;\r\nEND;\r\n$function$\n"",
+            ""security_definer"": false
+        },
+        {
+            ""name"": ""qy_handle_new_user"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_handle_new_user()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\ndeclare\r\n  v_name text;\r\nbegin\r\n  v_name := nullif(trim(coalesce(new.raw_user_meta_data ->> 'display_name', '')), '');\r\n  insert into public.qy_profiles (id, display_name)\r\n  values (new.id, coalesce(v_name, '玩家'))\r\n  on conflict (id) do nothing;\r\n  return new;\r\nend;\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_is_admin"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_is_admin()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\n  select exists (\r\n    select 1 from public.qy_profiles p\r\n    where p.id = (select auth.uid()) and p.role = 'admin'\r\n  );\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_is_banned"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_is_banned()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\n  select exists (\r\n    select 1 from public.qy_profiles p\r\n    where p.id = (select auth.uid()) and p.is_banned = true\r\n  );\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_mark_all_admin_alerts_read"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_mark_all_admin_alerts_read()\n RETURNS jsonb\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\nDECLARE\r\n  v_now timestamptz := pg_catalog.now();\r\n  v_feedback_count integer := 0;\r\n  v_avatar_count integer := 0;\r\nBEGIN\r\n  IF NOT public.qy_is_admin() THEN\r\n    RAISE EXCEPTION '仅管理员可以执行此操作';\r\n  END IF;\r\n\r\n  UPDATE public.community_admin_notifications\r\n     SET read_at = v_now\r\n   WHERE read_at IS NULL;\r\n  GET DIAGNOSTICS v_feedback_count = ROW_COUNT;\r\n\r\n  UPDATE public.qy_avatar_requests\r\n     SET admin_seen_at = v_now\r\n   WHERE status = 'pending'\r\n     AND admin_seen_at IS NULL;\r\n  GET DIAGNOSTICS v_avatar_count = ROW_COUNT;\r\n\r\n  RETURN pg_catalog.jsonb_build_object(\r\n    'feedback_marked', v_feedback_count,\r\n    'avatar_requests_seen', v_avatar_count\r\n  );\r\nEND;\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_notify_admin_forum_feedback"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_notify_admin_forum_feedback()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\nbegin\r\n  if new.category not in ('bug', 'suggestion') then\r\n    return new;\r\n  end if;\r\n\r\n  insert into public.community_admin_notifications\r\n    (admin_id, post_id, author_id, category, title)\r\n  select p.id, new.id, new.author_id, new.category, coalesce(new.title, '未命名帖子')\r\n  from public.qy_profiles as p\r\n  where p.role = 'admin';\r\n\r\n  return new;\r\nend;\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_notify_community_comment"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_notify_community_comment()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\ndeclare\r\n  v_post_author uuid;\r\n  v_parent_author uuid;\r\nbegin\r\n  select author_id into v_post_author\r\n  from public.community_posts\r\n  where id = new.post_id;\r\n\r\n  if new.parent_comment_id is not null then\r\n    select author_id into v_parent_author\r\n    from public.community_comments\r\n    where id = new.parent_comment_id\r\n      and post_id = new.post_id;\r\n  end if;\r\n\r\n  if new.parent_comment_id is not null then\r\n    if v_parent_author is not null and v_parent_author <> new.author_id then\r\n      insert into public.community_notifications\r\n        (recipient_id, actor_id, notification_type, post_id, comment_id)\r\n      values\r\n        (v_parent_author, new.author_id, 'reply', new.post_id, new.id);\r\n    end if;\r\n\r\n    if v_post_author is not null\r\n       and v_post_author <> new.author_id\r\n       and v_post_author is distinct from v_parent_author then\r\n      insert into public.community_notifications\r\n        (recipient_id, actor_id, notification_type, post_id, comment_id)\r\n      values\r\n        (v_post_author, new.author_id, 'comment', new.post_id, new.id);\r\n    end if;\r\n  elsif v_post_author is not null and v_post_author <> new.author_id then\r\n    insert into public.community_notifications\r\n      (recipient_id, actor_id, notification_type, post_id, comment_id)\r\n    values\r\n      (v_post_author, new.author_id, 'comment', new.post_id, new.id);\r\n  end if;\r\n\r\n  return new;\r\nend;\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_notify_community_like"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_notify_community_like()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\ndeclare\r\n  v_recipient uuid;\r\nbegin\r\n  select author_id into v_recipient\r\n  from public.community_posts\r\n  where id = new.post_id;\r\n\r\n  if v_recipient is not null and v_recipient <> new.user_id then\r\n    insert into public.community_notifications\r\n      (recipient_id, actor_id, notification_type, post_id)\r\n    values\r\n      (v_recipient, new.user_id, 'like', new.post_id);\r\n  end if;\r\n  return new;\r\nend;\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_review_avatar_request"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_review_avatar_request(p_request_id bigint, p_decision text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\ndeclare\r\n  v_request public.qy_avatar_requests%rowtype;\r\nbegin\r\n  if auth.uid() is null or not exists (\r\n    select 1 from public.qy_profiles p\r\n    where p.id = auth.uid() and p.role = 'admin'\r\n  ) then\r\n    raise exception '仅管理员可以审核头像';\r\n  end if;\r\n\r\n  if p_decision not in ('approved','rejected') then\r\n    raise exception '无效的审核结果';\r\n  end if;\r\n\r\n  select * into v_request\r\n  from public.qy_avatar_requests\r\n  where id = p_request_id and status = 'pending'\r\n  for update;\r\n\r\n  if not found then\r\n    raise exception '申请不存在或已处理';\r\n  end if;\r\n\r\n  update public.qy_avatar_requests\r\n  set status = p_decision,\r\n      reviewed_at = now(),\r\n      reviewed_by = auth.uid()\r\n  where id = p_request_id;\r\n\r\n  if p_decision = 'approved' then\r\n    update public.qy_profiles\r\n    set avatar_url = v_request.avatar_url\r\n    where id = v_request.user_id;\r\n  end if;\r\nend;\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_sync_community_like_count"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_sync_community_like_count()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\nbegin\r\n  if tg_op = 'INSERT' then\r\n    update public.community_posts set like_count = coalesce(like_count, 0) + 1 where id = new.post_id;\r\n    return new;\r\n  elsif tg_op = 'DELETE' then\r\n    update public.community_posts set like_count = greatest(coalesce(like_count, 0) - 1, 0) where id = old.post_id;\r\n    return old;\r\n  end if;\r\n  return null;\r\nend;\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_touch_community_post_activity"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_touch_community_post_activity()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\r\ndeclare\r\n  target_post_id bigint;\r\nbegin\r\n  if tg_op = 'DELETE' then target_post_id := old.post_id; else target_post_id := new.post_id; end if;\r\n  update public.community_posts set last_activity_at = now() where id = target_post_id;\r\n  if tg_op = 'DELETE' then return old; else return new; end if;\r\nend;\r\n$function$\n"",
+            ""security_definer"": true
+        },
+        {
+            ""name"": ""qy_touch_updated_at"",
+            ""definition"": ""CREATE OR REPLACE FUNCTION public.qy_touch_updated_at()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\r\nbegin\r\n  new.updated_at = now();\r\n  return new;\r\nend;\r\n$function$\n"",
+            ""security_definer"": false
+        }
+    ],
+    ""storage_buckets"": [
+        {
+            ""id"": ""feedback-images"",
+            ""name"": ""feedback-images"",
+            ""public"": true,
+            ""file_size_limit"": 5242880
+        },
+        {
+            ""id"": ""community-images"",
+            ""name"": ""community-images"",
+            ""public"": true,
+            ""file_size_limit"": 5242880
+        }
+    ],
+    ""storage_policies"": [
+        {
+            ""roles"": [
+                ""anon"",
+                ""authenticated""
+            ],
+            ""using"": ""(bucket_id = 'community-images'::text)"",
+            ""policy"": ""Anyone can view community images"",
+            ""command"": ""SELECT"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""using"": null,
+            ""policy"": ""Users upload community images to own folder"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""((bucket_id = 'community-images'::text) AND ((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text) AND (NOT qy_is_banned()))""
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""using"": ""((bucket_id = 'community-images'::text) AND (((storage.foldername(name))[1] = (( SELECT auth.uid() AS uid))::text) OR qy_is_admin()))"",
+            ""policy"": ""Users delete own community images or admins"",
+            ""command"": ""DELETE"",
+            ""with_check"": null
+        },
+        {
+            ""roles"": [
+                ""authenticated""
+            ],
+            ""using"": null,
+            ""policy"": ""Authenticated users upload feedback images"",
+            ""command"": ""INSERT"",
+            ""with_check"": ""((bucket_id = 'feedback-images'::text) AND (NOT qy_is_banned()))""
+        }
+    ]
+}"

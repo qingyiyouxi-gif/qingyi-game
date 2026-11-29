@@ -3047,7 +3047,7 @@ function showDetail(gameId) {
 
     if (normalRechargeSections.length) {
       const rechargeBody = `<p class="recharge-intro">${escapeHtml(game.rechargePackages.intro || '礼包信息仅供参考，请以游戏内显示为准。')}</p>${renderRechargeSections(normalRechargeSections)}`;
-      rechargePackagesHtml += `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages('rechargePackagesSource')"><span>💎 充值礼包<small>查看赛季礼包、限购礼包、特权卡、每日提升及累充奖励</small></span><span class="trigger-icon">✦　›</span></button><div id="rechargePackagesSource" class="recharge-source" data-dialog-title="💎 充值礼包">${rechargeBody}</div></div>`;
+      rechargePackagesHtml += `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages('rechargePackagesSource')"><span>${game.id === 'games04' ? '🎁 玩家礼包' : '💎 充值礼包'}<small>${game.id === 'games04' ? '查看永久累充豪礼、新手开荒礼包及直购档位' : '查看赛季礼包、限购礼包、特权卡、每日提升及累充奖励'}</small></span><span class="trigger-icon">✦　›</span></button><div id="rechargePackagesSource" class="recharge-source" data-dialog-title="💎 充值礼包">${rechargeBody}</div></div>`;
     }
 
     if (crownSections.length) {
@@ -3059,14 +3059,18 @@ function showDetail(gameId) {
     if (game.id === 'games03') {
       const crownBody = renderRechargeSections(game.rechargePackages.sections);
       rechargePackagesHtml += `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages('rechargePackagesSource')"><span>👑 冠名规则与奖励<small>查看王者之弈区服冠名条件、申请方式及专属奖励</small></span><span class="trigger-icon">✦　›</span></button><div id="rechargePackagesSource" class="recharge-source" data-dialog-title="👑 冠名规则与奖励">${crownBody}</div></div>`;
-    } else if (!isZJCS && !crownSections.length) {
+    } else if (!isZJCS && !crownSections.length && game.id !== 'games04') {
       const rechargeBody = `<p class="recharge-intro">${escapeHtml(game.rechargePackages.intro || '礼包信息仅供参考，请以游戏内显示为准。')}</p>${renderRechargeSections(normalRechargeSections)}`;
       rechargePackagesHtml += `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages('rechargePackagesSource')"><span>💎 充值礼包<small>查看赛季礼包、限购礼包、特权卡、每日提升及累充奖励</small></span><span class="trigger-icon">✦　›</span></button><div id="rechargePackagesSource" class="recharge-source" data-dialog-title="💎 充值礼包">${rechargeBody}</div></div>`;
     }
   }
 
   // 所有游戏统一展示玩家礼包与冠名规则入口；没有资料时保留空白模板。
-  if (!rechargePackagesHtml.includes('data-dialog-title="💎 玩家礼包"')) {
+  // 充值礼包入口随后会统一改名为“玩家礼包”；若该入口已存在，就不要再追加空白玩家礼包卡片。
+  const hasPlayerGiftEntry = rechargePackagesHtml.includes('data-dialog-title="💎 充值礼包"')
+    || rechargePackagesHtml.includes('data-dialog-title="💎 玩家礼包"')
+    || rechargePackagesHtml.includes('data-dialog-title="🎁 玩家礼包"');
+  if (!hasPlayerGiftEntry) {
     rechargePackagesHtml += `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages('playerGiftSource')"><span>🎁 玩家礼包<small>查看新手礼包、活动礼包及玩家福利</small></span><span class="trigger-icon">✦　›</span></button><div id="playerGiftSource" class="recharge-source" data-dialog-title="🎁 玩家礼包"><div class="empty">暂未提供玩家礼包资料。</div></div></div>`;
   }
   if (!rechargePackagesHtml.includes('data-dialog-title="👑 冠名规则与奖励"')) {

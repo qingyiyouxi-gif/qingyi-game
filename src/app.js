@@ -119,35 +119,57 @@ async function profilePage(){
     $("#profileLogin").onclick=openAuth;
     return;
   }
-  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>个人中心</h2><p>管理你的青衣游戏账号资料</p></div></div><div class="panel profile-panel"><div class="profile-loading">正在读取用户资料…</div></div></section>`;
+  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>个人中心</h2><p>查看你的等级、经验、青衣积分与账号资料</p></div></div><div class="panel profile-panel"><div class="profile-loading">正在读取玩家资料与成长数据…</div></div></section>`;
   const panel=$(".profile-panel");
   try{
-    const {data:profile,error}=await supabase.from("qy_profiles")
-      .select("id,display_name,role,is_banned,created_at,avatar_url")
-      .eq("id",activeSession.user.id).single();
-    if(error)throw error;
+    const uid=activeSession.user.id;
+    const [{data:profile,error:profileError},{data:stats,error:statsError},{data:pointRows,error:pointError},{data:xpRows,error:xpError}]=await Promise.all([
+      supabase.from("qy_profiles").select("id,display_name,role,is_banned,created_at,avatar_url").eq("id",uid).single(),
+      supabase.from("qy_player_stats").select("level,experience,points,lifetime_points_earned").eq("user_id",uid).single(),
+      supabase.from("qy_point_transactions").select("amount,balance_after,transaction_type,description,created_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(5),
+      supabase.from("qy_experience_transactions").select("amount,source_type,description,created_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(5)
+    ]);
+    if(profileError)throw profileError;
+    if(statsError)throw statsError;
+    if(pointError)throw pointError;
+    if(xpError)throw xpError;
     const joined=profile.created_at?new Date(profile.created_at).toLocaleDateString("zh-CN"):"暂无资料";
+    const level=Math.max(1,Number(stats.level)||1);
+    const exp=Math.max(0,Number(stats.experience)||0);
+    const need=level*100;
+    const progress=Math.min(100,Math.floor(exp/need*100));
+    const fmtDate=value=>value?new Date(value).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+    const pointHtml=pointRows.map(x=>`<div class="list-row"><div><strong>${safe(x.description||x.transaction_type||"积分变动")}</strong><small>${safe(fmtDate(x.created_at))} · 变动后余额 ${Number(x.balance_after)||0}</small></div><span class="${Number(x.amount)>=0?"ledger-positive":"ledger-negative"}">${Number(x.amount)>0?"+":""}${Number(x.amount)} 积分</span></div>`).join("")||'<div class="empty">暂时没有积分流水</div>';
+    const xpHtml=xpRows.map(x=>`<div class="list-row"><div><strong>${safe(x.description||x.source_type||"经验获得")}</strong><small>${safe(fmtDate(x.created_at))}</small></div><span class="ledger-positive">+${Number(x.amount)||0} EXP</span></div>`).join("")||'<div class="empty">暂时没有经验流水</div>';
     panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(profile.display_name||"青衣玩家")}</h3><p>${safe(activeSession.user.email||"")}</p><span class="pill">${profile.role==="admin"?"管理员":"普通玩家"}</span></div></div>
+    <section class="player-growth">
+      <div class="player-level-row"><div><small>当前等级</small><strong class="player-level">Lv.${level}</strong></div><div class="player-exp-total"><strong>${exp} / ${need} EXP</strong><small>距离 Lv.${level+1} 还差 ${Math.max(0,need-exp)} EXP</small></div></div>
+      <div class="player-exp-track" role="progressbar" aria-label="升级进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
+      <div class="player-exp-caption">${progress}% 升级进度 · 每升一级所需经验为当前等级 × 100</div>
+      <div class="player-currency-grid"><div><small>青衣积分</small><strong>${Number(stats.points)||0}</strong></div><div><small>累计获得积分</small><strong>${Number(stats.lifetime_points_earned)||0}</strong></div></div>
+    </section>
     <form id="profileForm" class="profile-form"><label>玩家昵称<input id="profileName" maxlength="24" required value="${safe(profile.display_name||"")}" placeholder="请输入昵称"></label><label>注册时间<input value="${safe(joined)}" disabled></label><label>账号状态<input value="${profile.is_banned?"已封禁":"正常"}" disabled></label><button class="primary" type="submit">保存昵称</button><p class="profile-message" id="profileMessage" role="status"></p></form>
-    <div class="profile-note">邮箱地址与账号权限由系统管理，不能在此页面自行修改。</div><div class="profile-actions"><a class="more" href="#checkin">每日签到与奖励 →</a></div>`;
+    <div class="profile-note">邮箱地址与账号权限由系统管理，不能在此页面自行修改。</div>
+    <div class="profile-shortcuts"><a class="more" href="#checkin">每日签到与奖励 →</a><a class="more" href="#community">玩家社区 →</a></div>
+    <section class="profile-ledger"><div class="ledger-heading"><h3>最近经验记录</h3><span>最近 5 条</span></div>${xpHtml}</section>
+    <section class="profile-ledger"><div class="ledger-heading"><h3>最近积分记录</h3><span>最近 5 条</span></div>${pointHtml}</section>`;
     $("#profileForm").addEventListener("submit",async e=>{
       e.preventDefault();
       const name=$("#profileName").value.trim(),msg=$("#profileMessage"),btn=e.currentTarget.querySelector("button");
-      if(!name){msg.textContent="昵称不能为空。";return}
-      btn.disabled=true;msg.textContent="正在保存…";
+      if(!name){msg.textContent="昵称不能为空。";msg.classList.add("error");return}
+      btn.disabled=true;msg.textContent="正在保存…";msg.classList.remove("error");
       try{
-        const {error:updateError}=await supabase.from("qy_profiles").update({display_name:name}).eq("id",activeSession.user.id);
+        const {error:updateError}=await supabase.from("qy_profiles").update({display_name:name}).eq("id",uid);
         if(updateError)throw updateError;
         msg.textContent="昵称已保存。";
         const heading=panel.querySelector(".profile-head h3");if(heading)heading.textContent=name;
-      }catch(err){msg.textContent=err.message||"保存失败，请稍后重试。"}
+      }catch(err){msg.textContent=err.message||"保存失败，请稍后重试。";msg.classList.add("error")}
       finally{btn.disabled=false}
     });
   }catch(err){
-    panel.innerHTML=`<div class="empty"><h3>暂时无法读取个人资料</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请确认 qy_profiles 的 RLS 允许用户读取自己的记录。</p></div>`;
+    panel.innerHTML=`<div class="empty"><h3>暂时无法读取个人中心数据</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请确认 qy_player_stats、qy_point_transactions 与 qy_experience_transactions 已部署，并允许玩家读取自己的记录。</p></div>`;
   }
 }
-
 
 async function checkinPage(){
   if(!activeSession){

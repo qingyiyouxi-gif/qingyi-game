@@ -141,3 +141,22 @@
 .community-comment p{margin:0;line-height:1.7;overflow-wrap:anywhere}
 .danger-text{color:#c44!important}
 @media(max-width:600px){.community-compose,.community-post{padding:14px}.community-login{align-items:flex-start}.community-post-meta span:last-child{margin-left:0}.community-compose-foot{align-items:flex-start}.community-post-actions{gap:6px}}
+
+/* Player growth dashboard */
+.player-growth{margin:22px 0 8px;padding:20px;border:1px solid var(--line,#dbe3ef);border-radius:16px;background:linear-gradient(135deg,#f5f9ff,#fff)}
+.player-level-row{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.player-level-row small,.player-currency-grid small{display:block;color:var(--muted,#64748b);font-size:12px}
+.player-level{display:block;font-size:30px;line-height:1.25;color:var(--blue,#2563eb)}
+.player-exp-total{text-align:right}.player-exp-total strong{display:block;font-size:16px}.player-exp-total small{margin-top:4px}
+.player-exp-track{height:11px;background:#e5edf8;border-radius:99px;overflow:hidden;margin-top:17px}
+.player-exp-track span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3989f4,#70b5ff);transition:width .25s}
+.player-exp-caption{margin-top:7px;color:var(--muted,#64748b);font-size:11px}
+.player-currency-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.player-currency-grid>div{padding:13px;border-radius:12px;background:#fff;border:1px solid var(--line,#e5eaf1)}
+.player-currency-grid strong{display:block;margin-top:3px;font-size:22px}
+.profile-shortcuts{display:flex;gap:18px;flex-wrap:wrap;margin:16px 0 8px}
+.profile-ledger{margin-top:24px}.ledger-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.ledger-heading h3{margin:0;font-size:16px}.ledger-heading span{font-size:11px;color:var(--muted,#64748b)}
+.profile-ledger .list-row>span{font-size:12px;font-weight:750;white-space:nowrap;align-self:center}
+.ledger-positive{color:#16834b}.ledger-negative{color:#dc2626}
+@media(max-width:560px){.player-growth{padding:15px}.player-level{font-size:26px}.player-exp-total strong{font-size:14px}.player-currency-grid strong{font-size:19px}.profile-shortcuts{gap:12px}}

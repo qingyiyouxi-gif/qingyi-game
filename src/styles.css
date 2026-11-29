@@ -205,3 +205,10 @@
 .public-achievement strong{font-size:12px}
 .public-achievement small{font-size:10px;color:var(--muted,#64748b);margin-top:3px}
 @media(max-width:560px){.public-achievement-grid{grid-template-columns:1fr}.mini-featured-badge,.mini-player-rank{margin-top:4px}}
+
+/* Public player activity statistics */
+.public-player-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:17px}
+.public-player-stats>div{padding:12px 8px;text-align:center;border:1px solid var(--line,#e5eaf1);border-radius:11px;background:#fff;min-width:0}
+.public-player-stats strong{display:block;font-size:20px;color:var(--blue,#2563eb)}
+.public-player-stats small{display:block;margin-top:3px;font-size:10px;color:var(--muted,#64748b)}
+@media(max-width:520px){.public-player-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}

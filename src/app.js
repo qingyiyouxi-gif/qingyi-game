@@ -272,7 +272,13 @@ async function publicPlayerPage(userId){
     const levelTitle=level>=50?"青衣宗师":level>=30?"一代名侠":level>=20?"江湖高手":level>=10?"青衣侠客":level>=5?"江湖新秀":"初入江湖";
     panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${data.avatar_url?`<img src="${safe(data.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(data.display_name||"青衣玩家")}</h3><p>公开玩家资料</p><span class="pill">${data.role==="admin"?"管理员":"普通玩家"}</span></div></div>
       <section class="player-growth"><div class="player-level-row"><div><small>玩家等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${Number(data.experience)||0} EXP</strong><small>累计经验</small></div></div>
-      ${data.featured_icon?`<div class="public-featured-badge"><span>${safe(data.featured_icon)}</span><div><strong>${safe(data.featured_title)}</strong><small>玩家展示徽章</small></div></div>`:"<div class='player-rank-hint'>该玩家暂未设置展示徽章。</div>"}</section>
+      ${data.featured_icon?`<div class="public-featured-badge"><span>${safe(data.featured_icon)}</span><div><strong>${safe(data.featured_title)}</strong><small>玩家展示徽章</small></div></div>`:"<div class='player-rank-hint'>该玩家暂未设置展示徽章。</div>"}
+      <div class="public-player-stats">
+        <div><strong>${Number(data.post_count)||0}</strong><small>发布帖子</small></div>
+        <div><strong>${Number(data.comment_count)||0}</strong><small>发表评论</small></div>
+        <div><strong>${Number(data.received_like_count)||0}</strong><small>获得点赞</small></div>
+        <div><strong>${Number(data.checkin_count)||0}</strong><small>签到次数</small></div>
+      </div></section>
       <section class="profile-ledger"><div class="ledger-heading"><h3>已解锁成就</h3><span>${achievements.length} 枚徽章</span></div><div class="public-achievement-grid">${achievements.map(a=>`<div class="public-achievement"><span>${safe(a.icon||"🏅")}</span><div><strong>${safe(a.title)}</strong><small>${safe(a.description||"")}</small></div></div>`).join("")||'<div class="empty">该玩家暂未解锁成就。</div>'}</div></section>
       <div class="profile-shortcuts"><a class="more" href="#community">返回玩家社区 →</a></div>`;
   }catch(err){panel.innerHTML=`<div class="empty"><h3>无法读取玩家资料</h3><p>${safe(err.message||"请稍后重试。")}</p><a href="#community">返回社区</a></div>`}

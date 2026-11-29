@@ -1,0 +1,2 @@
+constraint_name,allowed_values
+community_posts_status_check,"CHECK ((status = ANY (ARRAY['normal'::text, 'in_progress'::text, 'fixed'::text, 'adopted'::text, 'not_adopted'::text])))"

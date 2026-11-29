@@ -160,3 +160,7 @@
 .profile-ledger .list-row>span{font-size:12px;font-weight:750;white-space:nowrap;align-self:center}
 .ledger-positive{color:#16834b}.ledger-negative{color:#dc2626}
 @media(max-width:560px){.player-growth{padding:15px}.player-level{font-size:26px}.player-exp-total strong{font-size:14px}.player-currency-grid strong{font-size:19px}.profile-shortcuts{gap:12px}}
+
+/* Player level title and growth guidance */
+.player-rank-title{display:inline-flex;margin-top:5px;padding:4px 9px;border-radius:999px;background:#e8f1ff;color:#245da8;font-size:12px;font-weight:750}
+.player-rank-hint{margin-top:13px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid var(--line,#e5eaf1);color:var(--muted,#64748b);font-size:12px;line-height:1.6}

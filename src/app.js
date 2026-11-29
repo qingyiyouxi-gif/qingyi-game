@@ -156,7 +156,7 @@ async function profilePage(){
     </section>
     <form id="profileForm" class="profile-form"><label>玩家昵称<input id="profileName" maxlength="24" required value="${safe(profile.display_name||"")}" placeholder="请输入昵称"></label><label>注册时间<input value="${safe(joined)}" disabled></label><label>账号状态<input value="${profile.is_banned?"已封禁":"正常"}" disabled></label><button class="primary" type="submit">保存昵称</button><p class="profile-message" id="profileMessage" role="status"></p></form>
     <div class="profile-note">邮箱地址与账号权限由系统管理，不能在此页面自行修改。</div>
-    <div class="profile-shortcuts"><a class="more" href="#checkin">每日签到与奖励 →</a><a class="more" href="#achievements">我的成就 →</a><a class="more" href="#community">玩家社区 →</a></div>
+    <div class="profile-shortcuts"><a class="more" href="#checkin">每日签到与奖励 →</a><a class="more" href="#achievements">我的成就 →</a><a class="more" href="#messages">我的私信 →</a><a class="more" href="#community">玩家社区 →</a></div>
     <section class="profile-ledger"><div class="ledger-heading"><h3>最近经验记录</h3><span>最近 10 条</span></div>${xpHtml}</section>
     <section class="profile-ledger"><div class="ledger-heading"><h3>最近积分记录</h3><span>最近 10 条</span></div>${pointHtml}</section>`;
     $("#profileForm").addEventListener("submit",async e=>{
@@ -176,6 +176,57 @@ async function profilePage(){
     panel.innerHTML=`<div class="empty"><h3>暂时无法读取个人中心数据</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请确认 qy_player_stats、qy_point_transactions 与 qy_experience_transactions 已部署，并允许玩家读取自己的记录。</p></div>`;
   }
 }
+
+async function messagesPage(otherUserId=null){
+  if(!activeSession){
+    app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后才能使用玩家私信。</p><button class="primary" id="messagesLogin">登录 / 注册</button></div>`;
+    $("#messagesLogin").onclick=openAuth;return;
+  }
+  if(!otherUserId){
+    app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>我的私信</h2><p>与其他青衣玩家进行一对一交流</p></div></div><div class="panel dm-inbox"><div class="profile-loading">正在加载会话…</div></div></section>`;
+    const box=$(".dm-inbox");
+    try{
+      const {data,error}=await supabase.rpc("qy_dm_get_inbox");
+      if(error)throw error;
+      const rows=Array.isArray(data)?data:[];
+      box.innerHTML=rows.length?rows.map(x=>`<a class="dm-thread" href="#messages/${x.other_user_id}"><div class="dm-avatar">${x.avatar_url?`<img src="${safe(x.avatar_url)}" alt="">`:"♙"}</div><div class="dm-thread-main"><div class="dm-thread-top"><strong>${safe(x.display_name||"青衣玩家")}</strong><small>${safe(dmDate(x.last_message_at))}</small></div><p>${safe(x.last_message||"")}</p></div>${Number(x.unread_count)>0?`<span class="dm-unread">${Number(x.unread_count)}</span>`:""}</a>`).join(""):'<div class="empty">还没有私信会话。进入其他玩家主页，点击「发私信」即可开始交流。</div>';
+    }catch(err){box.innerHTML=`<div class="empty">私信列表加载失败：${safe(err.message||"请稍后重试")}</div>`}
+    return;
+  }
+  if(otherUserId===activeSession.user.id){location.hash="messages";return}
+  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>玩家私信</h2><p><a href="#messages">← 返回收件箱</a></p></div></div><div class="panel dm-chat"><div class="profile-loading">正在打开会话…</div></div></section>`;
+  const box=$(".dm-chat");
+  try{
+    const [{data:profile,error:profileError},{data:messages,error:messagesError},{data:blockInfo,error:blockError}]=await Promise.all([
+      supabase.rpc("qy_get_dm_peer",{p_other_user_id:otherUserId}),
+      supabase.rpc("qy_dm_get_messages",{p_other_user_id:otherUserId}),
+      supabase.rpc("qy_dm_get_block_status",{p_other_user_id:otherUserId})
+    ]);
+    if(profileError)throw profileError;if(messagesError)throw messagesError;if(blockError)throw blockError;
+    if(!profile)throw new Error("找不到该玩家。");
+    const rows=Array.isArray(messages)?messages:[];
+    const blocked=!!blockInfo?.i_blocked,blockedBy=!!blockInfo?.blocked_by;
+    const renderMessages=items=>items.map(m=>`<div class="dm-message ${m.sender_id===activeSession.user.id?"mine":"theirs"}"><div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession.user.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${m.id}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
+    box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="">`:"♙"}</div><div><strong>${safe(profile.display_name||"青衣玩家")}</strong><small>一对一私信</small></div><button class="ghost" id="dmBlockBtn">${blocked?"取消屏蔽":"屏蔽玩家"}</button></div>
+      <div class="dm-messages" id="dmMessages">${renderMessages(rows)}</div>
+      ${blockedBy?'<div class="dm-block-note">你已被对方屏蔽，无法发送消息。</div>':blocked?'<div class="dm-block-note">你已屏蔽该玩家，取消屏蔽后才能继续发送消息。</div>':`<form id="dmSendForm" class="dm-send-form"><textarea id="dmMessageText" maxlength="4000" rows="3" required placeholder="输入私信内容…"></textarea><div><small>请勿发送个人敏感信息或骚扰内容。</small><button class="primary" type="submit">发送</button></div><p id="dmSendStatus" class="profile-message" role="status"></p></form>`}`;
+    const msgBox=$("#dmMessages");if(msgBox)msgBox.scrollTop=msgBox.scrollHeight;
+    box.querySelectorAll("[data-dm-delete]").forEach(btn=>btn.addEventListener("click",async()=>{
+      if(!confirm("确定从自己的会话中删除这条消息吗？"))return;
+      try{const {error}=await supabase.rpc("qy_dm_delete_message",{p_message_id:Number(btn.dataset.dmDelete)});if(error)throw error;await messagesPage(otherUserId)}catch(err){toast(err.message||"删除失败")}
+    }));
+    $("#dmBlockBtn")?.addEventListener("click",async()=>{
+      try{const {error}=await supabase.rpc(blocked?"qy_dm_unblock_user":"qy_dm_block_user",{p_other_user_id:otherUserId});if(error)throw error;toast(blocked?"已取消屏蔽":"已屏蔽该玩家");await messagesPage(otherUserId)}catch(err){toast(err.message||"操作失败")}
+    });
+    $("#dmSendForm")?.addEventListener("submit",async e=>{
+      e.preventDefault();const button=e.currentTarget.querySelector("button"),input=$("#dmMessageText"),status=$("#dmSendStatus"),content=input.value.trim();
+      if(!content)return;button.disabled=true;status.textContent="正在发送…";
+      try{const {error}=await supabase.rpc("qy_dm_send_message",{p_recipient_id:otherUserId,p_content:content});if(error)throw error;await messagesPage(otherUserId)}
+      catch(err){status.textContent=err.message||"发送失败";status.classList.add("error");button.disabled=false}
+    });
+  }catch(err){box.innerHTML=`<div class="empty">无法打开私信：${safe(err.message||"请稍后重试")}</div>`}
+}
+function dmDate(value){return value?new Date(value).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):""}
 
 async function achievementsPage(){
   if(!activeSession){
@@ -293,7 +344,7 @@ async function publicPlayerPage(userId){
           <a href="#player-followers/${userId}"><strong>${Number(followInfo.follower_count)||0}</strong><small>粉丝</small></a>
           <a href="#player-following/${userId}"><strong>${Number(followInfo.following_count)||0}</strong><small>关注</small></a>
         </div>
-        ${!isSelf?`<button class="${followInfo.is_following?"ghost":"primary"}" id="playerFollowBtn">${followInfo.is_following?"已关注":"＋ 关注"}</button>`:""}
+        ${!isSelf?`<div class="public-player-actions"><button class="${followInfo.is_following?"ghost":"primary"}" id="playerFollowBtn">${followInfo.is_following?"已关注":"＋ 关注"}</button><button class="ghost" id="playerMessageBtn">发私信</button></div>`:""}
       </div>
       <div class="public-player-stats">
         <div><strong>${Number(data.post_count)||0}</strong><small>发布帖子</small></div>
@@ -304,6 +355,7 @@ async function publicPlayerPage(userId){
       <section class="profile-ledger"><div class="ledger-heading"><h3>已解锁成就</h3><span>${achievements.length} 枚徽章</span></div><div class="public-achievement-grid">${achievements.map(a=>`<div class="public-achievement"><span>${safe(a.icon||"🏅")}</span><div><strong>${safe(a.title)}</strong><small>${safe(a.description||"")}</small></div></div>`).join("")||'<div class="empty">该玩家暂未解锁成就。</div>'}</div></section>
       <div class="profile-shortcuts"><a class="more" href="#community">返回玩家社区 →</a></div>`;
     $("#playerFollowBtn")?.addEventListener("click",()=>togglePlayerFollow(userId,followInfo.is_following));
+    $("#playerMessageBtn")?.addEventListener("click",()=>{if(!activeSession){openAuth();return}location.hash="messages/"+userId});
   }catch(err){panel.innerHTML=`<div class="empty"><h3>无法读取玩家资料</h3><p>${safe(err.message||"请稍后重试。")}</p><a href="#community">返回社区</a></div>`}
 }
 
@@ -499,6 +551,7 @@ function route(){
   else if(page==="player"&&id)publicPlayerPage(id);
   else if(page==="player-followers"&&id)playerFollowListPage(id,"followers");
   else if(page==="player-following"&&id)playerFollowListPage(id,"following");
+  else if(page==="messages")messagesPage(id||null);
   else if(page==="checkin")checkinPage();
   else if(page==="games")gamesPage();
   else if(page==="game"&&id)detail(id);

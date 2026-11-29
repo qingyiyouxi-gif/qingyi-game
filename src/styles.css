@@ -227,3 +227,28 @@
 .follow-user-row small{margin-top:3px;color:var(--muted,#64748b);font-size:11px}
 .follow-user-row>span{font-size:11px;color:var(--blue,#2563eb)}
 @media(max-width:520px){.public-follow-row{align-items:flex-start;flex-direction:column}.community-toolbar-actions{flex-wrap:wrap}}
+
+/* Private messaging */
+.public-player-actions{display:flex;gap:8px;flex-wrap:wrap}
+.dm-inbox,.dm-chat{padding:0;overflow:hidden}
+.dm-thread{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line,#e5eaf1);text-decoration:none;color:inherit}
+.dm-thread:hover,.follow-user-row:hover{background:#f7faff}
+.dm-avatar{width:44px;height:44px;flex:0 0 44px;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#edf4ff;color:#2563eb;font-size:20px}
+.dm-avatar img{width:100%;height:100%;object-fit:cover}
+.dm-thread-main{flex:1;min-width:0}
+.dm-thread-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.dm-thread-top strong{font-size:13px}.dm-thread-top small,.dm-thread-main p{font-size:11px;color:var(--muted,#64748b)}
+.dm-thread-main p{margin:5px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dm-unread{min-width:21px;height:21px;padding:0 6px;border-radius:99px;background:#2563eb;color:white;display:grid;place-items:center;font-size:11px}
+.dm-chat-head{display:flex;align-items:center;gap:11px;padding:14px 16px;border-bottom:1px solid var(--line,#e5eaf1)}
+.dm-chat-head>div:nth-child(2){flex:1}.dm-chat-head strong,.dm-chat-head small{display:block}.dm-chat-head small{font-size:11px;color:var(--muted,#64748b);margin-top:3px}
+.dm-messages{height:min(55vh,560px);min-height:240px;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px;background:#f7faff}
+.dm-message{max-width:82%;display:flex;flex-direction:column;gap:4px;position:relative}
+.dm-message.mine{align-self:flex-end;align-items:flex-end}.dm-message.theirs{align-self:flex-start;align-items:flex-start}
+.dm-bubble{padding:10px 13px;border-radius:14px;background:#fff;border:1px solid var(--line,#e5eaf1);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.dm-message.mine .dm-bubble{background:#eaf3ff;border-color:#d7e8ff}
+.dm-message>small{font-size:10px;color:var(--muted,#64748b)}
+.dm-delete{border:0;background:none;color:#dc2626;font-size:10px;cursor:pointer;padding:2px 4px}
+.dm-send-form{padding:14px 16px}.dm-send-form textarea{width:100%;resize:vertical;min-height:72px}.dm-send-form>div{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}.dm-send-form small{font-size:10px;color:var(--muted,#64748b)}
+.dm-block-note{padding:14px;text-align:center;color:#b45309;background:#fffbeb;font-size:12px}
+@media(max-width:560px){.public-player-actions{width:100%}.dm-thread{padding:12px}.dm-messages{height:55vh}.dm-message{max-width:92%}.dm-chat-head{flex-wrap:wrap}}

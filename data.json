@@ -996,6 +996,17 @@
       "adminUrl": "https://gs.2027game.ru/admin",
       "announcements": [
         {
+          "date": "2026-11-29",
+          "publishTime": "15:49",
+          "category": "公告",
+          "title": "问剑长生3.0公告",
+          "content": "",
+          "bannerImages": [
+            "images/wjcs_player_promotion_announcement.png"
+          ],
+          "imageOnly": true
+        },
+        {
           "date": "2026-11-28",
           "category": "公告",
           "title": "【问剑长生3.0】进入游戏异常问题",
@@ -1037,7 +1048,7 @@
         "iOS"
       ],
       "language": "中文",
-      "updatedAt": "2026-11-28",
+      "updatedAt": "2026-11-29",
       "statusLabel": "内测中",
       "redeemCodes": [
         {
@@ -1371,6 +1382,43 @@
           "source": "内测兑换码"
         }
       ]
+    },
+    {
+      "id": "games14",
+      "name": "剑灵革命（24职业国际服）",
+      "avatar": "images/jianling_revolution_banner.png",
+      "type": "东方武侠动作 / MMORPG",
+      "score": 0,
+      "status": "preparing",
+      "description": "《剑灵：革命》是一款以东方武侠世界为背景的 3D 动作 MMORPG 手游，采用虚幻4引擎打造高画质开放世界，融合自由轻功、经典职业、连招战斗与大型阵营对抗。",
+      "isBest": false,
+      "longDescription": "**《剑灵：革命》（Blade & Soul Revolution）** 是改编自经典 PC 网游《剑灵》的 3D 东方武侠动作 MMORPG 手游。游戏依托虚幻4引擎打造全 3D 高画质开放世界，高度继承端游标志性的电影级过场动画与剧情主线。玩家将扮演洪门幸存弟子，踏上向“秦熙妍”复仇的江湖之路。\n\n**核心特色与玩法**\n\n- **自由轻功与全图探索：** 可施展疾行、飞檐走壁与水上漂，在东方奇幻大地图中自由穿梭。\n- **多元职业与连招动作：** 保留人、龙、灵、天四大种族，涵盖剑士、拳师、力士、气功师等经典职业及手游原创职业；本服标注为24职业国际服。\n- **大型阵营势力对抗：** 围绕“武林盟”与“浑天教”两大阵营展开势力战与占领战，资料介绍支持最高500人同屏实时激战。\n- **深度社交与副本挑战：** 包含个人比武场 PvP、4人/16人团队副本及门派系统。\n\n游戏当前状态：准备中。下载、注册链接及玩家商城入口待补充。",
+      "serverSchedule": [],
+      "redeemCode": "",
+      "downloadUrl": "",
+      "registerUrl": "",
+      "shopUrl": "",
+      "adminUrl": "http://47.117.182.109:8441/channelsite/",
+      "announcements": [
+        {
+          "date": "2026-11-29",
+          "publishTime": "15:36",
+          "category": "游戏上新",
+          "title": "青衣游戏｜剑灵革命（24职业国际服）即将上架",
+          "content": "⚔️ 江湖新篇，即将开启！\n\n青衣游戏新增《剑灵：革命》（24职业国际服）。游戏以东方武侠世界为背景，采用虚幻4引擎打造 3D 高画质开放世界，带来经典剧情、自由轻功与畅快连招体验。\n\n✨ **游戏特色**\n\n• **自由轻功：** 疾行、飞檐走壁、水上漂，探索广阔江湖。\n• **24职业国际服：** 多种职业与战斗流派，体验不同技能连招。\n• **阵营对抗：** 武林盟与浑天教两大阵营展开大型势力战。\n• **多人副本：** 支持多人协作挑战，体验团队战斗乐趣。\n\n📌 **游戏资料**\n\n语言：中文\n地区：中国\n平台：待补充\n上架时间：11月29日（具体开放状态以本站后续更新为准）\n当前状态：准备中\n\n游戏下载、注册链接及玩家商城入口暂未开放，待资料确认后补充。敬请关注青衣游戏后续公告！",
+          "bannerImages": [
+            "images/jianling_revolution_banner.png"
+          ]
+        }
+      ],
+      "region": "中国",
+      "platforms": [
+        "待补充"
+      ],
+      "language": "中文",
+      "updatedAt": "2026-11-29",
+      "statusLabel": "准备中",
+      "redeemCodes": []
     }
   ],
   "announcements": [

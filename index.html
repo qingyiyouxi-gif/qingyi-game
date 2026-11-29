@@ -1530,15 +1530,17 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .announcement-media-stack { display:block; margin:14px 0 16px; overflow:hidden; border-radius:15px; border:1px solid rgba(145,190,255,.24); box-shadow:0 12px 32px rgba(0,0,0,.22); background:#0b1930; }
-  .announcement-banner { display:block; width:100%; height:clamp(145px, 24vw, 260px); object-fit:cover; object-position:center 55%; }
+  .announcement-media-stack { display:block; margin:14px 0 16px; height:220px; overflow:hidden; border-radius:15px; border:1px solid rgba(145,190,255,.24); box-shadow:0 12px 32px rgba(0,0,0,.22); background:#0b1930; }
+  .announcement-banner { display:block; width:100%; height:220px; object-fit:cover; object-position:center; }
+  .announcement-media-stack.image-only { height:auto; overflow:visible; border:0; border-radius:0; box-shadow:none; background:transparent; }
+  .announcement-banner.image-only { height:auto; max-height:none; object-fit:contain; }
   .announcement-rich-content { padding:16px 18px; border:1px solid rgba(111,151,255,.18); border-radius:14px; background:linear-gradient(145deg,rgba(28,43,75,.62),rgba(17,27,51,.72)); }
   .announcement-code-panel { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:14px 0 4px; padding:14px 16px; border:1px solid rgba(255,190,92,.42); border-radius:12px; background:linear-gradient(110deg,rgba(105,67,28,.28),rgba(54,42,67,.36)); }
   .announcement-code-label { color:#ffdc9a; font-size:13px; font-weight:750; }
   .announcement-code-value { color:#fff0c8; font-size:22px; font-weight:900; letter-spacing:3px; }
   .announcement-copy-code { border:1px solid rgba(255,205,125,.58); border-radius:9px; padding:8px 14px; color:#fff0c8; background:rgba(160,105,36,.25); font:inherit; font-weight:800; cursor:pointer; white-space:nowrap; }
   .announcement-copy-code:hover { background:rgba(190,130,48,.38); border-color:#ffd58b; }
-  @media (max-width:600px) { .announcement-media-stack { margin:12px 0 14px; border-radius:11px; } .announcement-banner { height:150px; } .announcement-rich-content { padding:13px; } .announcement-code-panel { padding:12px; } .announcement-code-value { font-size:20px; } }
+  @media (max-width:600px) { .announcement-media-stack { height:180px; margin:12px 0 14px; border-radius:11px; } .announcement-banner { height:180px; } .announcement-media-stack.image-only { height:auto; } .announcement-banner.image-only { height:auto; } .announcement-rich-content { padding:13px; } .announcement-code-panel { padding:12px; } .announcement-code-value { font-size:20px; } }
   .announcement-source {
     margin-top: 9px;
     color: #9eafca;
@@ -4542,6 +4544,7 @@ function collectAllAnnouncements() {
         content: item.content || "",
         source: item.source || "",
         bannerImages: Array.isArray(item.bannerImages) ? item.bannerImages : [],
+        imageOnly: item.imageOnly === true,
         redeemCodes: Array.isArray(item.redeemCodes) ? item.redeemCodes : [],
         category,
         pinned: item.pinned === true,
@@ -4703,11 +4706,11 @@ function renderAnnouncements() {
             <span>所属游戏：${escapeHtml(item.gameName)}</span>
             <span>分类：${escapeHtml(item.category)}</span>
           </div>
-          ${Array.isArray(item.bannerImages) && item.bannerImages.length ? `<div class="announcement-media-stack">${item.bannerImages.map(src => {const safeSrc=qySafeHttpUrl(src);return safeSrc?`<img class="announcement-banner" src="${escapeHtml(safeSrc)}" alt="${escapeHtml(item.title)}宣传图" loading="lazy">`:''}).join("")}</div>` : ""}
-          <div class="announcement-rich-content">
-            <div class="announcement-content">${escapeHtml(item.content).replace(/\n/g, "<br>")}</div>
+          ${Array.isArray(item.bannerImages) && item.bannerImages.length ? `<div class="announcement-media-stack${item.imageOnly ? " image-only" : ""}">${item.bannerImages.map(src => {const safeSrc=qySafeHttpUrl(src);return safeSrc?`<img class="announcement-banner${item.imageOnly ? " image-only" : ""}" src="${escapeHtml(safeSrc)}" alt="${escapeHtml(item.title)}宣传图" loading="lazy">`:'' }).join("")}</div>` : ""}
+          ${(item.content || (Array.isArray(item.redeemCodes) && item.redeemCodes.length)) ? `<div class="announcement-rich-content">
+            ${item.content ? `<div class="announcement-content">${escapeHtml(item.content).replace(/\\n/g, "<br>")}</div>` : ""}
             ${Array.isArray(item.redeemCodes) && item.redeemCodes.length ? item.redeemCodes.map(code => `<div class="announcement-code-panel"><div><div class="announcement-code-label">🎁 活动兑换码</div><div class="announcement-code-value">${escapeHtml(code)}</div></div><button type="button" class="announcement-copy-code" data-code="${escapeHtml(code)}">复制兑换码</button></div>`).join("") : ""}
-          </div>
+          </div>` : ""}
           ${item.source ? `<div class="announcement-source">来源：${escapeHtml(item.source)}</div>` : ""}
         </div>
       `).join("")

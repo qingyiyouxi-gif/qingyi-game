@@ -91,3 +91,21 @@
 .profile-message{min-height:1.4em;margin:0;color:#16834b}
 .profile-note{margin-top:20px;color:var(--muted,#64748b);font-size:.88rem}
 @media(max-width:640px){.profile-page{padding:14px 0 90px}.profile-panel{padding:18px}.profile-head{align-items:flex-start}}
+
+
+.checkin-panel{padding:22px}
+.checkin-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.checkin-stats>div{background:var(--surface-2,#f3f6fb);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.checkin-stats small,.checkin-callout small{color:var(--muted,#64748b);font-size:12px}
+.checkin-stats strong{font-size:22px;color:var(--text,#172033)}
+.checkin-callout{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px;border:1px solid var(--line,#dbe3ef);border-radius:16px;margin-bottom:16px}
+.checkin-callout h2{margin:5px 0;font-size:28px}
+.checkin-callout p{margin:5px 0 0;color:var(--muted,#64748b);font-size:13px;line-height:1.6}
+.checkin-reward{display:flex;flex-direction:column;gap:8px;white-space:nowrap;color:var(--primary,#2563eb)}
+.checkin-button{width:100%;min-height:48px;font-size:16px}
+.checkin-button:disabled{opacity:.65;cursor:not-allowed}
+.checkin-history-title{margin:24px 0 10px}
+.checkin-history .list-row{gap:10px}
+.checkin-history .list-row>span{font-size:12px;white-space:nowrap;color:var(--muted,#64748b)}
+.profile-actions{margin-top:16px}
+@media(max-width:560px){.checkin-panel{padding:15px}.checkin-stats{gap:7px}.checkin-stats>div{padding:10px}.checkin-stats strong{font-size:18px}.checkin-callout{align-items:flex-start;flex-direction:column}.checkin-reward{flex-direction:row;gap:14px}}

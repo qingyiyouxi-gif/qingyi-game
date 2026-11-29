@@ -129,7 +129,7 @@ async function profilePage(){
     const joined=profile.created_at?new Date(profile.created_at).toLocaleDateString("zh-CN"):"暂无资料";
     panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(profile.display_name||"青衣玩家")}</h3><p>${safe(activeSession.user.email||"")}</p><span class="pill">${profile.role==="admin"?"管理员":"普通玩家"}</span></div></div>
     <form id="profileForm" class="profile-form"><label>玩家昵称<input id="profileName" maxlength="24" required value="${safe(profile.display_name||"")}" placeholder="请输入昵称"></label><label>注册时间<input value="${safe(joined)}" disabled></label><label>账号状态<input value="${profile.is_banned?"已封禁":"正常"}" disabled></label><button class="primary" type="submit">保存昵称</button><p class="profile-message" id="profileMessage" role="status"></p></form>
-    <div class="profile-note">邮箱地址与账号权限由系统管理，不能在此页面自行修改。</div>`;
+    <div class="profile-note">邮箱地址与账号权限由系统管理，不能在此页面自行修改。</div><div class="profile-actions"><a class="more" href="#checkin">每日签到与奖励 →</a></div>`;
     $("#profileForm").addEventListener("submit",async e=>{
       e.preventDefault();
       const name=$("#profileName").value.trim(),msg=$("#profileMessage"),btn=e.currentTarget.querySelector("button");
@@ -148,9 +148,55 @@ async function profilePage(){
   }
 }
 
+
+async function checkinPage(){
+  if(!activeSession){
+    app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后即可参与每日签到。</p><button class="primary" id="checkinLogin">登录 / 注册</button></div>`;
+    $("#checkinLogin").onclick=openAuth; return;
+  }
+  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>每日签到</h2><p>坚持签到，积累经验与青衣积分</p></div></div>
+    <div class="panel checkin-panel"><div class="profile-loading">正在读取签到信息…</div></div></section>`;
+  const panel=$(".checkin-panel");
+  try{
+    const uid=activeSession.user.id;
+    const [{data:stats,error:statsError},{data:history,error:historyError}]=await Promise.all([
+      supabase.from("qy_player_stats").select("level,experience,points").eq("user_id",uid).single(),
+      supabase.from("qy_daily_checkins").select("checkin_date,streak_day,experience_awarded,points_awarded,milestone_number").eq("user_id",uid).order("checkin_date",{ascending:false}).limit(35)
+    ]);
+    if(statsError)throw statsError;if(historyError)throw historyError;
+    const today=dateKey();
+    const done=history.some(x=>x.checkin_date===today);
+    const last=history[0];
+    const streak=last&&last.checkin_date===today?last.streak_day:last&&last.checkin_date===dateKeyOffset(-1)?Math.min(last.streak_day+1,30):0;
+    const rows=history.map(x=>`<div class="list-row"><div><strong>${safe(x.checkin_date)} ${x.milestone_number?"· 30天里程碑":""}</strong><small>连续第 ${x.streak_day} 天</small></div><span>+${x.experience_awarded} EXP · +${x.points_awarded} 积分</span></div>`).join("")||'<div class="empty">还没有签到记录</div>';
+    panel.innerHTML=`<div class="checkin-stats"><div><small>当前等级</small><strong>Lv.${stats.level}</strong></div><div><small>经验值</small><strong>${stats.experience}</strong></div><div><small>青衣积分</small><strong>${stats.points}</strong></div></div>
+      <div class="checkin-callout"><div><small>连续签到</small><h2>${streak} 天</h2><p>第7天起每日2倍奖励；每连续满30天额外获得100经验和50积分。</p></div><div class="checkin-reward"><strong>+10 EXP</strong><strong>+5 积分</strong></div></div>
+      <button class="primary checkin-button" id="claimCheckin" ${done?"disabled":""}>${done?"今日已签到":"立即签到"}</button>
+      <p class="profile-message" id="checkinMessage" role="status">${done?"今天已经完成签到，明天再来吧。":""}</p>
+      <h3 class="checkin-history-title">最近签到记录</h3><div class="checkin-history">${rows}</div>`;
+    $("#claimCheckin").onclick=async()=>{
+      const btn=$("#claimCheckin"),msg=$("#checkinMessage");btn.disabled=true;btn.textContent="正在签到…";
+      try{
+        const {data:reward,error}=await supabase.rpc("qy_claim_daily_checkin");
+        if(error)throw error;
+        msg.textContent=`签到成功！连续第 ${reward.streak_day} 天，获得 ${reward.experience_awarded} 经验和 ${reward.points_awarded} 积分。${reward.milestone_awarded?"恭喜达成30天连续签到，已包含额外里程碑奖励！":""}`;
+        toast("签到成功");
+        await checkinPage();
+      }catch(err){msg.textContent=err.message||"签到失败，请稍后重试。";btn.disabled=false;btn.textContent="立即签到";}
+    };
+  }catch(err){
+    panel.innerHTML=`<div class="empty"><h3>签到系统尚未启用</h3><p>${safe(err.message||"暂时无法读取签到资料")}</p><p>请先按顺序执行积分基础与每日签到两份 SQL migration。</p></div>`;
+  }
+}
+function dateKeyOffset(offset){
+  const d=new Date();d.setDate(d.getDate()+offset);
+  return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
+}
+
 function route(){
   const [page,id]=location.hash.slice(1).split("/");
   if(page==="profile")profilePage();
+  else if(page==="checkin")checkinPage();
   else if(page==="games")gamesPage();
   else if(page==="game"&&id)detail(id);
   else if(page==="announcements"&&id!==undefined)announcementDetail(id);

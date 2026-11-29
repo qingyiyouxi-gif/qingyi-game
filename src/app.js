@@ -123,16 +123,19 @@ async function profilePage(){
   const panel=$(".profile-panel");
   try{
     const uid=activeSession.user.id;
-    const [{data:profile,error:profileError},{data:stats,error:statsError},{data:pointRows,error:pointError},{data:xpRows,error:xpError}]=await Promise.all([
+    const [{data:profile,error:profileError},{data:stats,error:statsError},{data:pointRows,error:pointError},{data:xpRows,error:xpError},{data:featuredBadge,error:featuredError}]=await Promise.all([
       supabase.from("qy_profiles").select("id,display_name,role,is_banned,created_at,avatar_url").eq("id",uid).single(),
       supabase.from("qy_player_stats").select("level,experience,points,lifetime_points_earned").eq("user_id",uid).single(),
       supabase.from("qy_point_transactions").select("amount,balance_after,transaction_type,description,created_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(10),
-      supabase.from("qy_experience_transactions").select("amount,source_type,description,created_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(10)
+      supabase.from("qy_experience_transactions").select("amount,source_type,description,created_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(10),
+      supabase.rpc("qy_get_my_featured_achievement")
     ]);
     if(profileError)throw profileError;
     if(statsError)throw statsError;
     if(pointError)throw pointError;
     if(xpError)throw xpError;
+    if(featuredError)throw featuredError;
+    const featured=featuredBadge||null;
     const joined=profile.created_at?new Date(profile.created_at).toLocaleDateString("zh-CN"):"暂无资料";
     const level=Math.max(1,Number(stats.level)||1);
     const exp=Math.max(0,Number(stats.experience)||0);
@@ -143,7 +146,7 @@ async function profilePage(){
     const fmtDate=value=>value?new Date(value).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
     const pointHtml=pointRows.map(x=>`<div class="list-row"><div><strong>${safe(x.description||x.transaction_type||"积分变动")}</strong><small>${safe(fmtDate(x.created_at))} · 变动后余额 ${Number(x.balance_after)||0}</small></div><span class="${Number(x.amount)>=0?"ledger-positive":"ledger-negative"}">${Number(x.amount)>0?"+":""}${Number(x.amount)} 积分</span></div>`).join("")||'<div class="empty">暂时没有积分流水</div>';
     const xpHtml=xpRows.map(x=>`<div class="list-row"><div><strong>${safe(x.description||x.source_type||"经验获得")}</strong><small>${safe(fmtDate(x.created_at))}</small></div><span class="ledger-positive">+${Number(x.amount)||0} EXP</span></div>`).join("")||'<div class="empty">暂时没有经验流水</div>';
-    panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(profile.display_name||"青衣玩家")}</h3><p>${safe(activeSession.user.email||"")}</p><span class="pill">${profile.role==="admin"?"管理员":"普通玩家"}</span></div></div>
+    panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(profile.display_name||"青衣玩家")}</h3><p>${safe(activeSession.user.email||"")}</p><span class="pill">${profile.role==="admin"?"管理员":"普通玩家"}</span>${featured?`<span class="featured-badge">${safe(featured.icon)} ${safe(featured.title)} · 展示徽章</span>`:""}</div></div>
     <section class="player-growth">
       <div class="player-level-row"><div><small>当前等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${exp} / ${need} EXP</strong><small>距离 Lv.${level+1} 还差 ${Math.max(0,need-exp)} EXP</small></div></div>
       <div class="player-rank-hint">${level>=50?"恭喜！你已达到当前最高称号。":`下一称号：${nextTitle} · 继续参与签到与社区互动，积累经验提升等级。`}</div>
@@ -183,17 +186,30 @@ async function achievementsPage(){
   app.innerHTML=`<section class="profile-page achievements-page"><div class="section-head"><div><h2>我的成就</h2><p>通过签到、社区参与和等级成长，逐步收集青衣徽章</p></div></div><div class="panel achievements-panel"><div class="profile-loading">正在核对成就进度…</div></div></section>`;
   const panel=$(".achievements-panel");
   try{
-    const {data,error}=await supabase.rpc("qy_refresh_my_achievements");
+    const [{data,error},{data:featured,error:featuredError}]=await Promise.all([
+      supabase.rpc("qy_refresh_my_achievements"),
+      supabase.rpc("qy_get_my_featured_achievement")
+    ]);
     if(error)throw error;
+    if(featuredError)throw featuredError;
     const rows=Array.isArray(data)?data:[];
     const unlocked=rows.filter(x=>x.unlocked_at).length;
     const cards=rows.map(x=>`<article class="achievement-card ${x.unlocked_at?"is-unlocked":"is-locked"}">
       <div class="achievement-icon" aria-hidden="true">${safe(x.icon||"🏅")}</div>
-      <div class="achievement-copy"><div class="achievement-title-row"><h3>${safe(x.title)}</h3><span class="achievement-state">${x.unlocked_at?"已解锁":"未解锁"}</span></div><p>${safe(x.description||"完成指定目标即可解锁")}</p><small>${x.unlocked_at?`解锁时间：${safe(new Date(x.unlocked_at).toLocaleDateString("zh-CN"))}`:"继续参与游戏社区，达成目标后自动解锁"}</small></div>
+      <div class="achievement-copy"><div class="achievement-title-row"><h3>${safe(x.title)}</h3><span class="achievement-state">${x.unlocked_at?"已解锁":"未解锁"}</span></div><p>${safe(x.description||"完成指定目标即可解锁")}</p><small>${x.unlocked_at?`解锁时间：${safe(new Date(x.unlocked_at).toLocaleDateString("zh-CN"))}`:"继续参与游戏社区，达成目标后自动解锁"}</small>${x.unlocked_at?`<button class="ghost achievement-feature-btn" data-feature-achievement="${safe(x.achievement_key)}">${featured?.achievement_key===x.achievement_key?"取消展示":"设为展示徽章"}</button>`:""}</div>
     </article>`).join("");
     panel.innerHTML=`<div class="achievement-summary"><div><strong>${unlocked} / ${rows.length}</strong><small>已解锁成就</small></div><div class="achievement-summary-track"><span style="width:${rows.length?Math.round(unlocked/rows.length*100):0}%"></span></div><small>${rows.length?Math.round(unlocked/rows.length*100):0}% 收集进度</small></div>
     <div class="achievement-grid">${cards||'<div class="empty">暂时没有可展示的成就。</div>'}</div>
-    <p class="achievement-footnote">成就会根据你的签到、发帖、评论、帖子获赞和玩家等级自动核对。解锁成就目前只记录徽章，不会额外发放经验或积分。</p>`;
+    <p class="achievement-footnote">成就会根据你的签到、发帖、评论、帖子获赞和玩家等级自动核对。解锁成就目前只记录徽章，不会额外发放经验或积分。你可以选择一个已解锁的徽章展示在个人资料和社区帖子旁边。</p>`;
+    panel.querySelectorAll("[data-feature-achievement]").forEach(btn=>btn.addEventListener("click",async()=>{
+      btn.disabled=true;
+      try{
+        const key=btn.dataset.featureAchievement;
+        const {error:setError}=await supabase.rpc("qy_set_featured_achievement",{p_achievement_key:featured?.achievement_key===key?null:key});
+        if(setError)throw setError;
+        await achievementsPage();
+      }catch(err){toast(err.message||"设置展示徽章失败");btn.disabled=false}
+    }));
   }catch(err){
     panel.innerHTML=`<div class="empty"><h3>暂时无法读取成就</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请先在 Supabase SQL Editor 执行本版本附带的成就迁移脚本，然后刷新页面。</p></div>`;
   }
@@ -244,6 +260,24 @@ function dateKeyOffset(offset){
 }
 
 
+async function publicPlayerPage(userId){
+  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>玩家资料</h2><p>公开玩家资料</p></div></div><div class="panel public-player-panel"><div class="profile-loading">正在加载玩家资料…</div></div></section>`;
+  const panel=$(".public-player-panel");
+  try{
+    const {data,error}=await supabase.rpc("qy_get_public_player_profile",{p_user_id:userId});
+    if(error)throw error;
+    if(!data)throw new Error("找不到该玩家，或该资料暂不可用。");
+    const level=Math.max(1,Number(data.level)||1);
+    const achievements=Array.isArray(data.achievements)?data.achievements:[];
+    const levelTitle=level>=50?"青衣宗师":level>=30?"一代名侠":level>=20?"江湖高手":level>=10?"青衣侠客":level>=5?"江湖新秀":"初入江湖";
+    panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${data.avatar_url?`<img src="${safe(data.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(data.display_name||"青衣玩家")}</h3><p>公开玩家资料</p><span class="pill">${data.role==="admin"?"管理员":"普通玩家"}</span></div></div>
+      <section class="player-growth"><div class="player-level-row"><div><small>玩家等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${Number(data.experience)||0} EXP</strong><small>累计经验</small></div></div>
+      ${data.featured_icon?`<div class="public-featured-badge"><span>${safe(data.featured_icon)}</span><div><strong>${safe(data.featured_title)}</strong><small>玩家展示徽章</small></div></div>`:"<div class='player-rank-hint'>该玩家暂未设置展示徽章。</div>"}</section>
+      <section class="profile-ledger"><div class="ledger-heading"><h3>已解锁成就</h3><span>${achievements.length} 枚徽章</span></div><div class="public-achievement-grid">${achievements.map(a=>`<div class="public-achievement"><span>${safe(a.icon||"🏅")}</span><div><strong>${safe(a.title)}</strong><small>${safe(a.description||"")}</small></div></div>`).join("")||'<div class="empty">该玩家暂未解锁成就。</div>'}</div></section>
+      <div class="profile-shortcuts"><a class="more" href="#community">返回玩家社区 →</a></div>`;
+  }catch(err){panel.innerHTML=`<div class="empty"><h3>无法读取玩家资料</h3><p>${safe(err.message||"请稍后重试。")}</p><a href="#community">返回社区</a></div>`}
+}
+
 async function communityPage(){
   if(!authReady()){
     app.innerHTML=`<div class="panel empty"><h2>玩家社区暂不可用</h2><p>请先完成 Supabase 配置。</p></div>`;return;
@@ -288,20 +322,22 @@ async function loadCommunityFeed(){
     if(error)throw error;
     if(!posts?.length){feed.innerHTML='<div class="panel empty">还没有帖子，来发布第一篇吧。</div>';return}
     const ids=[...new Set(posts.map(p=>p.author_id))];
-    const [{data:profiles,error:pe},{data:likes,error:le},{data:comments,error:ce}]=await Promise.all([
+    const [{data:profiles,error:pe},{data:likes,error:le},{data:comments,error:ce},{data:playerCards,error:playerError}]=await Promise.all([
       supabase.from("qy_profiles").select("id,display_name,role").in("id",ids),
       supabase.from("community_likes").select("post_id,user_id").in("post_id",posts.map(p=>p.id)),
-      supabase.from("community_comments").select("post_id").in("post_id",posts.map(p=>p.id))
+      supabase.from("community_comments").select("post_id").in("post_id",posts.map(p=>p.id)),
+      supabase.rpc("qy_get_public_player_cards",{p_user_ids:ids})
     ]);
-    if(pe)throw pe;if(le)throw le;if(ce)throw ce;
+    if(pe)throw pe;if(le)throw le;if(ce)throw ce;if(playerError)throw playerError;
     const names=new Map((profiles||[]).map(x=>[x.id,x]));
+    const cards=new Map((Array.isArray(playerCards)?playerCards:[]).map(x=>[x.user_id,x]));
     const likeCounts=new Map(),commentCounts=new Map(),mine=new Set();
     (likes||[]).forEach(x=>{likeCounts.set(x.post_id,(likeCounts.get(x.post_id)||0)+1);if(activeSession&&x.user_id===activeSession.user.id)mine.add(x.post_id)});
     (comments||[]).forEach(x=>commentCounts.set(x.post_id,(commentCounts.get(x.post_id)||0)+1));
     feed.innerHTML=posts.map(p=>{
       const author=names.get(p.author_id),own=activeSession&&p.author_id===activeSession.user.id;
       return `<article class="panel community-post">
-        <div class="community-post-meta"><span>${safe(author?.display_name||"青衣玩家")}${author?.role==="admin"?' · 管理员':""}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${p.is_locked?'<span class="pill">已锁定</span>':""}</div>
+        <div class="community-post-meta"><span><a class="player-name-link" href="#player/${p.author_id}">${safe(author?.display_name||"青衣玩家")}</a>${author?.role==="admin"?' · 管理员':""}${cards.get(p.author_id)?.level?`<span class="mini-player-rank">Lv.${Number(cards.get(p.author_id).level)} ${safe(cards.get(p.author_id).level_title||"")}</span>`:""}${cards.get(p.author_id)?.featured_icon?`<span class="mini-featured-badge">${safe(cards.get(p.author_id).featured_icon)} ${safe(cards.get(p.author_id).featured_title)}</span>`:""}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${p.is_locked?'<span class="pill">已锁定</span>':""}</div>
         <a class="community-post-title" href="#community-post/${p.id}">${safe(p.title)}</a>
         <p>${safe((p.content||"").slice(0,220))}${(p.content||"").length>220?"…":""}</p>
         <div class="community-post-meta"><span>${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[p.category]||p.category||"综合讨论"))}</span><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCounts.get(p.id)||0}</span><span>评论 ${commentCounts.get(p.id)||0}</span></div>
@@ -361,16 +397,21 @@ async function communityPostPage(postId){
     const {data:commentAuthors,error:ae}=authorIds.length?await supabase.from("qy_profiles").select("id,display_name,role").in("id",authorIds):{data:[],error:null};
     if(ae)throw ae;
     const nm=new Map((commentAuthors||[]).map(x=>[x.id,x]));
+    const allPlayerIds=[...new Set([p.author_id,...authorIds])];
+    const {data:publicCards,error:publicCardsError}=await supabase.rpc("qy_get_public_player_cards",{p_user_ids:allPlayerIds});
+    if(publicCardsError)throw publicCardsError;
+    const playerCardMap=new Map((Array.isArray(publicCards)?publicCards:[]).map(x=>[x.user_id,x]));
+    const postAuthorCard=playerCardMap.get(p.author_id);
     const likeCount=likes?.length||0,liked=!!activeSession&&likes?.some(x=>x.user_id===activeSession.user.id);
     const own=!!activeSession&&p.author_id===activeSession.user.id;
     const locked=!!p.is_locked;
     app.innerHTML=`<button class="ghost" onclick="location.hash='community'">← 返回社区</button>
-      <article class="panel community-post-detail"><div class="community-post-meta"><span>${safe(author?.display_name||"青衣玩家")}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${locked?'<span class="pill">已锁定</span>':""}</div>
+      <article class="panel community-post-detail"><div class="community-post-meta"><span><a class="player-name-link" href="#player/${p.author_id}">${safe(author?.display_name||"青衣玩家")}</a>${postAuthorCard?.level?`<span class="mini-player-rank">Lv.${Number(postAuthorCard.level)} ${safe(postAuthorCard.level_title||"")}</span>`:""}${postAuthorCard?.featured_icon?`<span class="mini-featured-badge">${safe(postAuthorCard.featured_icon)} ${safe(postAuthorCard.featured_title)}</span>`:""}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${locked?'<span class="pill">已锁定</span>':""}</div>
       <h1>${safe(p.title)}</h1><p class="community-post-category">${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[p.category]||p.category||"综合讨论"))}</p><div class="community-post-content">${safe(p.content).replace(/\n/g,"<br>")}</div>
       <div class="community-post-actions"><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCount}</span>${activeSession&&!locked?`<button class="ghost" id="detailLike">${liked?"取消点赞":"点赞"}</button>`:""}${own&&!locked?`<button class="ghost" id="detailEdit">编辑帖子</button>`:""}${own?`<button class="ghost danger-text" id="detailDelete">删除帖子</button>`:""}</div></article>
       <section class="community-comments"><h2>评论（${comments?.length||0}）</h2>
       ${activeSession&&!locked?`<form id="commentForm" class="panel community-compose"><textarea id="commentContent" rows="3" maxlength="3000" required placeholder="写下你的评论…"></textarea><button class="primary" type="submit">发表评论</button><p id="commentMessage" class="profile-message"></p></form>`:locked?'<div class="panel empty">帖子已锁定，暂时不能继续评论或回复。</div>': '<div class="panel empty">登录后即可发表评论。</div>'}
-      <div class="community-comment-list">${(comments||[]).map(c=>{const ca=nm.get(c.author_id);return `<article class="community-comment"><div class="community-post-meta"><strong>${safe(ca?.display_name||"青衣玩家")}</strong><span>${safe(new Date(c.created_at).toLocaleString("zh-CN"))}</span></div><p>${safe(c.content).replace(/\n/g,"<br>")}</p>${c.parent_comment_id?'<small>回复评论</small>':""}${activeSession&&!locked?`<button class="ghost" data-comment-like="${c.id}">${(commentLikes||[]).some(x=>x.comment_id===c.id&&x.user_id===activeSession.user.id)?"取消赞":"点赞"} · ${(commentLikes||[]).filter(x=>x.comment_id===c.id).length}</button><button class="ghost" data-reply="${c.id}">回复</button>`:""}${activeSession&&c.author_id===activeSession.user.id&&!locked?`<button class="ghost" data-comment-edit="${c.id}">编辑</button><button class="ghost" data-comment-delete="${c.id}">删除</button>`:""}</article>`}).join("")||'<div class="panel empty">还没有评论。</div>'}</div></section>`;
+      <div class="community-comment-list">${(comments||[]).map(c=>{const ca=nm.get(c.author_id);return `<article class="community-comment"><div class="community-post-meta"><strong><a class="player-name-link" href="#player/${c.author_id}">${safe(ca?.display_name||"青衣玩家")}</a>${playerCardMap.get(c.author_id)?.level?`<span class="mini-player-rank">Lv.${Number(playerCardMap.get(c.author_id).level)} ${safe(playerCardMap.get(c.author_id).level_title||"")}</span>`:""}${playerCardMap.get(c.author_id)?.featured_icon?`<span class="mini-featured-badge">${safe(playerCardMap.get(c.author_id).featured_icon)} ${safe(playerCardMap.get(c.author_id).featured_title)}</span>`:""}</strong><span>${safe(new Date(c.created_at).toLocaleString("zh-CN"))}</span></div><p>${safe(c.content).replace(/\n/g,"<br>")}</p>${c.parent_comment_id?'<small>回复评论</small>':""}${activeSession&&!locked?`<button class="ghost" data-comment-like="${c.id}">${(commentLikes||[]).some(x=>x.comment_id===c.id&&x.user_id===activeSession.user.id)?"取消赞":"点赞"} · ${(commentLikes||[]).filter(x=>x.comment_id===c.id).length}</button><button class="ghost" data-reply="${c.id}">回复</button>`:""}${activeSession&&c.author_id===activeSession.user.id&&!locked?`<button class="ghost" data-comment-edit="${c.id}">编辑</button><button class="ghost" data-comment-delete="${c.id}">删除</button>`:""}</article>`}).join("")||'<div class="panel empty">还没有评论。</div>'}</div></section>`;
     $("#detailLike")?.addEventListener("click",async()=>{try{const {data:x,error:e}=await supabase.from("community_likes").select("id").eq("post_id",postId).eq("user_id",activeSession.user.id).maybeSingle();if(e)throw e;const q=x?await supabase.from("community_likes").delete().eq("id",x.id):await supabase.from("community_likes").insert({post_id:postId,user_id:activeSession.user.id});if(q.error)throw q.error;await communityPostPage(postId)}catch(err){toast(err.message)}});
     $("#detailEdit")?.addEventListener("click",()=>editPost(postId).then(()=>communityPostPage(postId)));
     $("#detailDelete")?.addEventListener("click",async()=>{if(confirm("确定删除帖子吗？")){const {error:e}=await supabase.from("community_posts").delete().eq("id",postId);if(e)toast(e.message);else location.hash="community"}});
@@ -386,6 +427,7 @@ function route(){
   const [page,id]=location.hash.slice(1).split("/");
   if(page==="profile")profilePage();
   else if(page==="achievements")achievementsPage();
+  else if(page==="player"&&id)publicPlayerPage(id);
   else if(page==="checkin")checkinPage();
   else if(page==="games")gamesPage();
   else if(page==="game"&&id)detail(id);

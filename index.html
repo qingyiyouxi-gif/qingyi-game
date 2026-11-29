@@ -2916,15 +2916,41 @@ function showDetail(gameId) {
 
 
   let rechargePackagesHtml = '';
-  if (game.id === 'games02' && game.rechargePackages && Array.isArray(game.rechargePackages.sections)) {
-    const rechargeSections = game.rechargePackages.sections.map(section => {
+  if (game.rechargePackages && Array.isArray(game.rechargePackages.sections)) {
+    const renderRechargeSections = sections => sections.map(section => {
       const items = (Array.isArray(section.items) ? section.items : []).map(item => `
         <article class="recharge-item"><strong>${escapeHtml(item.name || '礼包内容')}</strong><p>${escapeHtml(item.reward || '')}</p>${item.note ? `<small>${escapeHtml(item.note)}</small>` : ''}</article>
       `).join('');
       return `<section class="recharge-section"><h4>${escapeHtml(section.title || '礼包')}</h4>${section.subtitle ? `<p class="recharge-subtitle">${escapeHtml(section.subtitle)}</p>` : ''}<div class="recharge-items">${items}</div>${section.note ? `<p class="recharge-note">${escapeHtml(section.note)}</p>` : ''}</section>`;
     }).join('');
-    const rechargeBody = `<p class="recharge-intro">${escapeHtml(game.rechargePackages.intro || '礼包信息仅供参考，请以游戏内显示为准。')}</p>${rechargeSections}`;
-    rechargePackagesHtml = `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages()"><span>💎 充值礼包<small>查看新手礼包、赛季礼包、特权卡、累充奖励及限时活动</small></span><span class="trigger-icon">✦　›</span></button><div id="rechargePackagesSource" class="recharge-source">${rechargeBody}</div></div>`;
+
+    // 仗剑传说国际服：将“区服冠名与冠名奖励”从充值礼包中独立成单独入口。
+    const isZJCS = game.id === 'games02';
+    const crownSections = isZJCS
+      ? game.rechargePackages.sections.filter(section => /冠名/.test(section.title || ''))
+      : [];
+    const normalRechargeSections = isZJCS
+      ? game.rechargePackages.sections.filter(section => !/冠名/.test(section.title || ''))
+      : game.rechargePackages.sections;
+
+    if (normalRechargeSections.length) {
+      const rechargeBody = `<p class="recharge-intro">${escapeHtml(game.rechargePackages.intro || '礼包信息仅供参考，请以游戏内显示为准。')}</p>${renderRechargeSections(normalRechargeSections)}`;
+      rechargePackagesHtml += `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages('rechargePackagesSource')"><span>💎 充值礼包<small>查看赛季礼包、限购礼包、特权卡、每日提升及累充奖励</small></span><span class="trigger-icon">✦　›</span></button><div id="rechargePackagesSource" class="recharge-source" data-dialog-title="💎 充值礼包">${rechargeBody}</div></div>`;
+    }
+
+    if (crownSections.length) {
+      const crownBody = renderRechargeSections(crownSections);
+      rechargePackagesHtml += `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages('crownRulesSource')"><span>👑 冠名规则与奖励<small>查看区服冠名条件、冠名奖励及领取说明</small></span><span class="trigger-icon">✦　›</span></button><div id="crownRulesSource" class="recharge-source" data-dialog-title="👑 冠名规则与奖励">${crownBody}</div></div>`;
+    }
+
+    // 王者之弈原有冠名规则仍使用自己的独立入口，不与仗剑传说内容混用。
+    if (game.id === 'games03') {
+      const crownBody = renderRechargeSections(game.rechargePackages.sections);
+      rechargePackagesHtml += `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages('rechargePackagesSource')"><span>👑 冠名规则与奖励<small>查看王者之弈区服冠名条件、申请方式及专属奖励</small></span><span class="trigger-icon">✦　›</span></button><div id="rechargePackagesSource" class="recharge-source" data-dialog-title="👑 冠名规则与奖励">${crownBody}</div></div>`;
+    } else if (!isZJCS && !crownSections.length) {
+      const rechargeBody = `<p class="recharge-intro">${escapeHtml(game.rechargePackages.intro || '礼包信息仅供参考，请以游戏内显示为准。')}</p>${renderRechargeSections(normalRechargeSections)}`;
+      rechargePackagesHtml += `<div class="recharge-trigger-wrap"><button class="recharge-trigger" type="button" onclick="openRechargePackages('rechargePackagesSource')"><span>💎 充值礼包<small>查看赛季礼包、限购礼包、特权卡、每日提升及累充奖励</small></span><span class="trigger-icon">✦　›</span></button><div id="rechargePackagesSource" class="recharge-source" data-dialog-title="💎 充值礼包">${rechargeBody}</div></div>`;
+    }
   }
 
   let scheduleHtml = '';
@@ -3771,6 +3797,8 @@ function openVersionSettings() {
   const body = document.getElementById('versionSettingsModalBody');
   if (!source || !modal || !body) return;
   body.innerHTML = source.innerHTML;
+  const dialogTitle = document.getElementById('rechargeDialogTitle');
+  if (dialogTitle) dialogTitle.textContent = source.dataset.dialogTitle || '💎 充值礼包与累充福利';
   modal.classList.add('show');
   document.body.style.overflow = 'hidden';
 }
@@ -3799,12 +3827,14 @@ function closeRedeemCodes() {
   document.body.style.overflow = '';
 }
 
-function openRechargePackages() {
-  const source = document.getElementById('rechargePackagesSource');
+function openRechargePackages(sourceId = 'rechargePackagesSource') {
+  const source = document.getElementById(sourceId);
   const modal = document.getElementById('rechargeModal');
   const body = document.getElementById('rechargeModalBody');
+  const title = document.getElementById('rechargeDialogTitle');
   if (!source || !modal || !body) return;
   body.innerHTML = source.innerHTML;
+  if (title) title.textContent = source.dataset.dialogTitle || '💎 充值礼包与累充福利';
   modal.classList.add('show');
   document.body.style.overflow = 'hidden';
 }

@@ -270,8 +270,20 @@ async function publicPlayerPage(userId){
     const level=Math.max(1,Number(data.level)||1);
     const achievements=Array.isArray(data.achievements)?data.achievements:[];
     const levelTitle=level>=50?"青衣宗师":level>=30?"一代名侠":level>=20?"江湖高手":level>=10?"青衣侠客":level>=5?"江湖新秀":"初入江湖";
-    const {data:followInfo,error:followError}=await supabase.rpc("qy_get_player_follow_info",{p_target_user_id:userId});
-    if(followError)throw followError;
+    // Follow metadata must never prevent the public profile itself from rendering.
+    // If the follow RPC is temporarily unavailable, keep the profile visible and
+    // show a neutral zero-count state; follow actions will still report real errors.
+    let followInfo={follower_count:0,following_count:0,is_following:false};
+    const {data:followData,error:followError}=await supabase.rpc("qy_get_player_follow_info",{p_target_user_id:userId});
+    if(!followError&&followData){
+      followInfo={
+        follower_count:Number(followData.follower_count)||0,
+        following_count:Number(followData.following_count)||0,
+        is_following:followData.is_following===true
+      };
+    }else if(followError){
+      console.warn("Player follow info unavailable:",followError.message);
+    }
     const isSelf=!!activeSession&&activeSession.user.id===userId;
     panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${data.avatar_url?`<img src="${safe(data.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(data.display_name||"青衣玩家")}</h3><p>公开玩家资料</p><span class="pill">${data.role==="admin"?"管理员":"普通玩家"}</span></div></div>
       <section class="player-growth"><div class="player-level-row"><div><small>玩家等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${Number(data.experience)||0} EXP</strong><small>累计经验</small></div></div>

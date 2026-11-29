@@ -4792,7 +4792,7 @@ async function refreshQYNotificationBadge(){
       qySupabase.from('community_admin_notifications')
         .select('id',{count:'exact',head:true}).is('read_at',null),
       qySupabase.from('qy_avatar_requests')
-        .select('id',{count:'exact',head:true}).eq('status','pending')
+        .select('id',{count:'exact',head:true}).eq('status','pending').is('admin_seen_at',null)
     );
   }
 
@@ -4892,8 +4892,30 @@ async function openQYNotification(notificationId,postId,commentId){
   setTimeout(async()=>{const card=document.getElementById('community-post-'+postId);if(card){card.scrollIntoView({behavior:'smooth',block:'center'});const box=document.getElementById('community-comments-'+postId);if(box&&box.style.display==='none')await toggleCommunityComments(String(postId));if(commentId){setTimeout(()=>document.getElementById('community-comment-'+commentId)?.scrollIntoView({behavior:'smooth',block:'center'}),150);}}},250);
 }
 async function markAllQYNotificationsRead(){
-  if(!reviewUser)return;const {error}=await qySupabase.from('community_notifications').update({read_at:new Date().toISOString()}).is('read_at',null);
-  if(error){alert('操作失败：'+error.message);return;}await loadQYNotifications();await refreshQYNotificationBadge();
+  if(!reviewUser||!qySupabase)return;
+  const now=new Date().toISOString();
+
+  // 先清除当前账号的普通玩家通知。
+  const playerResult=await qySupabase.from('community_notifications')
+    .update({read_at:now}).is('read_at',null);
+  if(playerResult.error){
+    alert('玩家通知标记失败：'+playerResult.error.message);
+    return;
+  }
+
+  // 管理员同时清除管理员反馈提醒及“已看到但尚未审核”的头像申请提示。
+  if(communityIsAdmin()){
+    const adminResult=await qySupabase.rpc('qy_mark_all_admin_alerts_read');
+    if(adminResult.error){
+      alert('玩家通知已标记，但管理员提醒标记失败：'+adminResult.error.message+'。请先执行配套 SQL。');
+      await loadQYNotifications();
+      await refreshQYNotificationBadge();
+      return;
+    }
+  }
+
+  await loadQYNotifications();
+  await refreshQYNotificationBadge();
 }
 
 // 浏览器前进/后退或刷新时，根据 URL hash 恢复主导航页面。

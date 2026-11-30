@@ -1,4 +1,4 @@
-import { supabase, authReady, signUpWithEmail, signInWithEmail, sendPasswordReset, signOut, getSession, onAuthStateChange } from "./auth.js";
+import { supabase, authReady, authLoadError, signUpWithEmail, signInWithEmail, sendPasswordReset, signOut, getSession, onAuthStateChange } from "./auth.js";
 
 const $ = (s, root=document) => root.querySelector(s);
 const app = $("#app");
@@ -4299,7 +4299,7 @@ authForm.addEventListener("submit",async e=>{
   const email=$("#authEmail").value.trim(),password=$("#authPassword").value;
   const submit=$("#authSubmit");submit.disabled=true;showAuthMessage("正在处理，请稍候…");
   try{
-    if(!authReady())throw new Error("账号系统尚未启用：请先配置 src/supabase-config.js 中的 Supabase URL 和 anon/public key。");
+    if(!authReady())throw new Error(authLoadError?"身份验证服务暂时无法加载，请稍后重试；网站公开内容仍可浏览。":"账号系统尚未启用：请先配置 src/supabase-config.js 中的 Supabase URL 和 anon/public key。");
     if(authMode==="signup"){
       const displayName=$("#authDisplayName").value.trim();
       if(!displayName)throw new Error("请填写玩家昵称。");
@@ -4393,4 +4393,27 @@ updateAuthUI();
 window.addEventListener("hashchange",route);
 window.addEventListener("hashchange",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});
 window.addEventListener("pageshow",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});
-fetch("./data/data.json").then(r=>{if(!r.ok)throw Error("数据加载失败");return r.json()}).then(async localData=>{data=await loadContentFromSupabase(localData);route()}).catch(err=>{app.innerHTML=`<div class="panel empty">网站数据加载失败：${safe(err.message)}</div>`});
+async function qyLoadLocalData(){
+  const candidates=["./data/data.json","./data.json"];
+  let lastError=null;
+  for(const url of candidates){
+    const controller=new AbortController();
+    const timeoutId=window.setTimeout(()=>controller.abort(),12000);
+    try{
+      const response=await fetch(`${url}?_=${Date.now()}`,{cache:"no-store",signal:controller.signal});
+      if(!response.ok)throw new Error(`${url} 返回 HTTP ${response.status}`);
+      const payload=await response.json();
+      if(!payload||!Array.isArray(payload.games))throw new Error(`${url} 格式不正确：缺少 games 数组`);
+      return payload;
+    }catch(error){lastError=error;}
+    finally{window.clearTimeout(timeoutId);}
+  }
+  throw new Error(`无法读取本地游戏资料：${lastError?.name==="AbortError"?"请求超时":lastError?.message||"未知错误"}`);
+}
+qyLoadLocalData()
+  .then(async localData=>{data=await loadContentFromSupabase(localData);route();})
+  .catch(error=>{
+    console.error("青衣游戏启动数据读取失败：",error);
+    app.innerHTML=`<section class="panel empty"><h2>网站数据暂时无法加载</h2><p>${safe(error?.message||"请检查网络连接后重试。")}</p><button class="primary" id="qyRetryDataLoad" type="button">重新加载</button></section>`;
+    $("#qyRetryDataLoad")?.addEventListener("click",()=>location.reload());
+  });

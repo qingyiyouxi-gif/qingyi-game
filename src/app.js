@@ -61,8 +61,8 @@ function extractAnnouncementOpenAt(item){
   const patterns=[
     /(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*(\d{1,2}):(\d{2})/,
     /(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\s*(?:T|\s|，|,)*\s*(\d{1,2}):(\d{2})/,
-    /(?:于|开服时间|开放时间|开启时间)\s*[:：]?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2}):(\d{2})/,
-    /(\d{1,2})\s*月\s*(\d{1,2})\s*日[^\d]{0,8}(\d{1,2}):(\d{2})/
+    /(?:于|开服时间|开放时间|开启时间|开服|开放)\s*[:：]?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2}):(\d{2})/,
+    /(\d{1,2})\s*月\s*(\d{1,2})\s*日[^\d]{0,20}(\d{1,2}):(\d{2})/
   ];
   let parts=null;
   for(let i=0;i<patterns.length&&!parts;i++){
@@ -85,7 +85,8 @@ function extractAnnouncementOpenAt(item){
 function getLatestGameServerSchedule(game){
   const candidates=(Array.isArray(game?.serverSchedule)?game.serverSchedule:[]).map((entry,index)=>({entry,source:0,publishedAt:0,index}));
   (Array.isArray(game?.announcements)?game.announcements:[]).forEach((item,index)=>{
-    if(String(item?.category||"").trim()!=="新区")return;
+    const category=String(item?.category||"").trim();
+    if(!/(?:新区|新服)/.test(category))return;
     const server=extractServerNameFromAnnouncement(item);
     const opened=extractAnnouncementOpenAt(item);
     if(!server||!opened)return;
@@ -118,13 +119,29 @@ function compareGameRows(a,b){
   return aId.localeCompare(bId,"en",{numeric:true,sensitivity:"base"})||String(a?.name||"").localeCompare(String(b?.name||""),"zh-CN");
 }
 function sortGameRows(rows){return [...(Array.isArray(rows)?rows:[])].sort(compareGameRows)}
+function redeemCodePublishStamp(row){
+  const raw=row?.publishedAt||row?.published_at||row?.createdAt||row?.created_at||"";
+  const stamp=raw?Date.parse(raw):NaN;
+  return Number.isFinite(stamp)?stamp:null;
+}
+function compareRedeemCodePublishOrder(a,b){
+  const aStamp=redeemCodePublishStamp(a),bStamp=redeemCodePublishStamp(b);
+  if(aStamp!==null&&bStamp!==null&&aStamp!==bStamp)return aStamp-bStamp;
+  if(aStamp!==null&&bStamp===null)return -1;
+  if(aStamp===null&&bStamp!==null)return 1;
+  const aOrder=Number(a?.sortOrder??a?.sort_order),bOrder=Number(b?.sortOrder??b?.sort_order);
+  if(Number.isFinite(aOrder)&&Number.isFinite(bOrder)&&aOrder!==bOrder)return aOrder-bOrder;
+  const aId=Number(a?.id),bId=Number(b?.id);
+  if(Number.isFinite(aId)&&Number.isFinite(bId)&&aId!==bId)return aId-bId;
+  return String(a?.code||"").localeCompare(String(b?.code||""),"zh-CN");
+}
 async function loadContentFromSupabase(fallback){
   if(!supabase)return fallback;
   try{
     const [gamesResult,announcementsResult,codesResult,settingsResult]=await Promise.all([
-      supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
+      supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,created_at").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
       supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}),
-      supabase.from("qy_redeem_codes").select("game_id,code,reward,expires_at,source,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}),
+      supabase.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,is_published,content_data").eq("is_published",true).order("published_at",{ascending:true}).order("id",{ascending:true}),
       supabase.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle()
     ]);
     const failed=[gamesResult,announcementsResult,codesResult,settingsResult].find(result=>result.error);
@@ -143,15 +160,15 @@ async function loadContentFromSupabase(fallback){
     (codesResult.data||[]).forEach(row=>{
       if(!codesByGame.has(row.game_id))codesByGame.set(row.game_id,[]);
       const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
-      codesByGame.get(row.game_id).push({order:Number(row.sort_order)||0,item:{...original,code:row.code,reward:row.reward,expiresAt:row.expires_at,source:row.source}});
+      codesByGame.get(row.game_id).push({item:{...original,id:row.id,publishedAt:row.published_at||"",createdAt:row.created_at||"",sortOrder:Number(row.sort_order)||0,code:row.code,reward:row.reward,expiresAt:row.expires_at,source:row.source}});
     });
     const games=sortGameRows(gamesResult.data.map(row=>{
       const source=row.content_data&&typeof row.content_data==="object"?{...row.content_data}:{};
       // 游戏运营后台 URL 与账号密码只存放在管理员专用模板，不进入公开游戏资料。
       delete source.adminUrl;
-      return {...source,id:row.id,name:row.name,status:row.status,statusLabel:row.status_label,isBest:!!row.is_best,
+      return {...source,id:row.id,name:row.name,status:row.status,statusLabel:row.status_label,isBest:!!row.is_best,createdAt:row.created_at||source.createdAt||"",
         announcements:(byGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item),
-        redeemCodes:(codesByGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item)};
+        redeemCodes:(codesByGame.get(row.id)||[]).map(x=>x.item).sort(compareRedeemCodePublishOrder)};
     }));
     const settings=settingsResult.data?.value&&typeof settingsResult.data.value==="object"?settingsResult.data.value:{};
     contentDataSource="supabase";
@@ -179,6 +196,15 @@ function img(g){
 function card(g){return `<article class="game-card" data-game="${safe(g.id)}"><div class="game-top">${img(g)}<div style="min-width:0"><h3>${safe(g.name)}</h3><div class="type">${safe(g.type||"游戏")}</div></div></div><p class="game-desc">${safe(g.description)}</p><div class="meta"><span>${safe(g.statusLabel||g.status||"")}</span><span>★ ${safe(g.score??"暂无评分")}</span></div></article>`}
 function section(title,sub,body,more=""){return `<section class="section"><div class="section-head"><div><h2>${title}</h2><p>${sub}</p></div>${more}</div>${body}</section>`}
 function localGameImage(g){return contentImageUrl(g?.avatar)}
+function gameAddedTimestamp(game){
+  const values=[game?.createdAt,game?.created_at,game?.newGameDate,game?.createdDate,game?.publishedAt];
+  for(const value of values){
+    if(!value)continue;
+    const stamp=Date.parse(String(value));
+    if(Number.isFinite(stamp))return stamp;
+  }
+  return 0;
+}
 function stopHomeTimers(){
   if(homeCarouselTimer){clearInterval(homeCarouselTimer);homeCarouselTimer=null;}
   homeTickerTimers.forEach(timer=>clearInterval(timer));homeTickerTimers=[];
@@ -256,7 +282,17 @@ function home(){
   stopHomeTimers();
   const games=data.games||[];
   const featured=games.filter(g=>g.isBest);
-  const heroGames=(featured.length?featured:games).slice(0,5);
+  const featuredIds=new Set(featured.map(g=>String(g.id)));
+  // 先取最新上架记录，再跳过已经属于编辑精选的游戏，继续向后补足 5 款。
+  const latestNotFeatured=games
+    .filter(g=>!featuredIds.has(String(g.id)))
+    .sort((a,b)=>gameAddedTimestamp(b)-gameAddedTimestamp(a)||compareGameRows(b,a))
+    .slice(0,5);
+  const heroEntries=[
+    ...featured.map(game=>({game,kind:"featured"})),
+    ...latestNotFeatured.map(game=>({game,kind:"latest"}))
+  ];
+  const heroGames=heroEntries.map(entry=>entry.game);
   const best=featured;
   const announcements=siteAnnouncementItems();
   const pinned=announcements.filter(x=>x.item.pinned);
@@ -278,14 +314,13 @@ function home(){
     {key:"stopped",label:"准备停服 / 停服"}
   ];
   const statusCounts=Object.fromEntries(filterDefs.map(f=>[f.key,f.key==="all"?games.length:games.filter(g=>statusGroup(g)===f.key).length]));
-  const heroSlides=heroGames.length?heroGames.map((g,i)=>{
-    const src=localGameImage(g);
-    const badgeText=g.newGameDate?"最新上架":"编辑精选";
+  const heroSlides=heroEntries.length?heroEntries.map((entry,i)=>{
+    const g=entry.game,src=localGameImage(g),isLatest=entry.kind==="latest";
     return `<article class="home-hero-slide ${i===0?"is-active":""}" data-hero-slide="${i}" aria-hidden="${i!==0}">
       ${src?`<img class="home-hero-image" src="${src}" alt="${safe(g.name)}" ${i===0?'fetchpriority="high"':'loading="lazy"'}>`:`<div class="home-hero-image home-hero-placeholder"></div>`}
       <div class="home-hero-scrim"></div>
       <div class="home-hero-copy"><span class="home-hero-kicker">青衣精选 · ${safe(g.type||"精品游戏")}</span>
-        <div class="home-hero-badges"><span>${safe(g.isBest?"编辑精选":"推荐游戏")}</span><span>${safe(badgeText)}</span></div>
+        <div class="home-hero-badges"><span>${isLatest?"最新上架":"编辑精选"}</span></div>
         <h1>${safe(g.name)}</h1><p>${safe(g.description||"探索游戏世界，开启全新旅程。")}</p>
         <button class="home-hero-cta" type="button" data-enter-game="${safe(g.id)}">进入游戏 <span aria-hidden="true">→</span></button>
       </div><span class="home-hero-index">${String(i+1).padStart(2,"0")} / ${String(heroGames.length).padStart(2,"0")}</span>
@@ -637,7 +672,7 @@ function detail(id){
     <header class="game-detail-hero" ${heroSrc?`style="--game-hero-art:url('${safe(heroSrc)}')"`:""}>
       <div class="game-detail-hero-content">
         <div class="game-detail-avatar">${img(g)}</div>
-        <div class="game-detail-identity"><div class="game-detail-status"><span>${safe(g.statusLabel||g.status||"游戏")}</span>${g.newGameDate?`<span>上架 ${safe(g.newGameDate)}</span>`:""}</div><h1>${safe(g.name)}</h1><p>${safe(g.description||"游戏详情与最新资讯")}</p><div class="game-detail-type">${safe(g.type||"游戏")}</div><div class="game-notification-subscription"><button type="button" class="game-notification-subscribe" id="gameNotificationSubscribe" data-game-id="${safe(g.id)}" disabled>正在读取订阅状态…</button><small id="gameNotificationSubscribeHint">订阅后，这款游戏发布新公告时会收到个人通知。</small></div></div>
+        <div class="game-detail-identity"><div class="game-detail-status"><span>${safe(g.statusLabel||g.status||"游戏")}</span>${g.newGameDate?`<span>上架 ${safe(g.newGameDate)}</span>`:""}</div><h1>${safe(g.name)}</h1><p>${safe(g.description||"游戏详情与最新资讯")}</p><div class="game-detail-type">${safe(g.type||"游戏")}</div><div class="game-detail-hero-rating" id="gameHeroRating">读取评分中…</div><div class="game-notification-subscription"><button type="button" class="game-notification-subscribe" id="gameNotificationSubscribe" data-game-id="${safe(g.id)}" disabled>正在读取订阅状态…</button><small id="gameNotificationSubscribeHint">订阅后，这款游戏发布新公告时会收到个人通知。</small></div></div>
       </div>
     </header>
     <nav class="game-detail-tabs" aria-label="游戏详情导航">
@@ -649,6 +684,19 @@ function detail(id){
       <button type="button" data-game-section="crown">冠名规则与奖励</button>
       <button type="button" data-game-section="codes">游戏兑换码</button>
     </nav>
+    ${(()=>{
+      const pinned=anns.map((item,index)=>({item,index}))
+        .filter(({item})=>!!item.pinned)
+        .sort((a,b)=>parseAnnouncementPublishedAt(b.item)-parseAnnouncementPublishedAt(a.item)||b.index-a.index)
+        .slice(0,3);
+      return pinned.length?`<section class="game-detail-pinned-announcements" aria-label="置顶公告">
+        <div class="game-detail-pinned-heading"><span>📌 置顶公告</span><small>最多展示 3 条</small></div>
+        <div class="game-detail-pinned-list">${pinned.map(({item,index})=>`<a class="game-detail-pinned-item" href="#game-announcement/${encodeURIComponent(g.id)}/${index}">
+          <strong>${safe(item.title||"游戏公告")}</strong>
+          <time>${safe([item.date,item.publishTime].filter(Boolean).join(" · ")||"发布时间待补充")}</time>
+        </a>`).join("")}</div>
+      </section>`:"";
+    })()}
     <div class="game-detail-sections">
       <section class="game-detail-section" id="game-section-intro" data-game-detail-section="intro"><div class="game-section-heading"><span>01 / INTRODUCTION</span><h2>游戏介绍</h2><p>了解游戏背景与核心玩法。</p></div><div class="game-detail-panel">${introHtml}</div></section>
       <section class="game-detail-section" id="game-section-servers" data-game-detail-section="servers"><div class="game-section-heading"><span>02 / SERVER SCHEDULE</span><h2>开服时间表</h2><p>查看新区开放安排及相关说明。</p></div><div class="game-detail-panel">${serverHtml}</div></section>
@@ -659,11 +707,23 @@ function detail(id){
       <section class="game-detail-section" id="game-section-codes" data-game-detail-section="codes"><div class="game-section-heading"><span>07 / REDEEM CODES</span><h2>游戏兑换码 <small>共 ${codes.length} 个</small></h2><p>直接选择兑换码复制，或使用右侧一键复制。</p></div><div class="game-detail-panel game-code-panel">${renderRedeemCodes(codes)}</div></section>
     </div>
     <section class="game-detail-info-section"><div class="game-section-heading"><span>GAME INFORMATION</span><h2>游戏信息</h2><p>类型、标签、平台及其他游戏资料。</p></div><div class="game-detail-panel">${infoHtml}</div></section>
+    <section class="game-detail-rating-section" id="gameReviewSection" aria-labelledby="gameReviewHeading">
+      <div class="game-section-heading"><span>PLAYER REVIEWS</span><h2 id="gameReviewHeading">玩家评分与评价</h2><p>查看真实玩家评分，也分享你对这款游戏的体验。</p></div>
+      <div class="game-detail-rating-panel">
+        <div class="game-rating-summary">
+          <div class="game-rating-average"><strong id="gameReviewAverage">—</strong><span>平均评分 / 5</span><small id="gameReviewCount">正在读取评价…</small></div>
+          <div class="game-rating-breakdown" id="gameReviewBreakdown"></div>
+        </div>
+        <div class="game-rating-form-host" id="gameReviewFormHost"><div class="profile-loading">正在读取评分入口…</div></div>
+        <div class="game-rating-list" id="gameReviewList"><div class="profile-loading">正在读取玩家评价…</div></div>
+      </div>
+    </section>
   </article>
   <aside class="game-detail-actions" aria-label="游戏快捷操作"><div class="game-detail-action-inner">${gameAction("立即注册",g.registerUrl,"register","✎")}${gameAction("下载游戏",g.downloadUrl,"download","↓")}${gameAction("游戏商城",g.shopUrl,"shop","▣")}</div></aside>`;
   if(pendingGameScrollRestore===null)window.scrollTo({top:0,behavior:"auto"});
   bindGameDetailNavigation();
   bindGameNotificationSubscription(g.id);
+  bindGameReviewSection(g.id);
   startGameServerCountdown();
 }
 async function bindGameNotificationSubscription(gameId){
@@ -725,6 +785,124 @@ async function bindGameNotificationSubscription(gameId){
     toast(result===true?"已订阅该游戏公告通知。":"已取消该游戏公告订阅。");
   });
 }
+
+let selectedGameReviewRating=5;
+let gameReviewLoadingFor=null;
+async function bindGameReviewSection(gameId){
+  const section=$("#gameReviewSection");
+  if(!section||!gameId)return;
+  const averageEl=$("#gameReviewAverage"),countEl=$("#gameReviewCount"),breakdown=$("#gameReviewBreakdown");
+  const formHost=$("#gameReviewFormHost"),listHost=$("#gameReviewList");
+  const showError=message=>{
+    if(averageEl)averageEl.textContent="—";
+    if(countEl)countEl.textContent="评分暂不可用";
+    const heroRating=$("#gameHeroRating");if(heroRating)heroRating.textContent="评分暂不可用";
+    if(breakdown)breakdown.innerHTML="";
+    if(formHost)formHost.innerHTML=`<p class="game-review-feedback is-error">${safe(message)}</p>`;
+    if(listHost)listHost.innerHTML='<div class="game-detail-empty">暂时无法读取玩家评价。</div>';
+  };
+  if(!supabase){showError("评分服务暂不可用，请稍后重试。");return;}
+  gameReviewLoadingFor=gameId;
+  if(averageEl)averageEl.textContent="…";
+  if(countEl)countEl.textContent="正在统计玩家评分";
+  if(listHost)listHost.innerHTML='<div class="profile-loading">正在读取玩家评价…</div>';
+  try{
+    const [{data:recent,error:recentError,count:totalCount},{data:mine,error:mineError}]=await Promise.all([
+      supabase.from("game_reviews")
+        .select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at",{count:"exact"})
+        .eq("game_id",gameId).order("created_at",{ascending:false}).limit(40),
+      activeSession?.user?.id
+        ? supabase.from("game_reviews").select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at")
+            .eq("game_id",gameId).eq("user_id",activeSession.user.id).maybeSingle()
+        : Promise.resolve({data:null,error:null})
+    ]);
+    if(recentError)throw recentError;
+    if(mineError)throw mineError;
+    const reviews=Array.isArray(recent)?recent:[];
+    let sum=0,count=0;
+    const distribution={1:0,2:0,3:0,4:0,5:0};
+    // 以分页方式读取所有评分，避免 PostgREST 单页行数上限令平均分失真。
+    for(let from=0;from<100000;from+=1000){
+      const {data:batch,error}=await supabase.from("game_reviews").select("rating")
+        .eq("game_id",gameId).order("created_at",{ascending:true}).range(from,from+999);
+      if(error)throw error;
+      const rows=Array.isArray(batch)?batch:[];
+      rows.forEach(row=>{
+        const rating=Number(row.rating);
+        if(!Number.isInteger(rating)||rating<1||rating>5)return;
+        sum+=rating;count+=1;distribution[rating]+=1;
+      });
+      if(rows.length<1000)break;
+    }
+    if(!section.isConnected||gameReviewLoadingFor!==gameId||currentGame?.id!==gameId)return;
+    const average=count?sum/count:null;
+    if(averageEl)averageEl.textContent=average===null?"—":average.toFixed(1);
+    if(countEl)countEl.textContent=count?`${count.toLocaleString("zh-CN")} 位玩家参与评分`:"暂无玩家评分，欢迎成为第一位评价者。";
+    const heroRating=$("#gameHeroRating");
+    if(heroRating)heroRating.textContent=average===null?"暂无评分":`★ ${average.toFixed(1)} / 5`;
+    if(breakdown){
+      breakdown.innerHTML=[5,4,3,2,1].map(star=>`<div class="game-rating-breakdown-row"><span>${star} 星</span><div><i style="width:${count?distribution[star]/count*100:0}%"></i></div><small>${distribution[star]}</small></div>`).join("");
+    }
+    if(formHost){
+      if(!activeSession?.user?.id){
+        formHost.innerHTML=`<div class="game-review-login"><p>登录青衣账号后即可为这款游戏评分和发表评论。</p><button type="button" class="primary" id="gameReviewLogin">登录 / 注册</button></div>`;
+        $("#gameReviewLogin")?.addEventListener("click",openAuth);
+      }else{
+        const mineRow=mine||null;
+        selectedGameReviewRating=Math.max(1,Math.min(5,Number(mineRow?.rating)||5));
+        formHost.innerHTML=`<form class="game-review-form" id="gameReviewForm">
+          <div class="game-review-form-heading"><strong>${mineRow?"修改我的评价":"写下你的游戏评价"}</strong><small>每位玩家对每款游戏保留一条评分，可随时修改</small></div>
+          <div class="game-review-star-picker" role="radiogroup" aria-label="选择评分">${[1,2,3,4,5].map(star=>`<button type="button" class="game-review-star ${star<=selectedGameReviewRating?"is-active":""}" data-game-review-star="${star}" role="radio" aria-checked="${star===selectedGameReviewRating}" aria-label="${star} 星">★</button>`).join("")}</div>
+          <label class="game-review-comment"><span>评价内容（选填，最多 1000 字）</span><textarea name="comment" rows="3" maxlength="1000" placeholder="分享你的游戏体验，帮助其他玩家了解这款游戏。">${safe(mineRow?.comment||"")}</textarea></label>
+          <div class="game-review-form-actions"><button class="primary" type="submit">${mineRow?"保存评价":"发布评价"}</button><p class="game-review-feedback" id="gameReviewFeedback" role="status" aria-live="polite"></p></div>
+        </form>`;
+        $("#gameReviewForm")?.addEventListener("click",event=>{
+          const button=event.target.closest("[data-game-review-star]");if(!button)return;
+          selectedGameReviewRating=Math.max(1,Math.min(5,Number(button.dataset.gameReviewStar)||5));
+          formHost.querySelectorAll("[data-game-review-star]").forEach(node=>{
+            const selected=Number(node.dataset.gameReviewStar)<=selectedGameReviewRating;
+            node.classList.toggle("is-active",selected);
+            node.setAttribute("aria-checked",String(Number(node.dataset.gameReviewStar)===selectedGameReviewRating));
+          });
+        });
+        $("#gameReviewForm")?.addEventListener("submit",async event=>{
+          event.preventDefault();
+          const form=event.currentTarget,submit=form.querySelector('[type="submit"]'),feedback=$("#gameReviewFeedback");
+          const comment=String(form.elements.comment.value||"").trim();
+          if(comment.length>1000){if(feedback)feedback.textContent="评价不能超过 1000 字。";return;}
+          const userId=activeSession?.user?.id;
+          if(!userId){if(feedback)feedback.textContent="登录状态已失效，请重新登录。";return;}
+          submit.disabled=true;if(feedback)feedback.textContent="正在保存评价…";
+          try{
+            const {data:profile,error:profileError}=await supabase.from("qy_profiles").select("display_name").eq("id",userId).maybeSingle();
+            if(profileError)throw profileError;
+            const displayName=String(profile?.display_name||activeSession?.user?.user_metadata?.display_name||activeSession?.user?.email?.split("@")[0]||"玩家").trim().slice(0,24);
+            const {error}=await supabase.from("game_reviews").upsert({
+              game_id:gameId,user_id:userId,display_name,rating:selectedGameReviewRating,comment
+            },{onConflict:"game_id,user_id"});
+            if(error)throw error;
+            toast("游戏评价已保存。");
+            await bindGameReviewSection(gameId);
+          }catch(error){
+            if(feedback)feedback.textContent=error?.message||"评价保存失败，请稍后重试。";
+            submit.disabled=false;
+          }
+        });
+      }
+    }
+    if(listHost){
+      listHost.innerHTML=reviews.length?reviews.map(row=>{
+        const rating=Math.max(1,Math.min(5,Number(row.rating)||0));
+        const date=row.created_at?new Date(row.created_at).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",hour12:false}):"";
+        return `<article class="game-review-item"><div class="game-review-item-head"><strong>${safe(row.display_name||"青衣玩家")}</strong><span>${"★".repeat(rating)}${"☆".repeat(5-rating)}</span></div><time>${safe(date)}${row.user_id&&row.user_id===activeSession?.user?.id?" · 我的评价":""}</time><p>${safe(row.comment||"玩家只提交了星级评分。")}</p></article>`;
+      }).join(""):'<div class="game-detail-empty">目前还没有玩家评价，欢迎成为第一位评价者。</div>';
+    }
+  }catch(error){
+    console.warn("读取游戏评分失败：",error?.message||error);
+    showError(error?.message||"读取游戏评分失败，请稍后重试。");
+  }
+}
+
 function announcementRelatedGames(a){
   const explicitIds=Array.isArray(a.relatedGameIds)?a.relatedGameIds.map(String):[];
   if(explicitIds.length)return (data.games||[]).filter(g=>explicitIds.includes(String(g.id)));
@@ -1589,7 +1767,7 @@ async function playerFollowListPage(userId,mode){
 
 const adminCache={games:[],announcements:[],codes:[],shopProducts:[],shopCategories:[]};
 const ADMIN_GAME_FORM_KEYS=new Set(["id","name","avatar","type","score","status","statusLabel","description","region","platforms","language","downloadUrl","registerUrl","shopUrl","adminUrl","updatedAt","isBest","announcements","redeemCodes","versionSettings","rechargePackages","dailyBenefits","__seed_sort_order"]);
-const ADMIN_ANNOUNCEMENT_FORM_KEYS=new Set(["category","title","date","publishTime","publish_time","content","pinned","bannerImages","relatedGameIds"]);
+const ADMIN_ANNOUNCEMENT_FORM_KEYS=new Set(["category","title","date","publishTime","publish_time","content","pinned","bannerImages","relatedGameIds","publicReleaseAt","public_release_at","betaPublicAt","beta_public_at","publicTestAt","public_test_at"]);
 const ADMIN_CODE_FORM_KEYS=new Set(["code","reward","expiresAt","expires_at","source","expiryLabel","expiryNote","expiryMode","expiry_mode"]);
 function adminJsonObject(value,label){
   try{const parsed=JSON.parse(value||"{}");if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error();return parsed;}
@@ -1840,7 +2018,7 @@ function adminCollectStructuredGameContent(form){
 }
 
 async function adminGameOperatorsPage(focusGameId=null){
-  app.innerHTML=`<section class="admin-shell">${adminPageHeader("游戏运营后台模板","集中管理各款游戏的登录入口、账号、密码及内部备注。密码由 Supabase Vault 加密保存，不进入公开游戏资料。")}<div class="admin-operator-security-note"><span>🔐</span><div><strong>管理员专属凭据库</strong><p>列表不会加载明文密码；只有点击单款游戏的“查看 / 编辑”时，才会通过管理员 RPC 读取该游戏密码。账号密码不会写入 JSON、公开页面或管理日志。</p></div></div><div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索游戏</span><input id="adminOperatorSearch" type="search" placeholder="游戏名称、游戏 ID 或账号"></label><span class="admin-operator-count" id="adminOperatorCount">正在读取…</span></div><div class="admin-operator-grid" id="adminOperatorGrid"><div class="admin-crud-card">正在读取游戏运营后台资料…</div></div><div class="admin-crud-form-host" id="adminOperatorFormHost"></div></section>`;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("游戏运营后台模板","集中管理各款游戏的登录入口、账号、密码及内部备注。密码由 Supabase Vault 加密保存，不进入公开游戏资料。")}<div class="admin-operator-security-note"><span>🔐</span><div><strong>管理员专属凭据库</strong><p>列表不会加载明文密码；点击“快速登录”或“查看 / 编辑”时，才会通过管理员 RPC 单独读取该游戏密码。由于浏览器同源安全限制，网站不能直接向其他域名的登录页面自动填入账号密码；快速登录助手可安全读取并一键复制凭据。</p></div></div><div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索游戏</span><input id="adminOperatorSearch" type="search" placeholder="游戏名称、游戏 ID 或账号"></label><span class="admin-operator-count" id="adminOperatorCount">正在读取…</span></div><div class="admin-operator-grid" id="adminOperatorGrid"><div class="admin-crud-card">正在读取游戏运营后台资料…</div></div><div class="admin-crud-form-host" id="adminOperatorFormHost"></div></section>`;
   try{
     const {data:rows,error}=await supabase.rpc("qy_admin_list_game_operator_accounts");
     if(error)throw error;
@@ -1856,14 +2034,51 @@ async function adminGameOperatorsPage(focusGameId=null){
         return `<article class="admin-operator-card">
           <div class="admin-operator-card-game">${avatar?`<img src="${safe(avatar)}" alt="" loading="lazy">`:'<span class="admin-table-thumb">青</span>'}<div><strong>${safe(row.game_name)}</strong><small>${safe(row.game_id)}</small></div></div>
           <div class="admin-operator-card-meta"><span>账号：${safe(row.username||"尚未填写")}</span><span>${row.has_password?'<b class="admin-status-pill is-live">已保存密码</b>':'<b class="admin-status-pill is-off">未设置密码</b>'}</span><small>${safe(row.notes||"暂无备注")}</small></div>
-          <div class="admin-operator-card-actions">${loginUrl?`<a class="admin-small-btn" href="${safe(loginUrl)}" target="_blank" rel="noopener noreferrer">打开后台 ↗</a>`:'<span class="admin-inline-muted">尚未设置登录链接</span>'}<button type="button" class="admin-small-btn" data-admin-edit-operator="${safe(row.game_id)}">查看 / 编辑账号</button></div>
+          <div class="admin-operator-card-actions">${loginUrl?`<button type="button" class="admin-small-btn" data-admin-quick-login-operator="${safe(row.game_id)}">快速登录 ↗</button>`:'<span class="admin-inline-muted">尚未设置登录链接</span>'}<button type="button" class="admin-small-btn" data-admin-edit-operator="${safe(row.game_id)}">查看 / 编辑账号</button></div>
         </article>`;
       }).join("")||'<div class="admin-crud-card admin-table-empty">没有找到游戏运营后台资料。</div>';
     };
     paint();$("#adminOperatorSearch").addEventListener("input",paint);
-    host.addEventListener("click",event=>{const button=event.target.closest("[data-admin-edit-operator]");if(button)adminGameOperatorEditor(button.dataset.adminEditOperator);});
+    host.addEventListener("click",event=>{const quick=event.target.closest("[data-admin-quick-login-operator]"),button=event.target.closest("[data-admin-edit-operator]");if(quick)adminGameOperatorQuickLogin(quick.dataset.adminQuickLoginOperator);else if(button)adminGameOperatorEditor(button.dataset.adminEditOperator);});
     if(focusGameId)await adminGameOperatorEditor(focusGameId);
   }catch(error){$("#adminOperatorGrid").innerHTML=`<div class="admin-crud-card admin-table-error">${safe(adminErrorText(error))}<p class="admin-inline-note">请确认已执行游戏运营后台模板数据库迁移，并且当前账号具有网站管理员权限。</p></div>`;}
+}
+async function adminGameOperatorQuickLogin(gameId){
+  const host=$("#adminOperatorFormHost");if(!host)return;
+  host.innerHTML='<section class="admin-crud-card"><div class="loading-spinner"></div><p>正在通过管理员安全接口读取登录凭据…</p></section>';
+  try{
+    const {data:record,error}=await supabase.rpc("qy_admin_get_game_operator_account",{p_game_id:gameId});
+    if(error)throw error;
+    if(!record)throw new Error("没有找到该游戏的运营后台资料。");
+    const loginUrl=validGameExternalUrl(record.login_url);
+    host.innerHTML=`<section class="admin-crud-card admin-editor-card admin-operator-quick-login">
+      <div class="admin-section-heading"><div><h2>${safe(record.game_name)} · 快速登录助手</h2><p>凭据仅在本次管理员操作中读取，不会保存到浏览器本地或 URL。</p></div><button type="button" class="admin-small-btn" id="adminCloseQuickLogin">关闭</button></div>
+      <div class="admin-operator-editor-context"><span>${safe(record.game_id)}</span>${record.has_password?'<b class="admin-status-pill is-live">Vault 已保存密码</b>':'<b class="admin-status-pill is-off">尚未设置密码</b>'}</div>
+      <div class="admin-quick-login-fields">
+        <label class="admin-form-field"><span>后台账号 / 用户名</span><div class="admin-quick-login-input"><input type="text" readonly autocomplete="off" value="${safe(record.username||"")}" id="adminQuickLoginUsername" placeholder="尚未设置账号"><button type="button" class="admin-small-btn" id="adminCopyQuickLoginUsername" ${record.username?"":"disabled"}>复制账号</button></div></label>
+        <label class="admin-form-field"><span>后台密码</span><div class="admin-quick-login-input"><input type="password" readonly autocomplete="off" value="${safe(record.password||"")}" id="adminQuickLoginPassword" placeholder="${record.has_password?"已保存密码":"尚未设置密码"}"><button type="button" class="admin-small-btn" id="adminToggleQuickLoginPassword" ${record.has_password?"":"disabled"}>显示</button><button type="button" class="admin-small-btn" id="adminCopyQuickLoginPassword" ${record.password?"":"disabled"}>复制密码</button></div></label>
+      </div>
+      <p class="admin-inline-note">安全说明：浏览器禁止一个网站直接读取或填写另一个网站的登录表单（跨域 / 同源策略）。请先复制账号和密码，再打开后台粘贴登录。密码不会写入 localStorage、URL 或审计日志；关闭此窗口后会清除页面中的凭据字段。</p>
+      <div class="admin-form-actions">${loginUrl?`<a class="primary admin-quick-login-open" href="${safe(loginUrl)}" target="_blank" rel="noopener noreferrer">打开后台登录页 ↗</a>`:'<span class="admin-inline-muted">尚未设置有效的后台登录地址</span>'}<button type="button" class="admin-small-btn" id="adminCloseQuickLoginSecondary">完成并关闭</button></div>
+      <p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p>
+    </section>`;
+    const modalClose=adminMountEditorModal(host,"admin-operator-quick-login-modal");
+    const username=$("#adminQuickLoginUsername"),password=$("#adminQuickLoginPassword");
+    const close=()=>{if(username)username.value="";if(password)password.value="";modalClose();host.innerHTML="";};
+    $("#adminCloseQuickLogin").onclick=close;$("#adminCloseQuickLoginSecondary").onclick=close;
+    $("#adminToggleQuickLoginPassword").onclick=()=>{password.type=password.type==="password"?"text":"password";$("#adminToggleQuickLoginPassword").textContent=password.type==="password"?"显示":"隐藏";};
+    const copyCredential=async(field,label)=>{
+      if(!field?.value){toast(`没有可复制的${label}。`);return;}
+      if(!navigator.clipboard?.writeText){field.focus();field.select();toast(`请按 Ctrl+C 复制${label}。`);return;}
+      try{await navigator.clipboard.writeText(field.value);toast(`${label}已复制，请注意保管。`);}
+      catch(error){field.focus();field.select();toast(`自动复制失败，请按 Ctrl+C 复制${label}。`);}
+    };
+    $("#adminCopyQuickLoginUsername").onclick=()=>copyCredential(username,"账号");
+    $("#adminCopyQuickLoginPassword").onclick=()=>copyCredential(password,"密码");
+  }catch(error){
+    host.innerHTML=`<section class="admin-crud-card admin-table-error">${safe(adminErrorText(error))}<p class="admin-inline-note">请确认当前账号具有网站管理员权限，且 033 运营后台 Vault 迁移已成功执行。</p><button type="button" class="admin-small-btn" id="adminCloseQuickLoginError">关闭</button></section>`;
+    $("#adminCloseQuickLoginError").onclick=()=>{host.innerHTML="";};
+  }
 }
 async function adminGameOperatorEditor(gameId){
   const host=$("#adminOperatorFormHost");if(!host)return;
@@ -2091,13 +2306,21 @@ function adminAnnouncementEditor(sourceKey){
   const selectedRelatedIds=new Set(Array.isArray(original.relatedGameIds)?original.relatedGameIds.map(String):[]);
   const relatedGameOptions=adminCache.games.map(game=>`<option value="${safe(game.id)}" ${selectedRelatedIds.has(String(game.id))?"selected":""}>${safe(game.name)} (${safe(game.id)})</option>`).join("");
   const scope=row?.scope||"site",category=row?.category||(scope==="site"?"青衣游戏网站公告":"公告");
+  const releaseRaw=original.publicReleaseAt||original.public_release_at||original.betaPublicAt||original.beta_public_at||original.publicTestAt||original.public_test_at||"";
+  const publicReleaseInputValue=(()=>{
+    if(!releaseRaw)return "";
+    const stamp=Date.parse(String(releaseRaw));if(!Number.isFinite(stamp))return "";
+    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(stamp));
+    const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+    return `${values.year}-${values.month}-${values.day}T${values.hour}:${values.minute}`;
+  })();
   const host=$("#adminAnnouncementFormHost");if(!host)return;
   host.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑公告":"发布公告"}</h2><p>全站公告仅用于新游上架及青衣游戏网站公告；游戏公告归属具体游戏。</p></div><button type="button" class="admin-small-btn" id="adminCloseAnnouncementEditor">关闭</button></div><form id="adminAnnouncementForm" class="admin-data-form"><div class="admin-form-grid">
     <label class="admin-form-field"><span>公告归属</span><select name="scope"><option value="site" ${scope==="site"?"selected":""}>全站公告</option><option value="game" ${scope==="game"?"selected":""}>游戏专属公告</option></select></label>
     <label class="admin-form-field" id="adminAnnouncementGameWrap"><span>所属游戏</span><select name="game_id">${gameOptions}</select></label>
     <label class="admin-form-field admin-form-field-wide" id="adminAnnouncementRelatedGamesWrap"><span>关联游戏（可多选；新游上架公告至少选择一款）</span><select name="related_game_ids" multiple size="5">${relatedGameOptions}</select></label>
-    <label class="admin-form-field"><span>公告类型</span><select name="category">${(scope==="site"?["新游上架","青衣游戏网站公告"]:["公告","活动","更新","新区","维护","攻略","福利","游戏上新"]).map(v=>`<option value="${safe(v)}" ${category===v?"selected":""}>${safe(v)}</option>`).join("")}</select></label>
-    ${adminHtmlField("公告标题","title",row?.title||"","text",'required maxlength="180"')}${adminHtmlField("发布日期","date",row?.date||dateKey(),"date",'required')}${adminHtmlField("发布时间","publish_time",row?.publish_time||"","time")}${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}
+    <label class="admin-form-field"><span>公告类型</span><select name="category">${(scope==="site"?["新游上架","青衣游戏网站公告"]:["公告","活动","更新","新区","公测时间","维护","攻略","福利","游戏上新"]).map(v=>`<option value="${safe(v)}" ${category===v?"selected":""}>${safe(v)}</option>`).join("")}</select></label>
+    ${adminHtmlField("公告标题","title",row?.title||"","text",'required maxlength="180"')}${adminHtmlField("发布日期","date",row?.date||dateKey(),"date",'required')}${adminHtmlField("发布时间","publish_time",row?.publish_time||"","time")}<label class="admin-form-field" id="adminAnnouncementPublicReleaseWrap" ${/公测/.test(category)?"":"hidden"}><span>公测开放时间（北京时间 UTC+8；可被系统自动读取）</span><input name="public_release_at" type="datetime-local" value="${safe(publicReleaseInputValue)}"></label>${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}
     </div>${adminHtmlTextarea("公告正文","content",row?.content||"",'rows="10" required')}${adminHtmlTextarea("公告图片地址（每行一个；支持项目路径或 HTTPS 链接）","banner_images",(row?.banner_images||[]).join("\n"),'rows="3"')}
     <label class="admin-form-field admin-file-field"><span>上传公告图片（可多选，单张最大 10 MB）</span><input name="bannerFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
     ${adminHtmlTextarea("其他公告关联资料 JSON（例如 redeemCodes）","extra",JSON.stringify(extra,null,2),'rows="5" spellcheck="false"')}
@@ -2108,13 +2331,17 @@ function adminAnnouncementEditor(sourceKey){
   const setScope=()=>{
     const isGame=scopeSelect.value==="game",previous=categorySelect.value;
     gameWrap.hidden=!isGame;relatedGamesWrap.hidden=isGame;
-    const options=isGame?["公告","活动","更新","新区","维护","攻略","福利","游戏上新"]:["新游上架","青衣游戏网站公告"];
+    const options=isGame?["公告","活动","更新","新区","公测时间","维护","攻略","福利","游戏上新"]:["新游上架","青衣游戏网站公告"];
     if(row&&row.scope===scopeSelect.value&&row.category&&!options.includes(row.category))options.push(row.category);
     categorySelect.innerHTML=options.map(v=>`<option value="${safe(v)}">${safe(v)}</option>`).join("");
     const preferred=row&&row.scope===scopeSelect.value?row.category:previous;
     categorySelect.value=options.includes(preferred)?preferred:(isGame?"公告":"青衣游戏网站公告");
   };
-  setScope();scopeSelect.addEventListener("change",setScope);
+  setScope();
+  const publicReleaseWrap=$("#adminAnnouncementPublicReleaseWrap");
+  const syncPublicReleaseField=()=>{if(publicReleaseWrap)publicReleaseWrap.hidden=!(scopeSelect.value==="game"&&/公测/.test(categorySelect.value));};
+  scopeSelect.addEventListener("change",()=>{setScope();syncPublicReleaseField();});
+  categorySelect.addEventListener("change",syncPublicReleaseField);syncPublicReleaseField();
   const close=modalClose;$("#adminCloseAnnouncementEditor").onclick=close;$("#adminCancelAnnouncementEditor").onclick=close;
   form.addEventListener("submit",async event=>{event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
     try{
@@ -2127,7 +2354,9 @@ function adminAnnouncementEditor(sourceKey){
       let images=form.elements.banner_images.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
       const uploaded=[];for(const file of [...form.elements.bannerFiles.files])uploaded.push(await adminUploadImage(file,"announcements"));
       images=[...images,...uploaded];if(images.some(src=>!contentImageUrl(src)))throw new Error("公告图片地址必须是 images/ 下路径或有效 HTTP(S) 地址。");
+      const publicReleaseRaw=String(form.elements.public_release_at?.value||"").trim();
       const contentData={...extras,relatedGameIds,category,title,date,publishTime,content,pinned:form.elements.pinned.checked,bannerImages:images};
+      if(publicReleaseRaw)contentData.publicReleaseAt=`${publicReleaseRaw}:00+08:00`;
       const key=row?.source_key||`${currentScope==="site"?"site":`game:${gameId}`}:admin:${adminUniqueToken()}`;
       const payload={source_key:key,scope:currentScope,game_id:currentScope==="game"?gameId:null,category,title,date,publish_time:publishTime,content,pinned:form.elements.pinned.checked,banner_images:images,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData};
       const result=row?await supabase.from("qy_announcements").update(payload).eq("source_key",row.source_key):await supabase.from("qy_announcements").insert(payload);
@@ -2142,20 +2371,27 @@ async function adminPinAnnouncement(key){const row=adminCache.announcements.find
 async function adminDeleteAnnouncement(key){const row=adminCache.announcements.find(x=>x.source_key===key);if(!row||!confirm(`确定删除公告「${row.title}」吗？`))return;const {error}=await supabase.from("qy_announcements").delete().eq("source_key",key);if(error){toast(adminErrorText(error));return}toast("公告已删除。");await adminRefreshContent();await adminAnnouncementsPage()}
 async function adminLoadCodes(){
   const [{data:rows,error},{data:games,error:gameError}]=await Promise.all([
-    supabase.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,is_published,content_data,updated_at").order("game_id",{ascending:true}).order("sort_order",{ascending:true}),
+    supabase.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,is_published,content_data,updated_at").order("game_id",{ascending:true}).order("created_at",{ascending:true}).order("id",{ascending:true}),
     supabase.from("qy_games").select("id,name,sort_order").order("sort_order",{ascending:true}).order("id",{ascending:true})
-  ]);if(error)throw error;if(gameError)throw gameError;adminCache.codes=rows||[];adminCache.games=sortGameRows(games||adminCache.games);return rows||[];
+  ]);if(error)throw error;if(gameError)throw gameError;adminCache.codes=(rows||[]).sort((a,b)=>String(a.game_id||"").localeCompare(String(b.game_id||""))||compareRedeemCodePublishOrder(a,b));adminCache.games=sortGameRows(games||adminCache.games);return adminCache.codes;
 }
-async function adminCodesPage(){
+async function adminCodesPage(restoreState=null){
   app.innerHTML=`<section class="admin-shell">${adminPageHeader("兑换码管理","按游戏维护兑换码、奖励、来源及有效期。新增并发布兑换码时，会自动在对应游戏详情页创建“新增兑换码”公告。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索兑换码</span><input id="adminCodeSearch" type="search" placeholder="兑换码、奖励或游戏名称"></label><select id="adminCodeGameFilter" class="admin-toolbar-select"><option value="">全部游戏</option></select><button class="primary" id="adminNewCode" type="button">＋ 新增兑换码</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>兑换码</th><th>所属游戏</th><th>奖励 / 来源</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="adminCodeRows"><tr><td colspan="6">正在读取兑换码…</td></tr></tbody></table></div></div><div class="admin-crud-form-host" id="adminCodeFormHost"></div></section>`;
   try{
     const rows=await adminLoadCodes(),gameNames=new Map(adminCache.games.map(g=>[g.id,g.name]));
     $("#adminCodeGameFilter").innerHTML='<option value="">全部游戏</option>'+adminCache.games.map(g=>`<option value="${safe(g.id)}">${safe(g.name)}</option>`).join("");
+    if(restoreState){
+      $("#adminCodeSearch").value=restoreState.search||"";
+      $("#adminCodeGameFilter").value=restoreState.gameId||"";
+    }
     const tbody=$("#adminCodeRows");
     const paint=()=>{const q=$("#adminCodeSearch").value.trim().toLowerCase(),gameId=$("#adminCodeGameFilter").value;const filtered=rows.filter(row=>(!gameId||row.game_id===gameId)&&`${row.code} ${row.reward} ${row.source} ${gameNames.get(row.game_id)||""}`.toLowerCase().includes(q));
       tbody.innerHTML=filtered.map(row=>`<tr><td><strong class="admin-code-text">${safe(row.code)}</strong></td><td>${safe(gameNames.get(row.game_id)||row.game_id)}</td><td><div class="admin-primary-cell"><span>${safe((row.reward||"").slice(0,90))}${(row.reward||"").length>90?"…":""}</span><small>${safe(row.source||"未标注来源")}</small></div></td><td>${row.expires_at?safe(new Date(row.expires_at).toLocaleString("zh-CN")):safe(row.content_data?.expiryLabel||"未注明")}</td><td><span class="admin-status-pill ${row.is_published?"is-live":"is-off"}">${row.is_published?"已发布":"已隐藏"}</span></td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-edit-code="${row.id}">编辑</button><button type="button" class="admin-small-btn" data-admin-toggle-code="${row.id}">${row.is_published?"隐藏":"发布"}</button><button type="button" class="admin-small-btn is-danger" data-admin-delete-code="${row.id}">删除</button></div></td></tr>`).join("")||'<tr><td colspan="6" class="admin-table-empty">没有找到兑换码。</td></tr>';
     };
     paint();$("#adminCodeSearch")?.addEventListener("input",paint);$("#adminCodeGameFilter")?.addEventListener("change",paint);$("#adminNewCode")?.addEventListener("click",()=>adminCodeEditor(null));
+    if(restoreState&&Number.isFinite(Number(restoreState.scrollY))){
+      requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:Math.max(0,Number(restoreState.scrollY)||0),behavior:"auto"})));
+    }
     tbody.addEventListener("click",event=>{
       const edit=event.target.closest("[data-admin-edit-code]"),toggle=event.target.closest("[data-admin-toggle-code]"),remove=event.target.closest("[data-admin-delete-code]");
       if(edit)adminCodeEditor(Number(edit.dataset.adminEditCode));else if(toggle)adminToggleCode(Number(toggle.dataset.adminToggleCode));else if(remove)adminDeleteCode(Number(remove.dataset.adminDeleteCode));
@@ -2174,7 +2410,8 @@ function adminCodeEditor(codeId){
     ${adminHtmlField("兑换码","code",row?.code||"","text",'required maxlength="120"')}${adminHtmlField("来源 / 福利类型","source",row?.source||"","text",'maxlength="120"')}
     <label class="admin-form-field"><span>有效期方式</span><select name="expiry_mode"><option value="beta_end" ${initialExpiryMode==="beta_end"?"selected":""}>至内测结束</option><option value="permanent" ${initialExpiryMode==="permanent"?"selected":""}>永久有效</option><option value="custom" ${initialExpiryMode==="custom"?"selected":""}>设置截止时间</option><option value="unspecified" ${initialExpiryMode==="unspecified"?"selected":""}>暂未注明</option></select></label>
     <label class="admin-form-field" id="adminCodeExpiryDateWrap"><span>有效期截止时间</span><input name="expires_at" type="datetime-local" value="${safe(adminDateTimeInput(row?.expires_at))}"></label>
-    ${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}</div>
+    <input type="hidden" name="sort_order" value="${safe(row?.sort_order??0)}"></div>
+    <p class="admin-inline-note">兑换码按照实际发布时间由早到晚排列；隐藏后重新发布时，会按新的发布时间重新排到对应位置。历史排序值仅为旧数据兼容保留。</p>
     <p class="admin-inline-note">选择“至内测结束”会在游戏兑换码和自动公告中显示“有效期至内测结束”；选择“永久有效”或“暂未注明”时不会生成截止时间。</p>
     ${adminHtmlTextarea("奖励内容","reward",row?.reward||"",'rows="6"')}${adminHtmlTextarea("其他兑换码资料 JSON","extra",JSON.stringify(extra,null,2),'rows="4" spellcheck="false"')}
     <div class="admin-form-checks">${adminCheck("发布到游戏详情页","is_published",row?!!row.is_published:true)}</div><div class="admin-form-actions"><button class="primary" type="submit">保存兑换码</button><button class="admin-small-btn" type="button" id="adminCancelCodeEditor">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p></form></section>`;
@@ -2192,7 +2429,16 @@ function adminCodeEditor(codeId){
     }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;return}submit.disabled=false;
   });
 }
-async function adminToggleCode(id){const row=adminCache.codes.find(x=>Number(x.id)===Number(id));if(!row)return;const {error}=await supabase.from("qy_redeem_codes").update({is_published:!row.is_published}).eq("id",id);if(error){toast(adminErrorText(error));return}toast(row.is_published?"兑换码已隐藏。":"兑换码已发布。");await adminRefreshContent();await adminCodesPage()}
+async function adminToggleCode(id){
+  const row=adminCache.codes.find(x=>Number(x.id)===Number(id));if(!row)return;
+  const scrollY=window.scrollY||0;
+  const viewState={search:$("#adminCodeSearch")?.value||"",gameId:$("#adminCodeGameFilter")?.value||"",scrollY};
+  const {error}=await supabase.from("qy_redeem_codes").update({is_published:!row.is_published}).eq("id",id);
+  if(error){toast(adminErrorText(error));return}
+  toast(row.is_published?"兑换码已隐藏。":"兑换码已发布。");
+  await adminRefreshContent();
+  await adminCodesPage(viewState);
+}
 async function adminDeleteCode(id){const row=adminCache.codes.find(x=>Number(x.id)===Number(id));if(!row||!confirm(`确定删除兑换码「${row.code}」吗？对应公告中的兑换码引用也会同步清理。`))return;const {error}=await supabase.rpc("qy_admin_delete_redeem_code",{p_code_id:id});if(error){toast(adminErrorText(error));return}toast("兑换码已删除，公告关联已同步清理。");await adminRefreshContent();await adminCodesPage()}
 
 // QingYi Game · Stage 6B public points shop storefront
@@ -2210,15 +2456,18 @@ function shopProductImage(product,large=false){
 }
 function shopProductCard(product,categoryName=""){
   const stockOut=product.stock_quantity!==null&&product.stock_quantity!==undefined&&Number(product.stock_quantity)<=0;
-  return `<a class="shop-product-card" href="#shop/${Number(product.id)}">
-    <div class="shop-product-media">${shopProductImage(product)}${product.is_featured?'<span class="shop-featured-tag">精选</span>':""}${stockOut?'<span class="shop-soldout-tag">暂时售罄</span>':""}</div>
+  const priceMarkup=product.is_price_pending
+    ? '<strong class="shop-price-pending">敬请期待</strong>'
+    : `<strong>${Number(product.price_points)||0}<small> 青衣积分</small></strong>`;
+  return `<a class="shop-product-card ${product.is_price_pending?"is-price-pending":""}" href="#shop/${Number(product.id)}">
+    <div class="shop-product-media">${shopProductImage(product)}${product.is_featured?'<span class="shop-featured-tag">精选</span>':""}${product.is_price_pending?'<span class="shop-soldout-tag shop-coming-soon-tag">敬请期待</span>':stockOut?'<span class="shop-soldout-tag">暂时售罄</span>':""}</div>
     <div class="shop-product-copy">
       <div class="shop-product-meta"><span>${safe(categoryName||shopTypeLabels[product.product_type]||"商城商品")}</span><span>${safe(shopTypeLabels[product.product_type]||"商品")}</span></div>
       <h3>${safe(product.name||"未命名商品")}</h3>
       ${product.subtitle?`<p class="shop-product-subtitle">${safe(product.subtitle)}</p>`:""}
       <p class="shop-product-summary">${safe(product.short_description||"青衣商城精选商品")}</p>
-      <div class="shop-product-requirement">最低 Lv.${Math.max(1,Number(product.required_level)||1)} · ${safe(shopStockLabel(product))}</div>
-      <div class="shop-product-bottom"><strong>${Number(product.price_points)||0}<small> 青衣积分</small></strong><span>查看详情 →</span></div>
+      <div class="shop-product-requirement">${product.is_price_pending?"积分价格待公布":`最低 Lv.${Math.max(1,Number(product.required_level)||1)} · ${safe(shopStockLabel(product))}`}</div>
+      <div class="shop-product-bottom">${priceMarkup}<span>查看详情 →</span></div>
     </div>
   </a>`;
 }
@@ -2291,7 +2540,7 @@ async function shopPage(){
   }
   const [categoryResult,productResult,viewer]=await Promise.all([
     supabase.from("qy_shop_categories").select("id,name,slug,description,icon,sort_order").eq("is_active",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
-    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,image_url,price_points,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,sort_order,content_data,created_at").eq("is_published",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("created_at",{ascending:false}),
+    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,sort_order,content_data,created_at").eq("is_published",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("created_at",{ascending:false}),
     shopViewerState()
   ]);
   if(categoryResult.error||productResult.error){
@@ -2354,7 +2603,7 @@ async function shopProductPage(productId){
     return;
   }
   const [{data:product,error},{data:categories}]=await Promise.all([
-    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,image_url,price_points,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,content_data,created_at").eq("id",id).eq("is_published",true).eq("is_archived",false).maybeSingle(),
+    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,content_data,created_at").eq("id",id).eq("is_published",true).eq("is_archived",false).maybeSingle(),
     supabase.from("qy_shop_categories").select("id,name").eq("is_active",true)
   ]);
   if(error||!product){
@@ -2364,6 +2613,7 @@ async function shopProductPage(productId){
   const viewer=await shopViewerState();
   const category=(categories||[]).find(row=>Number(row.id)===Number(product.category_id));
   const stockOut=product.stock_quantity!==null&&product.stock_quantity!==undefined&&Number(product.stock_quantity)<=0;
+  const pricePending=!!product.is_price_pending;
   const requiredLevel=Math.max(1,Number(product.required_level)||1),price=Math.max(0,Number(product.price_points)||0);
   const purchaseLimit=Math.max(0,Number(product.purchase_limit_per_user)||0);
   const content=product.content_data&&typeof product.content_data==="object"?product.content_data:{};
@@ -2381,7 +2631,8 @@ async function shopProductPage(productId){
   const remainingStock=product.stock_quantity===null||product.stock_quantity===undefined?99:Math.max(0,Number(product.stock_quantity)||0);
   const maxQuantity=Math.min(99,remainingLimit,remainingStock);
   let baseEligible=true,eligibility="",eligibilityClass="shop-eligibility-neutral",loginNeeded=false;
-  if(!viewer.signedIn){eligibility="登录后可以查看自己的青衣积分、等级及兑换资格。";loginNeeded=true;baseEligible=false;}
+  if(pricePending){eligibility="该商品的青衣积分价格尚未确定，敬请期待。";baseEligible=false;}
+  else if(!viewer.signedIn){eligibility="登录后可以查看自己的青衣积分、等级及兑换资格。";loginNeeded=true;baseEligible=false;}
   else if(viewer.error){eligibility="暂时无法核实你的积分和等级，请稍后刷新页面。";baseEligible=false;}
   else if(viewer.banned){eligibility="当前账号受到平台互动限制，暂不能参与商城兑换。";eligibilityClass="shop-eligibility-blocked";baseEligible=false;}
   else if(viewer.level<requiredLevel){eligibility=`当前等级 Lv.${viewer.level}，该商品要求 Lv.${requiredLevel}，暂不符合等级条件。`;eligibilityClass="shop-eligibility-blocked";baseEligible=false;}
@@ -2400,14 +2651,14 @@ async function shopProductPage(productId){
         <h1>${safe(product.name)}</h1>
         ${product.subtitle?`<p class="shop-detail-subtitle">${safe(product.subtitle)}</p>`:""}
         <p class="shop-detail-description">${safe(product.description||product.short_description||"暂无详细介绍。")}</p>
-        <div class="shop-detail-price"><strong>${price.toLocaleString("zh-CN")}</strong><span>青衣积分 / 件</span></div>
+        <div class="shop-detail-price ${pricePending?"is-pending":""}"><strong>${pricePending?"敬请期待":price.toLocaleString("zh-CN")}</strong><span>${pricePending?"积分价格待公布":"青衣积分 / 件"}</span></div>
         <div class="shop-detail-terms">
           <div><small>兑换等级</small><strong>Lv.${requiredLevel} 及以上</strong></div>
           <div><small>库存状态</small><strong>${safe(shopStockLabel(product))}</strong></div>
           <div><small>每人累计上限</small><strong>${purchaseLimit>0?`${purchaseLimit} 件`:"不限"}</strong></div>
         </div>
         <section class="shop-eligibility ${eligibilityClass}" id="shopEligibility" aria-live="polite"><strong>兑换资格</strong><p>${safe(eligibility)}</p>${viewer.signedIn&&!viewer.error?`<small>当前账户：${safe(viewer.displayName)} · Lv.${viewer.level} · ${viewer.points.toLocaleString("zh-CN")} 积分</small>`:""}</section>
-        ${loginNeeded?'<button type="button" class="shop-login-button shop-detail-login" id="shopDetailLogin">登录后兑换</button>':`<section class="shop-purchase-box">
+        ${pricePending?'<section class="shop-purchase-box shop-coming-soon-panel"><strong>敬请期待</strong><p>商品已上架展示，积分价格确定后开放兑换。</p></section>':loginNeeded?'<button type="button" class="shop-login-button shop-detail-login" id="shopDetailLogin">登录后兑换</button>':`<section class="shop-purchase-box">
           <div class="shop-purchase-fields"><label>兑换数量<input id="shopPurchaseQuantity" type="number" min="1" max="${Math.max(1,maxQuantity)}" step="1" value="1" ${!baseEligible?"disabled":""}></label><div class="shop-purchase-total"><small>本次合计</small><strong id="shopPurchaseTotal">${price.toLocaleString("zh-CN")} 积分</strong></div></div>
           ${maxQuantity>0?`<small class="shop-purchase-hint">本次最多可兑换 ${maxQuantity} 件${purchaseLimit>0?` · 已兑换 ${purchasedQuantity} 件`:""}</small>`:""}
           <label class="shop-buyer-note">订单备注（选填）<textarea id="shopBuyerNote" rows="2" maxlength="500" placeholder="如有领取或联系方面的说明，可填写在这里。" ${!baseEligible?"disabled":""}></textarea></label>
@@ -2608,7 +2859,7 @@ async function shopCampaignsPage(){
 // QingYi Game · Stage 6A shop catalog administration
 async function adminLoadShopCatalog(){
   const [{data:products,error:productError},{data:categories,error:categoryError}]=await Promise.all([
-    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,image_url,price_points,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,sort_order,content_data,updated_at").order("sort_order",{ascending:true}).order("id",{ascending:false}),
+    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,sort_order,content_data,updated_at").order("sort_order",{ascending:true}).order("id",{ascending:false}),
     supabase.from("qy_shop_categories").select("id,slug,name,description,icon,sort_order,is_active,updated_at").order("sort_order",{ascending:true}).order("id",{ascending:true})
   ]);
   if(productError)throw productError;if(categoryError)throw categoryError;
@@ -2707,7 +2958,7 @@ async function adminShopProductsPage(){
         const state=row.is_archived?"archived":row.is_published?"published":"draft";
         return matches&&catMatch&&(!status||state===status);
       });
-      tbody.innerHTML=rows.map(row=>`<tr><td><div class="admin-game-cell">${row.image_url?`<img src="${safe(row.image_url)}" alt="" loading="lazy">`:'<span class="admin-table-thumb">礼</span>'}<span><strong>${safe(row.name)}</strong><small>${safe(row.sku||`商品 #${row.id}`)}</small></span></div></td><td><div class="admin-primary-cell"><strong>${safe(catMap.get(Number(row.category_id))||"未分类")}</strong><small>${safe(({digital:"虚拟商品",physical:"实物商品",service:"服务",voucher:"兑换券"})[row.product_type]||row.product_type)}</small></div></td><td><strong class="admin-code-text">${Number(row.price_points).toLocaleString("zh-CN")} 积分</strong></td><td>Lv.${Number(row.required_level)||1}</td><td>${row.stock_quantity===null?"不限库存":Number(row.stock_quantity)===0?'<span class="admin-status-pill is-off">无库存</span>':Number(row.stock_quantity).toLocaleString("zh-CN")}</td><td><span class="admin-status-pill ${row.is_archived||!row.is_published?"is-off":"is-live"}">${row.is_archived?"已归档":row.is_published?"已发布":"草稿"}</span>${row.is_featured?'<br><span class="admin-status-pill is-featured">精选</span>':""}</td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-edit-shop-product="${row.id}">编辑</button>${row.is_archived?`<button type="button" class="admin-small-btn" data-admin-restore-shop-product="${row.id}">恢复</button>`:`<button type="button" class="admin-small-btn" data-admin-toggle-shop-product="${row.id}">${row.is_published?"下架":"发布"}</button><button type="button" class="admin-small-btn is-danger" data-admin-archive-shop-product="${row.id}">归档</button>`}</div></td></tr>`).join("")||'<tr><td colspan="7" class="admin-table-empty">没有找到商品。可以新增商品，或调整搜索和筛选条件。</td></tr>';
+      tbody.innerHTML=rows.map(row=>`<tr><td><div class="admin-game-cell">${row.image_url?`<img src="${safe(row.image_url)}" alt="" loading="lazy">`:'<span class="admin-table-thumb">礼</span>'}<span><strong>${safe(row.name)}</strong><small>${safe(row.sku||`商品 #${row.id}`)}</small></span></div></td><td><div class="admin-primary-cell"><strong>${safe(catMap.get(Number(row.category_id))||"未分类")}</strong><small>${safe(({digital:"虚拟商品",physical:"实物商品",service:"服务",voucher:"兑换券"})[row.product_type]||row.product_type)}</small></div></td><td><strong class="admin-code-text">${row.is_price_pending?"待定 · 敬请期待":`${Number(row.price_points).toLocaleString("zh-CN")} 积分`}</strong></td><td>Lv.${Number(row.required_level)||1}</td><td>${row.stock_quantity===null?"不限库存":Number(row.stock_quantity)===0?'<span class="admin-status-pill is-off">无库存</span>':Number(row.stock_quantity).toLocaleString("zh-CN")}</td><td><span class="admin-status-pill ${row.is_archived||!row.is_published?"is-off":"is-live"}">${row.is_archived?"已归档":row.is_published?"已发布":"草稿"}</span>${row.is_featured?'<br><span class="admin-status-pill is-featured">精选</span>':""}</td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-edit-shop-product="${row.id}">编辑</button>${row.is_archived?`<button type="button" class="admin-small-btn" data-admin-restore-shop-product="${row.id}">恢复</button>`:`<button type="button" class="admin-small-btn" data-admin-toggle-shop-product="${row.id}">${row.is_published?"下架":"发布"}</button><button type="button" class="admin-small-btn is-danger" data-admin-archive-shop-product="${row.id}">归档</button>`}</div></td></tr>`).join("")||'<tr><td colspan="7" class="admin-table-empty">没有找到商品。可以新增商品，或调整搜索和筛选条件。</td></tr>';
     };
     paint();$("#adminShopProductSearch")?.addEventListener("input",paint);$("#adminShopProductCategory")?.addEventListener("change",paint);$("#adminShopProductStatus")?.addEventListener("change",paint);
     $("#adminShopNewProduct")?.addEventListener("click",()=>adminShopProductEditor(null));
@@ -2728,6 +2979,7 @@ function adminShopProductEditor(productId){
     ${adminHtmlField("商品名称","name",row?.name||"","text",'required maxlength="160"')}${adminHtmlField("SKU（可选，唯一）","sku",row?.sku||"","text",'maxlength="80" placeholder="例如 QY-GIFT-001"')}
     <label class="admin-form-field"><span>商品分类</span><select name="category_id"><option value="">未分类</option>${categories.map(x=>`<option value="${x.id}" ${Number(row?.category_id)===Number(x.id)?"selected":""} ${!x.is_active?"disabled":""}>${safe(x.name)}${x.is_active?"":"（已停用）"}</option>`).join("")}</select></label>
     <label class="admin-form-field"><span>商品类型</span><select name="product_type"><option value="digital" ${!row||row.product_type==="digital"?"selected":""}>虚拟商品</option><option value="physical" ${row?.product_type==="physical"?"selected":""}>实物商品</option><option value="service" ${row?.product_type==="service"?"selected":""}>服务</option><option value="voucher" ${row?.product_type==="voucher"?"selected":""}>兑换券</option></select></label>
+    <label class="admin-form-field"><span>积分价格状态</span><select name="price_mode"><option value="fixed" ${!row?.is_price_pending?"selected":""}>已确定积分价格</option><option value="pending" ${row?.is_price_pending?"selected":""}>待定 · 敬请期待</option></select></label>
     ${adminHtmlField("所需青衣积分","price_points",row?.price_points??0,"number",'required min="0" step="1"')}${adminHtmlField("最低玩家等级","required_level",row?.required_level??1,"number",'required min="1" step="1"')}${adminHtmlField("库存数量（留空表示不限）","stock_quantity",row?.stock_quantity??"","number",'min="0" step="1" placeholder="留空 = 不限库存"')}${adminHtmlField("每位玩家累计兑换上限（0不限）","purchase_limit_per_user",row?.purchase_limit_per_user??0,"number",'min="0" step="1"')}${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}${adminHtmlField("商品图片地址","image_url",row?.image_url||"","text",'placeholder="images/… 或 https://…"')}
   </div><label class="admin-form-field admin-file-field"><span>上传商品图片（JPG / PNG / WEBP / GIF，最大 10 MB）</span><input name="image_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
   ${adminHtmlField("副标题","subtitle",row?.subtitle||"","text",'maxlength="160"')}${adminHtmlTextarea("简短介绍","short_description",row?.short_description||"",'rows="2" maxlength="240"')}${adminHtmlTextarea("商品详细说明","description",row?.description||"",'rows="5"')}${adminHtmlTextarea("公开扩展资料 JSON","content_data",JSON.stringify(extra,null,2),'rows="5" spellcheck="false"')}
@@ -2735,13 +2987,17 @@ function adminShopProductEditor(productId){
   <div class="admin-form-checks">${adminCheck("设为商城精选商品","is_featured",!!row?.is_featured)}${adminCheck("发布到玩家商城","is_published",!!row?.is_published&&!row?.is_archived)}</div>
   <div class="admin-form-actions"><button class="primary" type="submit">保存商品</button><button class="admin-small-btn" type="button" id="adminShopCancelProduct">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p></form></section>`;
   const form=$("#adminShopProductForm"),close=()=>{host.innerHTML=""};$("#adminShopCloseProduct").onclick=close;$("#adminShopCancelProduct").onclick=close;
+  const priceMode=form.elements.price_mode,priceInput=form.elements.price_points;
+  const syncPriceMode=()=>{const pending=priceMode.value==="pending";priceInput.disabled=pending;priceInput.required=!pending;priceInput.closest(".admin-form-field")?.classList.toggle("is-price-pending",pending);};
+  priceMode.addEventListener("change",syncPriceMode);syncPriceMode();
   form.addEventListener("submit",async event=>{
     event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
     try{
       const name=form.elements.name.value.trim(),sku=form.elements.sku.value.trim()||null;
-      const price=Number(form.elements.price_points.value),requiredLevel=Number(form.elements.required_level.value),stockRaw=form.elements.stock_quantity.value.trim(),limit=Number(form.elements.purchase_limit_per_user.value),sort=Number(form.elements.sort_order.value)||0;
+      const pricePending=priceMode.value==="pending";
+      const price=pricePending?Math.max(0,Number(row?.price_points)||0):Number(form.elements.price_points.value),requiredLevel=Number(form.elements.required_level.value),stockRaw=form.elements.stock_quantity.value.trim(),limit=Number(form.elements.purchase_limit_per_user.value),sort=Number(form.elements.sort_order.value)||0;
       if(!name)throw new Error("请填写商品名称。");
-      if(!Number.isSafeInteger(price)||price<0)throw new Error("青衣积分价格必须为非负整数。");
+      if(!pricePending&&(!Number.isSafeInteger(price)||price<0))throw new Error("青衣积分价格必须为非负整数。");
       if(!Number.isSafeInteger(requiredLevel)||requiredLevel<1)throw new Error("最低等级必须是大于等于1的整数。");
       if(stockRaw!==""&&(!Number.isSafeInteger(Number(stockRaw))||Number(stockRaw)<0))throw new Error("库存必须是非负整数，留空表示不限库存。");
       if(!Number.isSafeInteger(limit)||limit<0)throw new Error("每位玩家兑换上限必须为非负整数。");
@@ -2750,7 +3006,7 @@ function adminShopProductEditor(productId){
       if(imageUrl&&!contentImageUrl(imageUrl))throw new Error("商品图片地址必须是 images/ 下的项目图片路径或有效 HTTP(S) 地址。");
       const contentData=adminJsonObject(form.elements.content_data.value,"商品公开扩展资料");
       const categoryRaw=form.elements.category_id.value;
-      const payload={category_id:categoryRaw?Number(categoryRaw):null,sku,name,subtitle:form.elements.subtitle.value.trim(),short_description:form.elements.short_description.value.trim(),description:form.elements.description.value.trim(),product_type:form.elements.product_type.value,image_url:imageUrl,price_points:price,required_level:requiredLevel,stock_quantity:stockRaw===""?null:Number(stockRaw),purchase_limit_per_user:limit,is_featured:form.elements.is_featured.checked,is_published:row?.is_archived?false:form.elements.is_published.checked,is_archived:!!row?.is_archived,sort_order:sort,content_data:contentData,updated_by:activeSession.user.id};
+      const payload={category_id:categoryRaw?Number(categoryRaw):null,sku,name,subtitle:form.elements.subtitle.value.trim(),short_description:form.elements.short_description.value.trim(),description:form.elements.description.value.trim(),product_type:form.elements.product_type.value,image_url:imageUrl,price_points:price,is_price_pending:pricePending,required_level:requiredLevel,stock_quantity:stockRaw===""?null:Number(stockRaw),purchase_limit_per_user:limit,is_featured:form.elements.is_featured.checked,is_published:row?.is_archived?false:form.elements.is_published.checked,is_archived:!!row?.is_archived,sort_order:sort,content_data:contentData,updated_by:activeSession.user.id};
       if(!row)payload.created_by=activeSession.user.id;
       const result=row?await supabase.from("qy_shop_products").update(payload).eq("id",row.id):await supabase.from("qy_shop_products").insert(payload);
       if(result.error)throw result.error;
@@ -3130,7 +3386,11 @@ async function adminPage(section="overview",subsection=null){
     app.innerHTML=`<section class="admin-shell"><header class="admin-header"><div><span class="admin-eyebrow">QINGYI CONTROL CENTER</span><h1>青衣网站管理后台</h1><p>欢迎回来，${safe(activeSession.user.email||"网站管理员")}。游戏后台链接仍属于各款游戏自身，本后台只管理青衣游戏平台。</p></div><span class="admin-secure-pill">管理员权限已验证</span></header>
       <div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>内容数据源：${contentDataSource==="supabase"?"Supabase 内容库":"本地 JSON 回退"}</strong><p>${contentDataSource==="supabase"?"前台已读取 Supabase 中的游戏、公告及兑换码资料。":"当前页面使用本地 JSON 资料；请先执行内容库迁移并确认导入成功。"}</p></div></div>
       <div class="admin-stats-grid">${cards.map(([label,value,sub,icon,href])=>`<a class="admin-stat-card" href="#admin/${href}"><span class="admin-stat-icon">${icon}</span><strong>${Number(value||0).toLocaleString("zh-CN")}</strong><b>${label}</b><small>${safe(sub)}</small></a>`).join("")}</div>
-      <div class="admin-module-grid"><a href="#admin/games"><strong>游戏管理</strong><span>新增、编辑、发布、下架游戏及封面</span><b>进入模块 →</b></a><a href="#admin/operators"><strong>游戏运营后台模板</strong><span>集中保存每款游戏的登录地址、备注、账号及加密密码</span><b>管理运营账号 →</b></a><a href="#admin/announcements"><strong>公告管理</strong><span>发布、编辑、置顶网站公告及游戏公告</span><b>进入模块 →</b></a><a href="#admin/codes"><strong>兑换码管理</strong><span>按游戏新增、编辑和维护兑换码</span><b>进入模块 →</b></a><a href="#admin/players"><strong>玩家管理</strong><span>账号、角色、封禁状态及成长资料</span><b>进入模块 →</b></a><a href="#admin/community"><strong>社区管理</strong><span>帖子、评论、游戏测评及头像审核</span><b>进入模块 →</b></a><a href="#admin/stats"><strong>数据统计</strong><span>玩家、内容与社区活动概览</span><b>进入模块 →</b></a><a href="#admin/shop"><strong>青衣商城</strong><span>商品目录、分类、积分定价、等级门槛与库存资料</span><b>管理商城 →</b></a></div>
+      <div class="admin-module-grid" aria-label="其他管理工具">
+        <a class="admin-stat-card admin-module-stat-card" href="#admin/operators"><span class="admin-stat-icon">🔐</span><strong>→</strong><b>游戏运营后台模板</b><small>集中保存游戏运营地址、账号及加密密码</small></a>
+        <a class="admin-stat-card admin-module-stat-card" href="#admin/stats"><span class="admin-stat-icon">📈</span><strong>→</strong><b>数据统计</b><small>玩家、内容与社区活动趋势分析</small></a>
+        <a class="admin-stat-card admin-module-stat-card" href="#admin/shop"><span class="admin-stat-icon">🛍️</span><strong>→</strong><b>青衣商城</b><small>商品目录、分类、积分定价、订单与库存</small></a>
+      </div>
       <section class="admin-audit-card"><div class="admin-section-heading"><div><h2>最近管理操作</h2><p>仅展示由管理员权限操作产生的记录。</p></div><a href="#admin/audit">查看全部 →</a></div>${audit?.length?`<div class="admin-audit-list">${audit.map(item=>`<div><span>${safe(actionLabels[item.action]||item.action)}</span><strong>${safe(item.entity_type)} · ${safe(item.entity_id||"—")}</strong><time>${safe(new Date(item.created_at).toLocaleString("zh-CN"))}</time></div>`).join("")}</div>`:'<p class="admin-empty-note">暂无管理操作记录。</p>'}</section></section>`;
   }catch(error){app.innerHTML=`<section class="panel empty"><h2>管理后台加载失败</h2><p>${safe(error.message||"请确认已执行第五阶段数据库迁移。")}</p><a href="#home">返回首页</a></section>`}
 }
@@ -3163,6 +3423,7 @@ function servicesPage(){
     <div class="player-service-card-grid">
       <a class="player-service-card service-support-card" href="#support"><span class="player-service-icon"><span class="icon">✆</span></span><span class="player-service-eyebrow">GAME SUPPORT</span><h2>游戏售后客服</h2><p>账号问题、充值问题、游戏咨询及平台使用协助。</p><span class="player-service-meta">${safe(data?.contact?.hours||"客服服务时间请查看详情")}</span><span class="player-service-action">进入客服中心 <b>→</b></span></a>
       <a class="player-service-card service-groups-card" href="#community/groups"><span class="player-service-icon"><span class="icon">◎</span></span><span class="player-service-eyebrow">PLAYER GROUPS</span><h2>玩家交流群</h2><p>加入 Discord 或 Telegram，与其他玩家寻找伙伴、交流心得。</p><span class="player-service-meta">Discord · Telegram</span><span class="player-service-action">查看交流群 <b>→</b></span></a>
+      <a class="player-service-card service-messages-card" href="#messages"><span class="player-service-icon"><span class="icon">✉</span></span><span class="player-service-eyebrow">PRIVATE MESSAGES</span><h2>私信与群聊</h2><p>与玩家一对一交流，或进入青衣游戏官方群和其他玩家互动。</p><span class="player-service-meta">一对一私信 · 玩家群聊</span><span class="player-service-action">进入消息中心 <b>→</b></span></a>
       <a class="player-service-card service-forum-card" href="#community/forum"><span class="player-service-icon"><span class="icon">✎</span></span><span class="player-service-eyebrow">DISCUSSION FORUM</span><h2>玩家论坛</h2><p>发布游戏心得、交流攻略、提出建议，参与青衣玩家讨论。</p><span class="player-service-feature-row"><span>发布帖子</span><span>评论回复</span><span>关注动态</span></span><span class="player-service-action">进入玩家论坛 <b>→</b></span></a>
     </div>
     <div class="player-services-tip"><strong>服务提示</strong><span>售后客服负责游戏及账号相关咨询；交流群用于玩家之间交流；论坛内容公开展示。发布帖子及参与互动需要登录青衣游戏账号。</span></div>
@@ -3339,8 +3600,9 @@ function bindNotificationPreferencesPanel(){
 }
 async function notificationsPage(){
   app.innerHTML=`<section class="notifications-page notifications-page-modern">
-    <header class="notifications-hero"><span class="home-section-eyebrow">NOTIFICATION CENTER</span><h1>我的通知</h1><p>社区互动、私信、玩家成长、商城订单，以及你订阅的游戏公告都会集中显示在这里。通知支持日期分组、分类偏好及安静时段；桌面提醒需要在当前浏览器单独授权。</p></header>
+    <header class="notifications-hero"><span class="home-section-eyebrow">NOTIFICATION CENTER</span><h1>我的通知</h1><p>社区互动、私信、玩家成长、商城订单，以及你订阅的游戏公告都会集中显示在这里。浏览器提醒需要单独授权；当前版本仅支持网站仍在浏览器中打开时的提醒，并非手机推送或关闭网页后的 Web Push。</p></header>
     <section class="notification-personal-panel"><div class="notification-section-heading"><div><span class="profile-kicker">PERSONAL ACTIVITY</span><h2>玩家个人通知</h2><p id="notificationPersonalSummary">正在读取未读通知…</p></div><div class="notification-heading-actions">${activeSession?'<button type="button" class="ghost" id="notificationDesktopToggle">开启桌面提醒</button>':""}<button type="button" class="ghost" id="notificationRefresh">刷新</button></div></div>
+      <p class="notification-delivery-note">当前页面在前台时使用站内提示；页面进入后台时才尝试浏览器系统通知。手机通知栏提醒及关闭浏览器后继续接收通知，需要后续配置 PWA / Web Push 和服务器推送服务；仅开启此开关不能实现离线推送。</p>
       <div id="notificationPreferencesHost"></div>
       <div id="notificationCenterHost"><div class="profile-loading">正在载入通知…</div></div>
     </section>

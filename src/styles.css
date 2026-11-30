@@ -2236,3 +2236,126 @@ body.is-game-detail .toast{bottom:94px}
 .dm-group-preview-link p{margin:5px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted,#64748b)}
 .dm-group-thread .dm-group-name-link,.dm-group-thread .dm-group-preview-link{min-width:0}
 .dm-group-thread .dm-avatar{text-decoration:none}
+
+
+
+/* 2026-11-30 final foundation: game pinned announcements and rating */
+.game-detail-pinned-announcements{
+  margin:10px 0 0;padding:13px 16px;border:1px solid #dce7f5;border-radius:0 0 16px 16px;
+  background:rgba(255,255,255,.97);box-shadow:0 8px 22px rgba(37,76,128,.045);min-width:0
+}
+.game-detail-pinned-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;color:#24466f;font-size:12px;font-weight:850}
+.game-detail-pinned-heading small{color:#8292a8;font-size:10px;font-weight:600}
+.game-detail-pinned-list{display:grid;gap:6px}
+.game-detail-pinned-item{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;padding:8px 10px;border-radius:10px;background:#f5f8ff;color:#29405f;text-decoration:none;transition:background .16s ease}
+.game-detail-pinned-item:hover{background:#eaf2ff}
+.game-detail-pinned-item strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:800}
+.game-detail-pinned-item time{flex:0 0 auto;color:#8392a7;font-size:10px;white-space:nowrap}
+.game-detail-hero-rating{display:inline-flex;align-items:center;min-height:24px;margin-top:8px;padding:4px 9px;border:1px solid rgba(255,255,255,.25);border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-size:11px;font-weight:800}
+.game-detail-rating-section{margin:30px 0 22px;min-width:0}
+.game-detail-rating-panel{padding:20px;border:1px solid #e0e9f6;border-radius:20px;background:#fff;box-shadow:0 10px 28px rgba(37,76,128,.05);min-width:0}
+.game-rating-summary{display:grid;grid-template-columns:minmax(150px,.7fr) minmax(0,1.3fr);gap:22px;align-items:center;padding-bottom:18px;border-bottom:1px solid #eaf0f8}
+.game-rating-average{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.game-rating-average strong{color:#1b3559;font-size:42px;line-height:1;font-variant-numeric:tabular-nums}
+.game-rating-average span{color:#e5a42a;font-size:12px;font-weight:850}
+.game-rating-average small{color:#8493a8;font-size:11px}
+.game-rating-breakdown{display:grid;gap:7px;min-width:0}
+.game-rating-breakdown-row{display:grid;grid-template-columns:42px minmax(0,1fr) 28px;gap:9px;align-items:center;color:#718199;font-size:11px}
+.game-rating-breakdown-row>div{height:7px;overflow:hidden;border-radius:99px;background:#edf2fa}
+.game-rating-breakdown-row i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#f4c45f,#e6a62f)}
+.game-rating-breakdown-row small{text-align:right;color:#8493a8;font-size:10px;font-variant-numeric:tabular-nums}
+.game-review-form-host{padding:17px 0;border-bottom:1px solid #eaf0f8}
+.game-review-form{display:grid;gap:12px;min-width:0}
+.game-review-form-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.game-review-form-heading strong{color:#223954;font-size:14px}
+.game-review-form-heading small{color:#8795a9;font-size:11px}
+.game-review-star-picker{display:flex;gap:5px}
+.game-review-star{width:36px;height:36px;border:1px solid #e4eaf3;border-radius:10px;background:#f7f9fc;color:#bcc6d4;font-size:21px;cursor:pointer}
+.game-review-star.is-active{border-color:#f1d28e;background:#fff8e9;color:#e8aa32}
+.game-review-comment{display:grid;gap:7px;color:#60728d;font-size:12px}
+.game-review-comment textarea{width:100%;min-height:82px;resize:vertical;padding:11px 12px;border:1px solid #dfe7f2;border-radius:11px;background:#fbfdff;color:#263b59;font:inherit;font-size:13px}
+.game-review-form-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.game-review-form-actions .primary{min-height:40px;padding:9px 18px}
+.game-review-feedback{margin:0;color:#6e8099;font-size:11px}
+.game-review-feedback.is-error{color:#c43e4c}
+.game-review-login{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.game-review-login p{margin:0;color:#74859d;font-size:12px}
+.game-rating-list{display:grid;gap:10px;padding-top:15px;min-width:0}
+.game-review-item{padding:13px 14px;border:1px solid #e8eef7;border-radius:13px;background:#fbfdff;min-width:0}
+.game-review-item-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.game-review-item-head strong{color:#2b405e;font-size:12px}
+.game-review-item-head span{color:#e5a42a;letter-spacing:1px;font-size:13px;white-space:nowrap}
+.game-review-item time{display:block;margin-top:4px;color:#9aa6b6;font-size:10px}
+.game-review-item p{margin:8px 0 0;color:#5e7089;font-size:12px;line-height:1.75;overflow-wrap:anywhere}
+.game-review-feedback:not(:empty){margin-top:4px}
+.game-detail-rating-panel .profile-loading{padding:16px 0}
+
+/* Player-service access to private messages and group chats */
+.player-service-card-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.service-messages-card .player-service-icon{background:#edf3ff;color:#216cd2}
+.notification-delivery-note{margin:0 0 14px;padding:10px 12px;border:1px solid #dce7f5;border-radius:11px;background:#f5f8ff;color:#637791;font-size:11px;line-height:1.65}
+
+/* Admin overview: keep only unique management modules and use the statistic-card visual language */
+.admin-module-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:2px}
+.admin-module-grid>.admin-module-stat-card{min-height:104px}
+.admin-stat-card.admin-module-stat-card>strong{color:#7e91aa;font-size:19px;font-weight:800}
+.admin-stat-card.admin-module-stat-card>b{font-size:13px}
+.admin-stat-card.admin-module-stat-card>small{line-height:1.5}
+
+/* Shop products whose points price is not announced yet */
+.shop-product-card.is-price-pending{border-color:#e5eaf2}
+.shop-soldout-tag.shop-coming-soon-tag{background:#526b8e}
+.shop-product-bottom .shop-price-pending{color:#637b9b;font-size:15px}
+.shop-detail-price.is-pending strong{color:#637b9b;font-size:25px}
+.shop-coming-soon-panel{padding:18px;border:1px dashed #c8d5e7;border-radius:14px;background:#f7faff}
+.shop-coming-soon-panel strong{color:#385779;font-size:17px}
+.shop-coming-soon-panel p{margin:7px 0 0;color:#7c8da4;font-size:12px}
+.admin-form-field.is-price-pending::after{content:"已选择待定价格；前台会显示“敬请期待”，玩家不能下单。";color:#71839b;font-size:11px;line-height:1.5}
+
+@media(max-width:900px){
+  .player-service-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .game-detail-pinned-announcements{margin-top:8px;padding:11px 10px;border-radius:0 0 13px 13px}
+  .game-detail-pinned-item{align-items:flex-start;flex-direction:column;gap:3px;padding:9px}
+  .game-detail-pinned-item strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .game-detail-pinned-item time{font-size:10px}
+  .game-detail-rating-section{margin:22px 0 16px}
+  .game-detail-rating-panel{padding:14px;border-radius:15px}
+  .game-rating-summary{grid-template-columns:1fr;gap:13px}
+  .game-rating-average strong{font-size:36px}
+  .game-review-form-heading{align-items:flex-start;flex-direction:column;gap:4px}
+  .game-review-login{align-items:stretch;flex-direction:column}
+  .game-review-login .primary{width:100%}
+  .admin-module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+}
+@media(max-width:480px){
+  .player-service-card-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-module-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-stat-card.admin-module-stat-card{padding:14px}
+  .game-rating-breakdown-row{grid-template-columns:38px minmax(0,1fr) 24px;gap:7px}
+  .game-review-form-actions{align-items:stretch;flex-direction:column}
+  .game-review-form-actions .primary{width:100%}
+  .game-review-item-head{align-items:flex-start;flex-direction:column;gap:3px}
+  .game-detail-hero-rating{font-size:10px}
+}
+
+
+/* Operator quick-login helper: credentials remain on the authenticated admin page. */
+.admin-operator-quick-login-modal{width:min(680px,100%)}
+.admin-operator-quick-login>.admin-section-heading{align-items:flex-start}
+.admin-quick-login-fields{display:grid;gap:14px;padding:15px;border:1px solid #e1eaf6;border-radius:14px;background:#f8faff}
+.admin-quick-login-input{display:flex;align-items:stretch;gap:8px;min-width:0}
+.admin-quick-login-input input{flex:1;min-width:0!important;min-height:42px;padding:10px 12px;border:1px solid #dce5f2;border-radius:11px;background:#fff;color:#26364e;font:inherit;font-size:13px}
+.admin-quick-login-input button{flex:none;min-height:42px}
+.admin-quick-login-input button:disabled{opacity:.45;cursor:not-allowed}
+.admin-quick-login-open{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:10px 15px;border-radius:11px;text-decoration:none}
+.admin-operator-quick-login-modal .admin-form-actions{align-items:center;flex-wrap:wrap}
+@media(max-width:640px){
+  .admin-operator-quick-login-modal{width:100%;max-height:calc(100dvh - 16px);border-radius:16px}
+  .admin-operator-quick-login-modal>.admin-editor-card{padding:14px}
+  .admin-quick-login-input{flex-wrap:wrap}
+  .admin-quick-login-input input{flex-basis:100%;width:100%}
+  .admin-quick-login-input button{flex:1;min-height:44px}
+  .admin-operator-quick-login-modal .admin-form-actions>*{flex:1 1 100%;width:100%;min-height:44px}
+}

@@ -3,6 +3,7 @@ import { supabase, authReady, signUpWithEmail, signInWithEmail, sendPasswordRese
 const $ = (s, root=document) => root.querySelector(s);
 const app = $("#app");
 let data, currentGame = null;
+let contentDataSource = "json";
 let homeCarouselTimer = null;
 let homeTickerTimers = [];
 let headerProfileUserId = null;
@@ -12,6 +13,49 @@ let pendingGameScrollRestore = null;
 let gameDetailScrollHandler = null;
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+async function loadContentFromSupabase(fallback){
+  if(!supabase)return fallback;
+  try{
+    const [gamesResult,announcementsResult,codesResult,settingsResult]=await Promise.all([
+      supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}),
+      supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}),
+      supabase.from("qy_redeem_codes").select("game_id,code,reward,expires_at,source,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}),
+      supabase.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle()
+    ]);
+    const failed=[gamesResult,announcementsResult,codesResult,settingsResult].find(result=>result.error);
+    if(failed)throw failed.error;
+    if(!Array.isArray(gamesResult.data)||gamesResult.data.length===0)throw new Error("Supabase 内容库尚无已发布游戏，继续使用本地资料。");
+    const rows=announcementsResult.data||[];
+    const byGame=new Map();
+    const siteAnnouncements=[];
+    rows.forEach(row=>{
+      const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
+      const item={...original,category:row.category,title:row.title,date:row.date,publishTime:row.publish_time,content:row.content,pinned:!!row.pinned,bannerImages:Array.isArray(row.banner_images)?row.banner_images:[]};
+      if(row.scope==="site")siteAnnouncements.push(item);
+      else if(row.game_id){if(!byGame.has(row.game_id))byGame.set(row.game_id,[]);byGame.get(row.game_id).push({order:Number(row.sort_order)||0,item});}
+    });
+    const codesByGame=new Map();
+    (codesResult.data||[]).forEach(row=>{
+      if(!codesByGame.has(row.game_id))codesByGame.set(row.game_id,[]);
+      const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
+      codesByGame.get(row.game_id).push({order:Number(row.sort_order)||0,item:{...original,code:row.code,reward:row.reward,expiresAt:row.expires_at,source:row.source}});
+    });
+    const games=gamesResult.data.map(row=>{
+      const source=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
+      return {...source,id:row.id,name:row.name,status:row.status,statusLabel:row.status_label,isBest:!!row.is_best,
+        announcements:(byGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item),
+        redeemCodes:(codesByGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item)};
+    });
+    const settings=settingsResult.data?.value&&typeof settingsResult.data.value==="object"?settingsResult.data.value:{};
+    contentDataSource="supabase";
+    return {...fallback,...settings,games,announcements:siteAnnouncements};
+  }catch(error){
+    contentDataSource="json";
+    console.warn("青衣内容库读取失败，已回退至本地 JSON：",error?.message||error);
+    return fallback;
+  }
+}
+
 function img(g){
   const fallback = safe((g.name || "青")[0]);
   // Only load local image assets from the project's images directory.
@@ -873,6 +917,52 @@ async function playerFollowListPage(userId,mode){
   }catch(err){panel.innerHTML=`<div class="empty">加载失败：${safe(err.message||"请稍后重试")}</div>`}
 }
 
+async function adminPage(section="overview"){
+  if(!supabase||!activeSession?.user?.id){
+    app.innerHTML=`<section class="panel empty"><h2>青衣网站管理后台</h2><p>请先登录具有网站管理员权限的账号。</p><button class="primary" id="adminLoginBtn" type="button">登录 / 注册</button></section>`;
+    $("#adminLoginBtn")?.addEventListener("click",openAuth);
+    return;
+  }
+  app.innerHTML=`<section class="panel empty"><div class="loading-spinner"></div><p>正在验证管理员权限…</p></section>`;
+  try{
+    const {data:isAdmin,error:adminError}=await supabase.rpc("qy_is_admin");
+    if(adminError)throw adminError;
+    if(isAdmin!==true){
+      app.innerHTML=`<section class="panel empty"><h2>无权访问</h2><p>当前账号没有青衣网站管理员权限。游戏运营后台与本管理后台相互独立。</p><a class="primary" href="#home">返回首页</a></section>`;
+      return;
+    }
+    if(section!=="overview"){
+      const moduleNames={games:"游戏管理",announcements:"公告管理",codes:"兑换码管理",players:"玩家管理",community:"社区管理",stats:"数据统计",audit:"操作日志"};
+      app.innerHTML=`<section class="admin-shell"><header class="admin-header"><div><span class="admin-eyebrow">QINGYI CONTROL CENTER</span><h1>${safe(moduleNames[section]||"管理模块")}</h1><p>管理模块基础数据层已就绪，具体编辑功能将分子阶段启用。</p></div><a class="admin-back" href="#admin">返回管理总览</a></header><div class="admin-notice"><strong>模块准备中</strong><p>该区域将在第五阶段对应子阶段开放。当前不会开放未完成的写入操作，避免误改线上数据。</p></div></section>`;
+      return;
+    }
+    const [{data:stats,error:statsError},{data:audit,error:auditError}]=await Promise.all([
+      supabase.rpc("qy_admin_get_dashboard_stats"),
+      supabase.from("qy_admin_audit_logs").select("id,action,entity_type,entity_id,created_at").order("created_at",{ascending:false}).limit(8)
+    ]);
+    if(statsError)throw statsError;
+    if(auditError)throw auditError;
+    const cards=[
+      ["游戏资料",stats.games,"已发布 "+stats.published_games,"🎮","games"],
+      ["公告内容",stats.announcements,"已发布 "+stats.published_announcements,"📢","announcements"],
+      ["兑换码",stats.redeem_codes,"按游戏分别管理","🎟️","codes"],
+      ["玩家账号",stats.players,"封禁 "+stats.banned_players,"👥","players"],
+      ["社区帖子",stats.community_posts,"评论 "+stats.community_comments,"💬","community"],
+      ["游戏测评",stats.game_reviews,"头像待审核 "+stats.pending_avatar_requests,"⭐","stats"]
+    ];
+    const actionLabels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整玩家角色",lock:"锁定帖子",unlock:"解除锁定",player_access_update:"修改玩家权限"};
+    app.innerHTML=`<section class="admin-shell">
+      <header class="admin-header"><div><span class="admin-eyebrow">QINGYI CONTROL CENTER</span><h1>青衣网站管理后台</h1><p>欢迎回来，${safe(activeSession.user.email||"网站管理员")}。游戏后台链接仍属于各款游戏自身，本后台只管理青衣游戏平台。</p></div><span class="admin-secure-pill">管理员权限已验证</span></header>
+      <div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>内容数据源：${contentDataSource==="supabase"?"Supabase 内容库":"本地 JSON 回退"}</strong><p>${contentDataSource==="supabase"?"前台已读取 Supabase 中的游戏、公告及兑换码资料。":"当前页面使用本地 JSON 资料；请先执行内容库迁移并确认导入成功。"}</p></div></div>
+      <div class="admin-stats-grid">${cards.map(([label,value,sub,icon,href])=>`<a class="admin-stat-card" href="#admin/${href}"><span class="admin-stat-icon">${icon}</span><strong>${Number(value||0).toLocaleString("zh-CN")}</strong><b>${label}</b><small>${safe(sub)}</small></a>`).join("")}</div>
+      <div class="admin-module-grid"><a href="#admin/games"><strong>游戏管理</strong><span>游戏资料、状态、封面及外部链接</span><b>进入模块 →</b></a><a href="#admin/announcements"><strong>公告管理</strong><span>网站公告、游戏公告、置顶及发布状态</span><b>进入模块 →</b></a><a href="#admin/codes"><strong>兑换码管理</strong><span>按游戏维护兑换码、奖励及有效期</span><b>进入模块 →</b></a><a href="#admin/players"><strong>玩家管理</strong><span>账号、角色、封禁状态及成长资料</span><b>进入模块 →</b></a><a href="#admin/community"><strong>社区管理</strong><span>帖子、评论、游戏测评及头像审核</span><b>进入模块 →</b></a><a href="#admin/stats"><strong>数据统计</strong><span>玩家、内容与社区活动概览</span><b>进入模块 →</b></a></div>
+      <section class="admin-audit-card"><div class="admin-section-heading"><div><h2>最近管理操作</h2><p>仅展示由管理员权限操作产生的记录。</p></div><a href="#admin/audit">查看全部 →</a></div>${audit?.length?`<div class="admin-audit-list">${audit.map(item=>`<div><span>${safe(actionLabels[item.action]||item.action)}</span><strong>${safe(item.entity_type)} · ${safe(item.entity_id||"—")}</strong><time>${safe(new Date(item.created_at).toLocaleString("zh-CN"))}</time></div>`).join("")}</div>`:'<p class="admin-empty-note">暂无管理操作记录。</p>'}</section>
+    </section>`;
+  }catch(error){
+    app.innerHTML=`<section class="panel empty"><h2>管理后台加载失败</h2><p>${safe(error.message||"请确认已执行第五阶段数据库迁移。")}</p><a href="#home">返回首页</a></section>`;
+  }
+}
+
 function supportPage(){
   const c=data?.contact||{};
   const available=v=>typeof v==="string"&&v.trim()&&v.trim()!=="暂无";
@@ -1096,7 +1186,8 @@ function route(){
     link.classList.toggle("active",active);
     if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
   });
-  if(page==="profile")profilePage();
+  if(page==="admin")adminPage(id||"overview");
+  else if(page==="profile")profilePage();
   else if(page==="achievements")achievementsPage();
   else if(page==="player"&&id)publicPlayerPage(id);
   else if(page==="player-followers"&&id)playerFollowListPage(id,"followers");
@@ -1171,6 +1262,7 @@ function updateAuthUI(){
   const uid=activeSession?.user?.id||null;
   if(!uid){
     headerProfileUserId=null;
+    if($("#adminMenuLink"))$("#adminMenuLink").hidden=true;
     if(image){image.hidden=true;image.removeAttribute("src");}
     if(fallback){fallback.hidden=false;fallback.textContent="青";}
     return;
@@ -1179,8 +1271,9 @@ function updateAuthUI(){
   headerProfileUserId=uid;
   if(fallback){fallback.hidden=false;fallback.textContent=activeSession?.user?.email?.trim()?.[0]?.toUpperCase()||"青";}
   if(image){image.hidden=true;image.removeAttribute("src");}
-  supabase.from("qy_profiles").select("avatar_url,display_name").eq("id",uid).maybeSingle().then(({data:profile,error})=>{
+  supabase.from("qy_profiles").select("avatar_url,display_name,role").eq("id",uid).maybeSingle().then(({data:profile,error})=>{
     if(error||!profile||activeSession?.user?.id!==uid)return;
+    const adminLink=$("#adminMenuLink");if(adminLink)adminLink.hidden=profile.role!=="admin";
     const avatar=typeof profile.avatar_url==="string"&&/^https?:\/\//i.test(profile.avatar_url)?profile.avatar_url:"";
     if(avatar&&image){image.src=avatar;image.alt=safe(profile.display_name||"玩家头像");image.hidden=false;if(fallback)fallback.hidden=true;image.onerror=()=>{image.hidden=true;if(fallback)fallback.hidden=false;};}
     if(profile.display_name&&$("#headerAvatarBtn"))$("#headerAvatarBtn").title=profile.display_name;
@@ -1252,4 +1345,4 @@ if(authReady()){
 updateAuthUI();
 
 window.addEventListener("hashchange",route);
-fetch("./data/data.json").then(r=>{if(!r.ok)throw Error("数据加载失败");return r.json()}).then(d=>{data=d;route()}).catch(err=>{app.innerHTML=`<div class="panel empty">网站数据加载失败：${safe(err.message)}</div>`});
+fetch("./data/data.json").then(r=>{if(!r.ok)throw Error("数据加载失败");return r.json()}).then(async localData=>{data=await loadContentFromSupabase(localData);route()}).catch(err=>{app.innerHTML=`<div class="panel empty">网站数据加载失败：${safe(err.message)}</div>`});

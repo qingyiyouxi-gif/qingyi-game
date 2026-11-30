@@ -2422,12 +2422,13 @@ function adminCodeEditor(codeId){
   const originalExpiryLabel=String(original.expiryLabel||original.expiryNote||"");
   const normalizedOriginalExpiry=`${originalExpiryLabel} ${row?.source||""}`.replace(/[\s:：，,。]/g,"");
   const initialExpiryMode=row?.expires_at?"custom":(original.expiryMode==="beta_end"||/有效期至内测结束/.test(normalizedOriginalExpiry)?"beta_end":(/永久有效|长期有效/.test(normalizedOriginalExpiry)?"permanent":(row?"unspecified":"permanent")));
-  host.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑兑换码":"新增兑换码"}</h2><p>同一款游戏内兑换码不能重复，不同游戏可以使用相同码值。新增并发布兑换码时，会自动在所属游戏详情页发布一条公告。</p></div><button type="button" class="admin-small-btn" id="adminCloseCodeEditor">关闭</button></div><form id="adminCodeForm" class="admin-data-form"><div class="admin-form-grid">
-    <label class="admin-form-field"><span>所属游戏</span><select name="game_id" required ${row?"disabled":""}>${adminCache.games.map(g=>`<option value="${safe(g.id)}" ${row?.game_id===g.id?"selected":""}>${safe(g.name)} (${safe(g.id)})</option>`).join("")}</select></label>
+  host.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑兑换码":"新增兑换码"}</h2><p>同一款游戏内兑换码不能重复，不同游戏可以使用相同码值。编辑时可以切换所属游戏；系统自动生成的关联公告会同步迁移到新游戏，人工创建的公告不会被移动。</p></div><button type="button" class="admin-small-btn" id="adminCloseCodeEditor">关闭</button></div><form id="adminCodeForm" class="admin-data-form"><div class="admin-form-grid">
+    <label class="admin-form-field"><span>所属游戏</span><select name="game_id" required>${adminCache.games.map(g=>`<option value="${safe(g.id)}" ${row?.game_id===g.id?"selected":""}>${safe(g.name)} (${safe(g.id)})</option>`).join("")}</select></label>
     ${adminHtmlField("兑换码","code",row?.code||"","text",'required maxlength="120"')}${adminHtmlField("来源 / 福利类型","source",row?.source||"","text",'maxlength="120"')}
     <label class="admin-form-field"><span>有效期方式</span><select name="expiry_mode"><option value="beta_end" ${initialExpiryMode==="beta_end"?"selected":""}>至内测结束</option><option value="permanent" ${initialExpiryMode==="permanent"?"selected":""}>永久有效</option><option value="custom" ${initialExpiryMode==="custom"?"selected":""}>设置截止时间</option><option value="unspecified" ${initialExpiryMode==="unspecified"?"selected":""}>暂未注明</option></select></label>
     <label class="admin-form-field" id="adminCodeExpiryDateWrap"><span>有效期截止时间</span><input name="expires_at" type="datetime-local" value="${safe(adminDateTimeInput(row?.expires_at))}"></label>
     <input type="hidden" name="sort_order" value="${safe(row?.sort_order??0)}"></div>
+    ${row?'<p class="admin-inline-note">更换所属游戏后，系统自动生成的“新增兑换码”公告会一并移动到新游戏；手动创建的其他公告保持原所属游戏不变。</p>':''}
     <p class="admin-inline-note">兑换码按照实际发布时间由早到晚排列；隐藏后重新发布时，会按新的发布时间重新排到对应位置。历史排序值仅为旧数据兼容保留。</p>
     <p class="admin-inline-note">选择“至内测结束”会在游戏兑换码和自动公告中显示“有效期至内测结束”；选择“永久有效”或“暂未注明”时不会生成截止时间。</p>
     ${adminHtmlTextarea("奖励内容","reward",row?.reward||"",'rows="6"')}${adminHtmlTextarea("其他兑换码资料 JSON","extra",JSON.stringify(extra,null,2),'rows="4" spellcheck="false"')}
@@ -2440,9 +2441,9 @@ function adminCodeEditor(codeId){
   form.addEventListener("submit",async event=>{event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
     try{const gameId=form.elements.game_id.value,code=form.elements.code.value.trim(),reward=form.elements.reward.value.trim();if(!gameId||!code)throw new Error("请选择所属游戏并填写兑换码。");const extras=adminJsonObject(form.elements.extra.value,"其他兑换码资料"),expiryModeValue=expiryMode.value,expiresAt=expiryModeValue==="custom"?adminLocalDateTimeToIso(expiryInput.value):null,source=form.elements.source.value.trim();if(expiryModeValue==="custom"&&!expiresAt)throw new Error("请选择具体有效期。");const expiryLabel=expiryModeValue==="beta_end"?"有效期至内测结束":expiryModeValue==="permanent"?"永久有效":expiryModeValue==="unspecified"?"有效期未注明":"";const contentData={...extras,code,reward,expiresAt,source,expiryMode:expiryModeValue,expiryLabel};
       const payload={game_id:gameId,code,reward,expires_at:expiresAt,source,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData,expiry_mode:expiryModeValue};
-      const result=row?await supabase.rpc("qy_admin_update_redeem_code",{p_code_id:row.id,p_payload:{code,reward,expires_at:expiresAt,source,sort_order:payload.sort_order,is_published:payload.is_published,content_data:contentData}}):await supabase.rpc("qy_admin_create_redeem_code_with_announcement",{p_payload:payload});if(result.error)throw result.error;
+      const duplicate=row&&adminCache.codes.some(item=>Number(item.id)!==Number(row.id)&&item.game_id===gameId&&String(item.code||"").trim()===code);if(duplicate)throw new Error("目标游戏已经存在相同兑换码，请先检查该游戏的兑换码列表。");const result=row?await supabase.rpc("qy_admin_update_redeem_code",{p_code_id:row.id,p_payload:{game_id:gameId,code,reward,expires_at:expiresAt,source,sort_order:payload.sort_order,is_published:payload.is_published,content_data:contentData}}):await supabase.rpc("qy_admin_create_redeem_code_with_announcement",{p_payload:payload});if(result.error)throw result.error;
       close();
-      toast(row?"兑换码已更新。":"兑换码已新增，并已自动创建所属游戏公告。");await adminRefreshContent();await adminCodesPage();
+      toast(row?(row.game_id!==gameId?"兑换码所属游戏已切换，系统公告已同步迁移。":"兑换码已更新。"):"兑换码已新增，并已自动创建所属游戏公告。");await adminRefreshContent();await adminCodesPage();
     }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;return}submit.disabled=false;
   });
 }
@@ -3188,23 +3189,37 @@ async function adminLoadPlayerCards(ids){
   if(error)throw error;
   return new Map((Array.isArray(rows)?rows:[]).map(row=>[row.user_id,row]));
 }
+function adminPlayerLastActivityMarkup(value){
+  if(!value)return '<small class="admin-inline-muted">尚无活动记录</small>';
+  const stamp=Date.parse(value);if(!Number.isFinite(stamp))return '<small class="admin-inline-muted">时间不可用</small>';
+  const elapsed=Math.max(0,Math.floor((Date.now()-stamp)/60000));
+  const relative=elapsed<1?"刚刚":elapsed<60?`${elapsed}分钟前`:elapsed<1440?`${Math.floor(elapsed/60)}小时前`:elapsed<43200?`${Math.floor(elapsed/1440)}天前":"较早之前";
+  const exact=new Date(stamp).toLocaleString("zh-CN",{timeZone:"Asia/Kuala_Lumpur",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+  return `<small><strong>${relative}</strong></small><small class="admin-cell-sub">${safe(exact)}</small>`;
+}
 async function adminPlayersPage(){
   let offset=0,search="",rows=[];
-  app.innerHTML=`<section class="admin-shell">${adminPageHeader("玩家管理","搜索玩家账号，查看成长资料，并管理网站角色与封禁状态。封禁为平台互动限制，不会删除玩家账号及历史数据。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索玩家</span><input id="adminPlayerSearch" type="search" placeholder="昵称、邮箱或玩家 UID"></label><button class="primary" id="adminPlayerSearchBtn" type="button">搜索</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>玩家</th><th>角色 / 状态</th><th>成长资料</th><th>社区数据</th><th>注册时间</th><th>最后登录</th><th>管理操作</th></tr></thead><tbody id="adminPlayerRows"><tr><td colspan="7">正在读取玩家资料…</td></tr></tbody></table></div><div class="admin-pagination"><button class="admin-small-btn" id="adminPlayersPrev" type="button" disabled>上一页</button><span id="adminPlayersPageLabel">第 1 页</span><button class="admin-small-btn" id="adminPlayersNext" type="button" disabled>下一页</button></div></div><p class="admin-inline-note">安全说明：不能封禁其他管理员或当前管理员本人；不能修改自己的管理员角色。授予管理员权限属于敏感操作，需要二次确认。</p></section>`;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("玩家管理","搜索玩家账号，查看成长资料，并管理网站角色与封禁状态。最后活跃时间代表玩家最近一次成功访问青衣游戏的记录。封禁为平台互动限制，不会删除玩家账号及历史数据。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索玩家</span><input id="adminPlayerSearch" type="search" placeholder="昵称、邮箱或玩家 UID"></label><button class="primary" id="adminPlayerSearchBtn" type="button">搜索</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>玩家</th><th>角色 / 状态</th><th>成长资料</th><th>社区数据</th><th>注册时间</th><th>最后活跃时间</th><th>管理操作</th></tr></thead><tbody id="adminPlayerRows"><tr><td colspan="7">正在读取玩家资料…</td></tr></tbody></table></div><div class="admin-pagination"><button class="admin-small-btn" id="adminPlayersPrev" type="button" disabled>上一页</button><span id="adminPlayersPageLabel">第 1 页</span><button class="admin-small-btn" id="adminPlayersNext" type="button" disabled>下一页</button></div></div><p class="admin-inline-note">活跃时间由已登录玩家浏览网站时的心跳记录生成，默认每 60 秒更新；仅记录时间，不记录玩家访问的具体页面。不能封禁其他管理员或当前管理员本人；不能修改自己的管理员角色。</p></section>`;
   const body=$("#adminPlayerRows"),prev=$("#adminPlayersPrev"),next=$("#adminPlayersNext"),pageLabel=$("#adminPlayersPageLabel");
   const load=async()=>{
     body.innerHTML='<tr><td colspan="7">正在读取玩家资料…</td></tr>';
     try{
-      const {data,error}=await supabase.rpc("qy_admin_list_players_with_last_login",{p_search:search,p_limit:50,p_offset:offset});
+      const {data,error}=await supabase.rpc("qy_admin_list_players_with_activity",{p_search:search,p_limit:50,p_offset:offset});
       if(error)throw error;rows=Array.isArray(data)?data:[];
       body.innerHTML=rows.map(player=>{
         const isSelf=player.user_id===activeSession?.user?.id;
         const banned=!!player.is_banned,admin=player.role==="admin";
-        return `<tr><td><div class="admin-player-cell"><span class="admin-player-avatar">${player.avatar_url?`<img src="${safe(player.avatar_url)}" alt="" loading="lazy">`:`${safe((player.display_name||"玩").slice(0,1))}`}</span><span><strong>${safe(player.display_name||"青衣玩家")}</strong><small>${safe(player.email||"无邮箱资料")}</small><small class="admin-uuid">${safe(player.user_id)}</small><a href="#player/${encodeURIComponent(player.user_id)}">查看公开主页 →</a></span></div></td><td><span class="admin-status-pill ${admin?"is-featured":""}">${admin?"管理员":"普通玩家"}</span><br><span class="admin-status-pill ${banned?"is-off":""}">${banned?"已封禁":"正常"}</span></td><td><strong>Lv.${Number(player.level)||1}</strong><small class="admin-cell-sub">经验 ${Number(player.experience)||0}</small><small class="admin-cell-sub">积分 ${Number(player.points)||0}</small></td><td><small>帖子 ${Number(player.post_count)||0}</small><br><small>测评 ${Number(player.review_count)||0}</small></td><td><small>${player.created_at?safe(new Date(player.created_at).toLocaleDateString("zh-CN")):"—"}</small></td><td><small>${player.last_sign_in_at?safe(new Date(player.last_sign_in_at).toLocaleString("zh-CN",{timeZone:"Asia/Kuala_Lumpur"})):"尚无登录记录"}</small></td><td><div class="admin-row-actions admin-player-actions">${!isSelf?`<button class="admin-small-btn ${banned?"":"is-danger"}" type="button" data-admin-player-ban="${safe(player.user_id)}" data-banned="${banned}">${banned?"解除封禁":"封禁玩家"}</button><button class="admin-small-btn" type="button" data-admin-player-role="${safe(player.user_id)}" data-role="${admin?"admin":"user"}">${admin?"降为普通玩家":"设为管理员"}</button>`:'<span class="admin-inline-muted">当前登录账号</span>'}</div></td></tr>`;
+        return `<tr><td><div class="admin-player-cell"><span class="admin-player-avatar">${player.avatar_url?`<img src="${safe(player.avatar_url)}" alt="" loading="lazy">`:`${safe((player.display_name||"玩").slice(0,1))}`}</span><span><strong>${safe(player.display_name||"青衣玩家")}</strong><small>${safe(player.email||"无邮箱资料")}</small><small class="admin-uuid">${safe(player.user_id)}</small><a href="#player/${encodeURIComponent(player.user_id)}">查看公开主页 →</a></span></div></td><td><span class="admin-status-pill ${admin?"is-featured":""}">${admin?"管理员":"普通玩家"}</span><br><span class="admin-status-pill ${banned?"is-off":""}">${banned?"已封禁":"正常"}</span></td><td><strong>Lv.${Number(player.level)||1}</strong><small class="admin-cell-sub">经验 ${Number(player.experience)||0}</small><small class="admin-cell-sub">积分 ${Number(player.points)||0}</small></td><td><small>帖子 ${Number(player.post_count)||0}</small><br><small>测评 ${Number(player.review_count)||0}</small></td><td><small>${player.created_at?safe(new Date(player.created_at).toLocaleDateString("zh-CN")):"—"}</small></td><td>${adminPlayerLastActivityMarkup(player.last_seen_at)}</td><td><div class="admin-row-actions admin-player-actions">${!isSelf?`<button class="admin-small-btn ${banned?"":"is-danger"}" type="button" data-admin-player-ban="${safe(player.user_id)}" data-banned="${banned}">${banned?"解除封禁":"封禁玩家"}</button><button class="admin-small-btn" type="button" data-admin-player-role="${safe(player.user_id)}" data-role="${admin?"admin":"user"}">${admin?"降为普通玩家":"设为管理员"}</button>`:'<span class="admin-inline-muted">当前登录账号</span>'}</div></td></tr>`;
       }).join("")||'<tr><td colspan="7" class="admin-table-empty">没有找到符合条件的玩家。</td></tr>';
       pageLabel.textContent=`第 ${Math.floor(offset/50)+1} 页 · 本页 ${rows.length} 位玩家`;
       prev.disabled=offset===0;next.disabled=rows.length<50;
-    }catch(error){body.innerHTML=`<tr><td colspan="7" class="admin-table-error">${safe(adminErrorText(error))}</td></tr>`;prev.disabled=true;next.disabled=true;}
+    }catch(error){
+      const rawMessage=String(error?.message||"");
+      const friendly=/qy_admin_list_players_with_activity|schema cache|function .*does not exist/i.test(rawMessage)
+        ?"最后活跃时间服务尚未部署。请先在 Supabase 执行 202611300046_qy_player_activity_tracking.sql，再刷新页面。"
+        :adminErrorText(error);
+      body.innerHTML=`<tr><td colspan="7" class="admin-table-error">${safe(friendly)}</td></tr>`;prev.disabled=true;next.disabled=true;
+    }
   };
   const runSearch=()=>{search=$("#adminPlayerSearch").value.trim();offset=0;load()};
   $("#adminPlayerSearchBtn").onclick=runSearch;$("#adminPlayerSearch").addEventListener("keydown",event=>{if(event.key==="Enter")runSearch()});
@@ -4172,6 +4187,7 @@ function syncNotificationPolling(userId){
 }
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"&&activeSession?.user?.id){
+    touchPlayerActivity(activeSession.user.id,{force:true});
     refreshNotificationBadge();
     if(currentDmRoute())refreshLiveDmSurface(activeSession.user.id).catch(error=>console.debug("私信页面恢复刷新失败：",error?.message||error));
     if(!notificationRealtimeChannel)startNotificationRealtime(activeSession.user.id);
@@ -4181,11 +4197,45 @@ document.addEventListener("visibilitychange",()=>{
     }
   }
 });
+let playerActivityTimer=null;
+let playerActivityUserId=null;
+let playerActivityInFlight=false;
+let playerActivityLastAttemptAt=0;
+let playerActivityWarningShown=false;
+const PLAYER_ACTIVITY_INTERVAL_MS=60000;
+const PLAYER_ACTIVITY_MIN_INTERVAL_MS=15000;
+function stopPlayerActivityTracking(){
+  if(playerActivityTimer){window.clearInterval(playerActivityTimer);playerActivityTimer=null;}
+  playerActivityUserId=null;playerActivityLastAttemptAt=0;playerActivityWarningShown=false;
+}
+async function touchPlayerActivity(userId,{force=false}={}){
+  if(!supabase||!userId||activeSession?.user?.id!==userId||document.visibilityState!=="visible")return;
+  const now=Date.now();
+  if(playerActivityInFlight||now-playerActivityLastAttemptAt<(force?PLAYER_ACTIVITY_MIN_INTERVAL_MS:PLAYER_ACTIVITY_INTERVAL_MS-5000))return;
+  playerActivityLastAttemptAt=now;playerActivityInFlight=true;
+  try{
+    const {error}=await supabase.rpc("qy_touch_player_activity");
+    if(error)throw error;
+    playerActivityWarningShown=false;
+  }catch(error){
+    if(!playerActivityWarningShown){console.debug("玩家最后活跃时间暂不可用；请确认已执行迁移 046：",error?.message||error);playerActivityWarningShown=true;}
+  }finally{playerActivityInFlight=false;}
+}
+function syncPlayerActivityTracking(userId){
+  if(!userId){stopPlayerActivityTracking();return;}
+  if(playerActivityUserId===userId&&playerActivityTimer)return;
+  stopPlayerActivityTracking();playerActivityUserId=userId;
+  if(document.visibilityState==="visible")window.setTimeout(()=>touchPlayerActivity(userId,{force:true}),0);
+  playerActivityTimer=window.setInterval(()=>{
+    if(document.visibilityState==="visible"&&activeSession?.user?.id===userId)touchPlayerActivity(userId);
+  },PLAYER_ACTIVITY_INTERVAL_MS);
+}
 function updateAuthUI(){
   const loginButton=$("#loginBtn");
   if(loginButton){loginButton.textContent=activeSession?"退出登录":"登录 / 注册";loginButton.title=activeSession?(activeSession.user?.email||"已登录"):"登录或注册";}
   const fallback=$("#headerAvatarFallback"),image=$("#headerAvatarImage");
   const uid=activeSession?.user?.id||null;
+  syncPlayerActivityTracking(uid);
   if(!uid){
     syncNotificationPolling(null);
     headerProfileUserId=null;
@@ -4217,9 +4267,12 @@ function handleAuthButton(){
 function showAuthMessage(message,isError=false){authMessage.textContent=message;authMessage.classList.toggle("error",isError)}
 function setAuthMode(mode){
   authMode=mode;
+  const isSignup=mode==="signup";
   document.querySelectorAll("[data-auth-mode]").forEach(b=>b.classList.toggle("active",b.dataset.authMode===mode));
-  $("#displayNameWrap").hidden=mode!=="signup";
-  $("#authPassword").autocomplete=mode==="signup"?"new-password":"current-password";
+  const displayNameWrap=$("#displayNameWrap"),displayNameInput=$("#authDisplayName");
+  displayNameWrap.hidden=!isSignup;
+  displayNameInput.required=isSignup;
+  $("#authPassword").autocomplete=isSignup?"new-password":"current-password";
   $("#authTitle").textContent=mode==="signup"?"创建青衣账号":"邮箱登录";
   $("#authSubmit").textContent=mode==="signup"?"注册并发送验证邮件":"登录";
   $("#authHint").textContent=mode==="signup"?"注册后必须完成邮箱验证，才能登录。":"请输入已验证的注册邮箱和密码。";
@@ -4338,4 +4391,6 @@ if(authReady()){
 updateAuthUI();
 
 window.addEventListener("hashchange",route);
+window.addEventListener("hashchange",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});
+window.addEventListener("pageshow",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});
 fetch("./data/data.json").then(r=>{if(!r.ok)throw Error("数据加载失败");return r.json()}).then(async localData=>{data=await loadContentFromSupabase(localData);route()}).catch(err=>{app.innerHTML=`<div class="panel empty">网站数据加载失败：${safe(err.message)}</div>`});

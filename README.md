@@ -196,3 +196,22 @@ python -m http.server 8000
 - 浏览器提醒当前仍为页面打开状态下的 Notifications API，不等同手机通知栏或离线 Web Push。
 - 新增增量迁移 040–042；先核对历史依赖与 pg_cron 可用性，不能重跑 001–039。
 - 详细部署、风险和验收步骤见 `FINAL-FOUNDATION-OPTIMIZATION-20261130.md`。
+
+
+## 2026-11-30 玩家最后活跃时间（046）
+
+- 玩家管理显示“最后活跃时间”，不再将 Auth `last_sign_in_at` 误作最近浏览时间。
+- 已登录玩家在网站前台标签页可见时立即记录，之后约每 60 秒通过 `qy_touch_player_activity()` 心跳更新；切换页面及回到前台时会尝试立即更新。
+- 数据库只为每位玩家保留一条最新时间，不采集访问页面路径、浏览内容或完整活动历史。
+- 活跃记录表不向浏览器开放直接读写；玩家更新自己的时间使用受限 RPC，管理员列表通过 `qy_admin_list_players_with_activity()` 读取。
+- 浏览器突然关闭、设备断网或休眠时无法精确捕捉最后一秒活动；显示的是最后一次成功写入的服务端时间，通常最多有一个心跳周期左右的误差。
+- 新增迁移：`supabase/migrations/202611300046_qy_player_activity_tracking.sql`。执行前须确认 001、010、023 的依赖对象存在；不要重复运行旧迁移。
+- 部署说明见 `PLAYER-ACTIVITY-SETUP-20261130.md`。
+
+## 2026-11-30 兑换码编辑时切换所属游戏（047）
+
+- 管理员编辑兑换码时可修改所属游戏，不再固定为原游戏。
+- 保存时通过增量 RPC 更新 `qy_redeem_codes.game_id`；目标游戏不存在或已存在相同兑换码时会拒绝保存。
+- 与兑换码 `id` 关联且标记 `autoType="redeem-code"` 的系统自动公告会同步迁移到新游戏；人工创建的公告保持原所属游戏。
+- 新增迁移：`supabase/migrations/202611300047_qy_admin_redeem_code_game_switch.sql`。执行前确认 010、022、037 已成功部署；不要重跑旧迁移。
+- 部署和回归测试见 `REDEEM-CODE-GAME-SWITCH-SETUP-20261130.md`。

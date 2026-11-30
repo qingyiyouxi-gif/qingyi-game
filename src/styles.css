@@ -1005,7 +1005,7 @@ body.is-game-detail .toast{bottom:94px}
 .admin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
 .admin-form-field{display:grid;gap:7px;min-width:0;color:#53637b;font-size:12px;font-weight:750}
 .admin-form-field>span{line-height:1.45}
-.admin-data-form input:not([type="checkbox"]):not([type="file"]),.admin-data-form select,.admin-data-form textarea{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #dce5f2;border-radius:11px;background:#fff;color:#26364e;font:inherit;font-size:13px;font-weight:450;outline:none}
+.admin-data-form input:not([type="checkbox"]):not([type="file"]):not([type="radio"]),.admin-data-form select,.admin-data-form textarea{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #dce5f2;border-radius:11px;background:#fff;color:#26364e;font:inherit;font-size:13px;font-weight:450;outline:none}
 .admin-data-form textarea{min-height:105px;resize:vertical;line-height:1.65}
 .admin-data-form .admin-form-field-wide{grid-column:1/-1}
 .admin-data-form .admin-file-field input{padding:9px;background:#f8faff;font-size:12px}
@@ -2094,12 +2094,15 @@ body.is-game-detail .toast{bottom:94px}
 .dm-group-candidate>strong{overflow:hidden;color:#354b68;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
 .dm-group-form-status{min-height:18px;margin:10px 0;color:#c24141;font-size:12px}
 .admin-choice-field{grid-column:1/-1;min-width:0;margin:0;padding:12px 13px 13px;border:1px solid #dfe8f4;border-radius:13px;background:#fbfdff}
-.admin-choice-field legend{padding:0 6px;color:#53637b;font-size:12px;font-weight:800}
-.admin-choice-options{display:flex;gap:8px;flex-wrap:wrap}
-.admin-option-chip{position:relative;display:inline-flex;min-width:112px;align-items:center;gap:8px;padding:9px 12px;border:1px solid #e0e8f4;border-radius:11px;background:#fff;color:#52647e;font-size:12px;font-weight:750;cursor:pointer}
+.admin-choice-field legend{max-width:100%;padding:0 6px;color:#53637b;font-size:12px;font-weight:800;line-height:1.5;white-space:normal}
+.admin-choice-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;min-width:0}
+.admin-option-chip{position:relative;display:flex;width:100%;min-width:0;min-height:54px;align-items:center;gap:9px;padding:9px 12px;border:1px solid #e0e8f4;border-radius:11px;background:#fff;color:#52647e;font-size:12px;font-weight:750;cursor:pointer;line-height:1.45}
 .admin-option-chip:has(input:checked){border-color:#8bb8f1;background:#eef6ff;color:#1c62b5;box-shadow:inset 0 0 0 1px rgba(43,126,222,.08)}
-.admin-option-chip input{width:15px;height:15px;flex:none;margin:0;accent-color:#1672ea}
-.admin-option-chip>span{display:grid;gap:2px}.admin-option-chip small{color:#8a9ab0;font-size:9px;font-weight:600}
+.admin-data-form .admin-option-chip>input[type="radio"],.admin-data-form .admin-option-chip>input[type="checkbox"]{display:block;appearance:auto;-webkit-appearance:auto;box-sizing:border-box;width:16px;min-width:16px;max-width:16px;height:16px;min-height:16px;max-height:16px;flex:0 0 16px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;accent-color:#1672ea;outline-offset:3px}
+.admin-data-form .admin-option-chip>input[type="radio"]:focus,.admin-data-form .admin-option-chip>input[type="checkbox"]:focus{border:0;box-shadow:none}
+.admin-data-form .admin-option-chip>input[type="radio"]:focus-visible,.admin-data-form .admin-option-chip>input[type="checkbox"]:focus-visible{outline:2px solid #72a4f3;outline-offset:3px}
+.admin-option-chip>span{display:grid;flex:1;min-width:0;gap:2px;line-height:1.4;word-break:keep-all;overflow-wrap:break-word}
+.admin-option-chip small{color:#8a9ab0;font-size:10px;font-weight:600;line-height:1.35;white-space:normal;word-break:normal;overflow-wrap:anywhere}
 .community-compose-target-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .community-compose-target-row>label{display:grid;gap:6px;min-width:0;color:#65758d;font-size:11px;font-weight:800}
 .community-compose-target-row>label>span{padding-left:2px}
@@ -2111,5 +2114,31 @@ body.is-game-detail .toast{bottom:94px}
   .dm-group-toolbar{align-items:flex-start;flex-direction:column}
   .community-compose-target-row{grid-template-columns:1fr}
   .admin-choice-field{grid-column:auto}
-  .admin-option-chip{flex:1 1 42%;min-width:0}
+}
+
+/* 2026-11-30 responsive layout hotfix: admin option controls */
+.admin-modal-dialog,.admin-modal-dialog>.admin-editor-card,.admin-modal-dialog .admin-data-form,.admin-modal-dialog .admin-form-grid{min-width:0;max-width:100%}
+.admin-modal-dialog .admin-form-grid>*{min-width:0}
+.admin-modal-dialog .admin-section-heading>div{min-width:0;overflow-wrap:anywhere}
+.admin-modal-dialog .admin-form-field>span{overflow-wrap:anywhere}
+.admin-modal-dialog .admin-choice-field{width:100%;max-width:100%;min-width:0}
+.admin-modal-dialog .admin-choice-options{width:100%;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.admin-modal-dialog .admin-option-chip{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.admin-modal-dialog .admin-option-chip>span{min-width:0;max-width:100%}
+.admin-modal-dialog .admin-form-actions>*{max-width:100%}
+@media(max-width:760px){
+  .admin-modal-backdrop{padding:8px;align-items:center}
+  .admin-modal-dialog{width:100%;max-width:100%;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
+  .admin-modal-dialog>.admin-editor-card{padding:14px}
+  .admin-modal-dialog .admin-form-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-modal-dialog .admin-choice-field{grid-column:1/-1}
+  .admin-modal-dialog .admin-choice-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .admin-modal-dialog .admin-option-chip{padding:9px 10px}
+}
+@media(max-width:360px){
+  .admin-modal-dialog>.admin-editor-card{padding:11px}
+  .admin-modal-dialog .admin-choice-options{grid-template-columns:minmax(0,1fr)}
+  .admin-modal-dialog .admin-option-chip{min-height:48px}
+  .admin-modal-dialog .admin-form-actions{align-items:stretch;flex-direction:column}
+  .admin-modal-dialog .admin-form-actions>*{width:100%}
 }

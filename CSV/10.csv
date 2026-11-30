@@ -1,0 +1,2 @@
+vault_installed,vault_secrets,decrypted_secrets,create_secret_function,delete_secret_function,operator_accounts_table
+true,vault.secrets,vault.decrypted_secrets,null,null,null

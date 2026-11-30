@@ -1,0 +1,6 @@
+schema_name,function_name,arguments,return_type,security_definer
+vault,_crypto_aead_det_decrypt,"message bytea, additional bytea, key_id bigint, context bytea, nonce bytea",bytea,false
+vault,_crypto_aead_det_encrypt,"message bytea, additional bytea, key_id bigint, context bytea, nonce bytea",bytea,false
+vault,_crypto_aead_det_noncegen,,bytea,false
+vault,create_secret,"new_secret text, new_name text, new_description text, new_key_id uuid",uuid,true
+vault,update_secret,"secret_id uuid, new_secret text, new_name text, new_description text, new_key_id uuid",void,true

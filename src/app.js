@@ -418,13 +418,15 @@ function gameContentDetail(gameId,token){
 function codeExpiryInfo(code){
   const explicit=String(code.expiryLabel||code.expiryNote||"").trim();
   const source=String(code.source||"");
+  const normalizedExpiryText=`${explicit}${source}`.replace(/[\s:：，,。]/g,"");
+  const isBetaEnd=code.expiryMode==="beta_end"||code.expiry_mode==="beta_end"||/有效期至内测结束/.test(normalizedExpiryText);
   if(code.expiresAt){
     const stamp=Date.parse(code.expiresAt);
     const date=Number.isFinite(stamp)?new Intl.DateTimeFormat("zh-CN",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(stamp)):String(code.expiresAt);
     return {label:explicit||`有效期至 ${date}`,status:Number.isFinite(stamp)&&stamp<Date.now()?"expired":"active",statusText:Number.isFinite(stamp)&&stamp<Date.now()?"已过期":"有效"};
   }
-  const label=explicit||(/有效期至内测结束/.test(source)?"有效期至内测结束":"有效期未注明");
-  if(/有效期至内测结束/.test(label)||/有效期至内测结束/.test(source))return {label,status:"test-period",statusText:"内测期间"};
+  const label=isBetaEnd?(explicit||"有效期至内测结束"):(explicit||(/永久有效|长期有效/.test(normalizedExpiryText)?"永久有效":"有效期未注明"));
+  if(isBetaEnd)return {label,status:"test-period",statusText:"内测期间"};
   if(/永久有效|长期有效/.test(label))return {label,status:"active",statusText:"有效"};
   return {label,status:"unknown",statusText:"状态待确认"};
 }
@@ -1341,7 +1343,7 @@ async function playerFollowListPage(userId,mode){
 const adminCache={games:[],announcements:[],codes:[],shopProducts:[],shopCategories:[]};
 const ADMIN_GAME_FORM_KEYS=new Set(["id","name","avatar","type","score","status","statusLabel","description","region","platforms","language","downloadUrl","registerUrl","shopUrl","adminUrl","updatedAt","isBest","announcements","redeemCodes","versionSettings","rechargePackages","dailyBenefits","__seed_sort_order"]);
 const ADMIN_ANNOUNCEMENT_FORM_KEYS=new Set(["category","title","date","publishTime","publish_time","content","pinned","bannerImages","relatedGameIds"]);
-const ADMIN_CODE_FORM_KEYS=new Set(["code","reward","expiresAt","expires_at","source","expiryLabel","expiryNote"]);
+const ADMIN_CODE_FORM_KEYS=new Set(["code","reward","expiresAt","expires_at","source","expiryLabel","expiryNote","expiryMode","expiry_mode"]);
 function adminJsonObject(value,label){
   try{const parsed=JSON.parse(value||"{}");if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw new Error();return parsed;}
   catch{throw new Error(`${label}必须是有效的 JSON 对象。`)}
@@ -1894,7 +1896,7 @@ async function adminLoadCodes(){
   ]);if(error)throw error;if(gameError)throw gameError;adminCache.codes=rows||[];adminCache.games=games||adminCache.games;return rows||[];
 }
 async function adminCodesPage(){
-  app.innerHTML=`<section class="admin-shell">${adminPageHeader("兑换码管理","按游戏维护兑换码、奖励、来源及有效期。公告关联的兑换码仍从对应游戏的统一数据读取。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索兑换码</span><input id="adminCodeSearch" type="search" placeholder="兑换码、奖励或游戏名称"></label><select id="adminCodeGameFilter" class="admin-toolbar-select"><option value="">全部游戏</option></select><button class="primary" id="adminNewCode" type="button">＋ 新增兑换码</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>兑换码</th><th>所属游戏</th><th>奖励 / 来源</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="adminCodeRows"><tr><td colspan="6">正在读取兑换码…</td></tr></tbody></table></div></div><div class="admin-crud-form-host" id="adminCodeFormHost"></div></section>`;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("兑换码管理","按游戏维护兑换码、奖励、来源及有效期。新增并发布兑换码时，会自动在对应游戏详情页创建“新增兑换码”公告。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索兑换码</span><input id="adminCodeSearch" type="search" placeholder="兑换码、奖励或游戏名称"></label><select id="adminCodeGameFilter" class="admin-toolbar-select"><option value="">全部游戏</option></select><button class="primary" id="adminNewCode" type="button">＋ 新增兑换码</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>兑换码</th><th>所属游戏</th><th>奖励 / 来源</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="adminCodeRows"><tr><td colspan="6">正在读取兑换码…</td></tr></tbody></table></div></div><div class="admin-crud-form-host" id="adminCodeFormHost"></div></section>`;
   try{
     const rows=await adminLoadCodes(),gameNames=new Map(adminCache.games.map(g=>[g.id,g.name]));
     $("#adminCodeGameFilter").innerHTML='<option value="">全部游戏</option>'+adminCache.games.map(g=>`<option value="${safe(g.id)}">${safe(g.name)}</option>`).join("");
@@ -1914,25 +1916,26 @@ function adminCodeEditor(codeId){
   const original=row?.content_data&&typeof row.content_data==="object"?row.content_data:{};const extra=adminExtraData(original,ADMIN_CODE_FORM_KEYS);
   const host=$("#adminCodeFormHost");if(!host)return;
   const originalExpiryLabel=String(original.expiryLabel||original.expiryNote||"");
-  const initialExpiryMode=row?.expires_at?"custom":(/永久有效|长期有效/.test(originalExpiryLabel)?"permanent":(row?"unspecified":"permanent"));
-  host.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑兑换码":"新增兑换码"}</h2><p>同一款游戏内兑换码不能重复，不同游戏可以使用相同码值。</p></div><button type="button" class="admin-small-btn" id="adminCloseCodeEditor">关闭</button></div><form id="adminCodeForm" class="admin-data-form"><div class="admin-form-grid">
+  const normalizedOriginalExpiry=`${originalExpiryLabel} ${row?.source||""}`.replace(/[\s:：，,。]/g,"");
+  const initialExpiryMode=row?.expires_at?"custom":(original.expiryMode==="beta_end"||/有效期至内测结束/.test(normalizedOriginalExpiry)?"beta_end":(/永久有效|长期有效/.test(normalizedOriginalExpiry)?"permanent":(row?"unspecified":"permanent")));
+  host.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑兑换码":"新增兑换码"}</h2><p>同一款游戏内兑换码不能重复，不同游戏可以使用相同码值。新增并发布兑换码时，会自动在所属游戏详情页发布一条公告。</p></div><button type="button" class="admin-small-btn" id="adminCloseCodeEditor">关闭</button></div><form id="adminCodeForm" class="admin-data-form"><div class="admin-form-grid">
     <label class="admin-form-field"><span>所属游戏</span><select name="game_id" required ${row?"disabled":""}>${adminCache.games.map(g=>`<option value="${safe(g.id)}" ${row?.game_id===g.id?"selected":""}>${safe(g.name)} (${safe(g.id)})</option>`).join("")}</select></label>
     ${adminHtmlField("兑换码","code",row?.code||"","text",'required maxlength="120"')}${adminHtmlField("来源 / 福利类型","source",row?.source||"","text",'maxlength="120"')}
-    <label class="admin-form-field"><span>有效期方式</span><select name="expiry_mode"><option value="permanent" ${initialExpiryMode==="permanent"?"selected":""}>永久有效</option><option value="custom" ${initialExpiryMode==="custom"?"selected":""}>设置截止时间</option><option value="unspecified" ${initialExpiryMode==="unspecified"?"selected":""}>暂未注明</option></select></label>
+    <label class="admin-form-field"><span>有效期方式</span><select name="expiry_mode"><option value="beta_end" ${initialExpiryMode==="beta_end"?"selected":""}>至内测结束</option><option value="permanent" ${initialExpiryMode==="permanent"?"selected":""}>永久有效</option><option value="custom" ${initialExpiryMode==="custom"?"selected":""}>设置截止时间</option><option value="unspecified" ${initialExpiryMode==="unspecified"?"selected":""}>暂未注明</option></select></label>
     <label class="admin-form-field" id="adminCodeExpiryDateWrap"><span>有效期截止时间</span><input name="expires_at" type="datetime-local" value="${safe(adminDateTimeInput(row?.expires_at))}"></label>
     ${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}</div>
-    <p class="admin-inline-note">选择“永久有效”会明确标记为永久有效；选择“暂未注明”不会推断兑换码仍然有效。</p>
+    <p class="admin-inline-note">选择“至内测结束”会在游戏兑换码和自动公告中显示“有效期至内测结束”；选择“永久有效”或“暂未注明”时不会生成截止时间。</p>
     ${adminHtmlTextarea("奖励内容","reward",row?.reward||"",'rows="6"')}${adminHtmlTextarea("其他兑换码资料 JSON","extra",JSON.stringify(extra,null,2),'rows="4" spellcheck="false"')}
-    <div class="admin-form-checks">${adminCheck("发布到游戏详情页","is_published",row?!!row.is_published:false)}</div><div class="admin-form-actions"><button class="primary" type="submit">保存兑换码</button><button class="admin-small-btn" type="button" id="adminCancelCodeEditor">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p></form></section>`;
+    <div class="admin-form-checks">${adminCheck("发布到游戏详情页","is_published",row?!!row.is_published:true)}</div><div class="admin-form-actions"><button class="primary" type="submit">保存兑换码</button><button class="admin-small-btn" type="button" id="adminCancelCodeEditor">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p></form></section>`;
   const form=$("#adminCodeForm"),expiryMode=form.elements.expiry_mode,expiryInput=form.elements.expires_at,expiryWrap=$("#adminCodeExpiryDateWrap");
   const syncExpiryMode=()=>{const needsDate=expiryMode.value==="custom";expiryWrap.hidden=!needsDate;expiryInput.required=needsDate;};
   expiryMode.addEventListener("change",syncExpiryMode);syncExpiryMode();
   const close=()=>{host.innerHTML=""};$("#adminCloseCodeEditor").onclick=close;$("#adminCancelCodeEditor").onclick=close;
   form.addEventListener("submit",async event=>{event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
-    try{const gameId=form.elements.game_id.value,code=form.elements.code.value.trim(),reward=form.elements.reward.value.trim();if(!gameId||!code)throw new Error("请选择所属游戏并填写兑换码。");const extras=adminJsonObject(form.elements.extra.value,"其他兑换码资料"),expiryModeValue=expiryMode.value,expiresAt=expiryModeValue==="custom"?adminLocalDateTimeToIso(expiryInput.value):null,source=form.elements.source.value.trim();if(expiryModeValue==="custom"&&!expiresAt)throw new Error("请选择具体有效期。");const contentData={...extras,code,reward,expiresAt,source,expiryLabel:expiryModeValue==="permanent"?"永久有效":""};
-      const payload={game_id:gameId,code,reward,expires_at:expiresAt,source,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData};
-      const result=row?await supabase.rpc("qy_admin_update_redeem_code",{p_code_id:row.id,p_payload:{code,reward,expires_at:expiresAt,source,sort_order:payload.sort_order,is_published:payload.is_published,content_data:contentData}}):await supabase.from("qy_redeem_codes").insert(payload);if(result.error)throw result.error;
-      toast(row?"兑换码已更新。":"兑换码已新增。");await adminRefreshContent();await adminCodesPage();
+    try{const gameId=form.elements.game_id.value,code=form.elements.code.value.trim(),reward=form.elements.reward.value.trim();if(!gameId||!code)throw new Error("请选择所属游戏并填写兑换码。");const extras=adminJsonObject(form.elements.extra.value,"其他兑换码资料"),expiryModeValue=expiryMode.value,expiresAt=expiryModeValue==="custom"?adminLocalDateTimeToIso(expiryInput.value):null,source=form.elements.source.value.trim();if(expiryModeValue==="custom"&&!expiresAt)throw new Error("请选择具体有效期。");const expiryLabel=expiryModeValue==="beta_end"?"有效期至内测结束":expiryModeValue==="permanent"?"永久有效":expiryModeValue==="unspecified"?"有效期未注明":"";const contentData={...extras,code,reward,expiresAt,source,expiryMode:expiryModeValue,expiryLabel};
+      const payload={game_id:gameId,code,reward,expires_at:expiresAt,source,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData,expiry_mode:expiryModeValue};
+      const result=row?await supabase.rpc("qy_admin_update_redeem_code",{p_code_id:row.id,p_payload:{code,reward,expires_at:expiresAt,source,sort_order:payload.sort_order,is_published:payload.is_published,content_data:contentData}}):await supabase.rpc("qy_admin_create_redeem_code_with_announcement",{p_payload:payload});if(result.error)throw result.error;
+      toast(row?"兑换码已更新。":"兑换码已新增，并已自动创建所属游戏公告。");await adminRefreshContent();await adminCodesPage();
     }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;return}submit.disabled=false;
   });host.scrollIntoView({behavior:"smooth",block:"start"});
 }

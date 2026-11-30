@@ -567,20 +567,23 @@ function gameAnnouncementDetail(gameId,index){
 
 async function profilePage(){
   if(!activeSession){
-    app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后即可查看个人资料。</p><button class="primary" id="profileLogin">登录 / 注册</button></div>`;
+    app.innerHTML=`<section class="profile-page"><div class="profile-login-panel panel empty"><span class="profile-kicker">PLAYER CENTER</span><h2>登录青衣账号</h2><p>登录后查看个人资料、玩家成长、帖子与游戏测评。</p><button class="primary" id="profileLogin">登录 / 注册</button></div></section>`;
     $("#profileLogin").onclick=openAuth;
     return;
   }
-  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>个人中心</h2><p>查看你的等级、经验、青衣积分与账号资料</p></div></div><div class="panel profile-panel"><div class="profile-loading">正在读取玩家资料与成长数据…</div></div></section>`;
+  app.innerHTML=`<section class="profile-page profile-page-modern"><div class="profile-page-heading"><div><span class="profile-kicker">PLAYER CENTER</span><h1>个人中心</h1><p>管理你的玩家身份，回顾社区分享与游戏评价。</p></div><a class="profile-view-public" href="#player/${activeSession.user.id}">查看公开主页 <span aria-hidden="true">→</span></a></div><div class="panel profile-panel"><div class="profile-loading">正在读取玩家资料与成长数据…</div></div></section>`;
   const panel=$(".profile-panel");
   try{
     const uid=activeSession.user.id;
-    const [{data:profile,error:profileError},{data:stats,error:statsError},{data:pointRows,error:pointError},{data:xpRows,error:xpError},{data:featuredBadge,error:featuredError}]=await Promise.all([
+    const [{data:profile,error:profileError},{data:stats,error:statsError},{data:pointRows,error:pointError},{data:xpRows,error:xpError},{data:featuredBadge,error:featuredError},{data:publicInfo,error:publicInfoError},{data:myPosts,error:postsError},{data:myReviews,error:reviewsError}]=await Promise.all([
       supabase.from("qy_profiles").select("id,display_name,role,is_banned,created_at,avatar_url").eq("id",uid).single(),
       supabase.from("qy_player_stats").select("level,experience,points,lifetime_points_earned").eq("user_id",uid).single(),
       supabase.from("qy_point_transactions").select("amount,balance_after,transaction_type,description,created_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(10),
       supabase.from("qy_experience_transactions").select("amount,source_type,description,created_at").eq("user_id",uid).order("created_at",{ascending:false}).limit(10),
-      supabase.rpc("qy_get_my_featured_achievement")
+      supabase.rpc("qy_get_my_featured_achievement"),
+      supabase.rpc("qy_get_public_player_profile",{p_user_id:uid}),
+      supabase.from("community_posts").select("id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count").eq("author_id",uid).order("created_at",{ascending:false}).limit(8),
+      supabase.from("game_reviews").select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at").eq("user_id",uid).order("updated_at",{ascending:false}).limit(8)
     ]);
     if(profileError)throw profileError;
     if(statsError)throw statsError;
@@ -588,6 +591,7 @@ async function profilePage(){
     if(xpError)throw xpError;
     if(featuredError)throw featuredError;
     const featured=featuredBadge||null;
+    const bio=typeof publicInfo?.bio==="string"?publicInfo.bio:"";
     const joined=profile.created_at?new Date(profile.created_at).toLocaleDateString("zh-CN"):"暂无资料";
     const level=Math.max(1,Number(stats.level)||1);
     const exp=Math.max(0,Number(stats.experience)||0);
@@ -596,39 +600,81 @@ async function profilePage(){
     const levelTitle=level>=50?"青衣宗师":level>=30?"一代名侠":level>=20?"江湖高手":level>=10?"青衣侠客":level>=5?"江湖新秀":"初入江湖";
     const nextTitle=level>=50?"已达到当前最高称号":level>=30?"青衣宗师":level>=20?"一代名侠":level>=10?"江湖高手":level>=5?"青衣侠客":"江湖新秀";
     const fmtDate=value=>value?new Date(value).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+    const avatar=typeof profile.avatar_url==="string"&&/^https?:\/\//i.test(profile.avatar_url)?profile.avatar_url:"";
+    const posts=Array.isArray(myPosts)?myPosts:[];
+    const reviews=Array.isArray(myReviews)?myReviews:[];
     const pointHtml=pointRows.map(x=>`<div class="list-row"><div><strong>${safe(x.description||x.transaction_type||"积分变动")}</strong><small>${safe(fmtDate(x.created_at))} · 变动后余额 ${Number(x.balance_after)||0}</small></div><span class="${Number(x.amount)>=0?"ledger-positive":"ledger-negative"}">${Number(x.amount)>0?"+":""}${Number(x.amount)} 积分</span></div>`).join("")||'<div class="empty">暂时没有积分流水</div>';
     const xpHtml=xpRows.map(x=>`<div class="list-row"><div><strong>${safe(x.description||x.source_type||"经验获得")}</strong><small>${safe(fmtDate(x.created_at))}</small></div><span class="ledger-positive">+${Number(x.amount)||0} EXP</span></div>`).join("")||'<div class="empty">暂时没有经验流水</div>';
-    panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(profile.display_name||"青衣玩家")}</h3><p>${safe(activeSession.user.email||"")}</p><span class="pill">${profile.role==="admin"?"管理员":"普通玩家"}</span>${featured?`<span class="featured-badge">${safe(featured.icon)} ${safe(featured.title)} · 展示徽章</span>`:""}</div></div>
-    <section class="player-growth">
-      <div class="player-level-row"><div><small>当前等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${exp} / ${need} EXP</strong><small>距离 Lv.${level+1} 还差 ${Math.max(0,need-exp)} EXP</small></div></div>
-      <div class="player-rank-hint">${level>=50?"恭喜！你已达到当前最高称号。":`下一称号：${nextTitle} · 继续参与签到与社区互动，积累经验提升等级。`}</div>
-      <div class="player-exp-track" role="progressbar" aria-label="升级进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
-      <div class="player-exp-caption">${progress}% 升级进度 · 每升一级所需经验为当前等级 × 100</div>
-      <div class="player-currency-grid"><div><small>青衣积分</small><strong>${Number(stats.points)||0}</strong></div><div><small>累计获得积分</small><strong>${Number(stats.lifetime_points_earned)||0}</strong></div></div>
-    </section>
-    <form id="profileForm" class="profile-form"><label>玩家昵称<input id="profileName" maxlength="24" required value="${safe(profile.display_name||"")}" placeholder="请输入昵称"></label><label>注册时间<input value="${safe(joined)}" disabled></label><label>账号状态<input value="${profile.is_banned?"已封禁":"正常"}" disabled></label><button class="primary" type="submit">保存昵称</button><p class="profile-message" id="profileMessage" role="status"></p></form>
-    <div class="profile-note">邮箱地址与账号权限由系统管理，不能在此页面自行修改。</div>
-    <div class="profile-shortcuts"><a class="more" href="#checkin">每日签到与奖励 →</a><a class="more" href="#achievements">我的成就 →</a><a class="more" href="#messages">我的私信 →</a><a class="more" href="#community">玩家社区 →</a></div>
-    <section class="profile-ledger"><div class="ledger-heading"><h3>最近经验记录</h3><span>最近 10 条</span></div>${xpHtml}</section>
-    <section class="profile-ledger"><div class="ledger-heading"><h3>最近积分记录</h3><span>最近 10 条</span></div>${pointHtml}</section>`;
+    panel.innerHTML=`
+      <section class="profile-identity-hero">
+        <div class="profile-head profile-head-modern"><div class="profile-avatar">${avatar?`<img src="${safe(avatar)}" alt="玩家头像">`:'<span aria-hidden="true">青</span>'}</div><div class="profile-identity-copy"><span class="profile-kicker">QINGYI PLAYER</span><h2>${safe(profile.display_name||"青衣玩家")}</h2><p>${profile.role==="admin"?"平台管理员":"青衣游戏玩家"} · 加入于 ${safe(joined)}</p><div class="profile-badge-row"><span class="pill">${profile.role==="admin"?"管理员":"普通玩家"}</span>${featured?`<span class="featured-badge">${safe(featured.icon)} ${safe(featured.title)} · 展示徽章</span>`:""}</div></div><a class="profile-public-link" href="#player/${uid}">公开主页 ↗</a></div>
+        <div class="profile-bio-preview"><span>我的简介</span><p>${safe(bio||"还没有填写个人简介，介绍一下自己，让其他玩家更了解你。")}</p></div>
+      </section>
+      <section class="profile-overview-stats" aria-label="玩家活动统计">
+        <div><strong>${posts.length}${posts.length===8?"+":""}</strong><span>最近帖子</span></div><div><strong>${reviews.length}${reviews.length===8?"+":""}</strong><span>游戏测评</span></div><div><strong>${Number(stats.points)||0}</strong><span>青衣积分</span></div><div><strong>Lv.${level}</strong><span>${levelTitle}</span></div>
+      </section>
+      <section class="player-growth profile-growth-modern">
+        <div class="player-level-row"><div><small>玩家成长等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${exp} / ${need} EXP</strong><small>距离 Lv.${level+1} 还差 ${Math.max(0,need-exp)} EXP</small></div></div>
+        <div class="player-rank-hint">${level>=50?"恭喜！你已达到当前最高称号。":`下一称号：${nextTitle} · 继续签到与参与社区互动，积累经验提升等级。`}</div>
+        <div class="player-exp-track" role="progressbar" aria-label="升级进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
+        <div class="player-exp-caption">${progress}% 升级进度 · 每升一级所需经验为当前等级 × 100</div>
+        <div class="player-currency-grid"><div><small>青衣积分</small><strong>${Number(stats.points)||0}</strong></div><div><small>累计获得积分</small><strong>${Number(stats.lifetime_points_earned)||0}</strong></div></div>
+      </section>
+      <section class="profile-edit-section"><div class="profile-section-heading"><div><span class="profile-kicker">PROFILE SETTINGS</span><h3>个人资料</h3></div><span>公开资料</span></div>
+        <form id="profileForm" class="profile-form profile-form-modern"><label>玩家昵称<input id="profileName" maxlength="24" required value="${safe(profile.display_name||"")}" placeholder="请输入昵称"></label><label class="profile-bio-field">个人简介 <small>最多 160 字，会显示在你的公开主页</small><textarea id="profileBio" maxlength="160" rows="3" placeholder="介绍一下你喜欢的游戏或玩家身份…">${safe(bio)}</textarea></label><div class="profile-form-meta"><label>注册时间<input value="${safe(joined)}" disabled></label><label>账号状态<input value="${profile.is_banned?"已封禁":"正常"}" disabled></label></div><button class="primary" type="submit">保存个人资料</button><p class="profile-message" id="profileMessage" role="status"></p></form>
+        ${publicInfoError?'<p class="profile-inline-note">个人简介功能需要先执行本次新增的数据库迁移。</p>':""}
+      </section>
+      <section class="profile-content-section"><div class="profile-section-heading"><div><span class="profile-kicker">MY ACTIVITY</span><h3>我的内容</h3></div><span>帖子与游戏测评</span></div>
+        <div class="profile-content-tabs" role="tablist" aria-label="我的内容"><button type="button" class="is-active" data-profile-tab="posts" role="tab" aria-selected="true">我的帖子 <span>${posts.length}</span></button><button type="button" data-profile-tab="reviews" role="tab" aria-selected="false">游戏测评 <span>${reviews.length}</span></button></div>
+        <div class="profile-tab-content" id="profileTabContent" role="tabpanel"></div>
+        ${postsError?`<p class="profile-inline-note">帖子列表暂时无法读取：${safe(postsError.message||"请稍后重试")}</p>`:""}
+        ${reviewsError?`<p class="profile-inline-note">游戏测评暂时无法读取：${safe(reviewsError.message||"请稍后重试")}</p>`:""}
+      </section>
+      <div class="profile-shortcuts profile-shortcuts-modern"><a class="profile-shortcut-card" href="#checkin"><span>签到奖励</span><strong>每日签到与奖励 →</strong></a><a class="profile-shortcut-card" href="#achievements"><span>成长收藏</span><strong>我的成就 →</strong></a><a class="profile-shortcut-card" href="#messages"><span>玩家联系</span><strong>我的私信 →</strong></a><a class="profile-shortcut-card" href="#community"><span>社区交流</span><strong>进入玩家社区 →</strong></a></div>
+      <section class="profile-ledger profile-ledger-modern"><div class="ledger-heading"><h3>最近经验记录</h3><span>最近 10 条</span></div>${xpHtml}</section>
+      <section class="profile-ledger profile-ledger-modern"><div class="ledger-heading"><h3>最近积分记录</h3><span>最近 10 条</span></div>${pointHtml}</section>`;
+
+    async function renderProfileTab(tab){
+      const host=$("#profileTabContent");if(!host)return;
+      panel.querySelectorAll("[data-profile-tab]").forEach(btn=>{const active=btn.dataset.profileTab===tab;btn.classList.toggle("is-active",active);btn.setAttribute("aria-selected",String(active));});
+      if(tab==="reviews"){
+        host.innerHTML=reviews.length?`<div class="profile-activity-list">${reviews.map(row=>{
+          const game=(data.games||[]).find(g=>g.id===row.game_id);
+          const rating=Math.max(1,Math.min(5,Number(row.rating)||0));
+          const reviewDate=fmtDate(row.updated_at||row.created_at);
+          return `<article class="profile-review-card"><div class="profile-review-top"><div><span class="profile-review-game">${safe(game?.name||"游戏资料已更新")}</span><small>${safe(reviewDate)}</small></div><strong class="profile-review-stars" aria-label="${rating} 星">${"★".repeat(rating)}${"☆".repeat(5-rating)} <small>${rating}/5</small></strong></div><p>${safe(row.comment||"（未填写文字评价）")}</p>${game?`<a href="#game/${encodeURIComponent(row.game_id)}">查看游戏详情 →</a>`:""}</article>`;
+        }).join("")}</div>`:'<div class="profile-empty-state"><span>☆</span><strong>还没有游戏测评记录</strong><p>已有的游戏评分与评价记录会集中显示在这里。</p></div>';
+        return;
+      }
+      host.innerHTML=posts.length?`<div class="profile-activity-list">${posts.map(row=>{
+        const game=(data.games||[]).find(g=>g.id===row.game_id);
+        const postDate=fmtDate(row.created_at);
+        return `<article class="profile-post-card"><div class="profile-post-meta"><span>${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[row.category]||row.category||"社区帖子"))}</span><small>${safe(postDate)}</small></div><a class="profile-post-title" href="#community-post/${row.id}">${safe(row.title||"未命名帖子")}</a><p>${safe((row.content||"").slice(0,180))}${(row.content||"").length>180?"…":""}</p><div class="profile-post-footer"><span>${safe(game?.name||"青衣游戏社区")}</span><span>浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</span><a href="#community-post/${row.id}">查看帖子 →</a></div></article>`;
+      }).join("")}</div>`:'<div class="profile-empty-state"><span>✎</span><strong>还没有发布帖子</strong><p>分享你的游戏心得、攻略或问题反馈。</p><a href="#community/forum">发布第一篇帖子 →</a></div>';
+    }
+    panel.querySelectorAll("[data-profile-tab]").forEach(btn=>btn.addEventListener("click",()=>renderProfileTab(btn.dataset.profileTab)));
+    await renderProfileTab("posts");
     $("#profileForm").addEventListener("submit",async e=>{
       e.preventDefault();
-      const name=$("#profileName").value.trim(),msg=$("#profileMessage"),btn=e.currentTarget.querySelector("button");
+      const name=$("#profileName").value.trim(),newBio=$("#profileBio").value.trim(),msg=$("#profileMessage"),btn=e.currentTarget.querySelector("button[type=submit]");
       if(!name){msg.textContent="昵称不能为空。";msg.classList.add("error");return}
+      if(newBio.length>160){msg.textContent="个人简介不能超过 160 字。";msg.classList.add("error");return}
       btn.disabled=true;msg.textContent="正在保存…";msg.classList.remove("error");
       try{
         const {error:updateError}=await supabase.from("qy_profiles").update({display_name:name}).eq("id",uid);
         if(updateError)throw updateError;
-        msg.textContent="昵称已保存。";
-        const heading=panel.querySelector(".profile-head h3");if(heading)heading.textContent=name;
+        const {error:bioError}=await supabase.rpc("qy_update_my_public_bio",{p_bio:newBio});
+        if(bioError)throw bioError;
+        const heading=panel.querySelector(".profile-identity-copy h2");if(heading)heading.textContent=name;
+        const bioText=panel.querySelector(".profile-bio-preview p");if(bioText)bioText.textContent=newBio||"还没有填写个人简介，介绍一下自己，让其他玩家更了解你。";
+        msg.textContent="个人资料已保存。";
       }catch(err){msg.textContent=err.message||"保存失败，请稍后重试。";msg.classList.add("error")}
       finally{btn.disabled=false}
     });
   }catch(err){
-    panel.innerHTML=`<div class="empty"><h3>暂时无法读取个人中心数据</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请确认 qy_player_stats、qy_point_transactions 与 qy_experience_transactions 已部署，并允许玩家读取自己的记录。</p></div>`;
+    panel.innerHTML=`<div class="empty"><h3>暂时无法读取个人中心数据</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请确认玩家积分、经验及相关基础功能已正常部署。</p></div>`;
   }
 }
-
 async function messagesPage(otherUserId=null){
   if(!activeSession){
     app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后才能使用玩家私信。</p><button class="primary" id="messagesLogin">登录 / 注册</button></div>`;
@@ -764,53 +810,48 @@ function dateKeyOffset(offset){
 
 
 async function publicPlayerPage(userId){
-  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>玩家资料</h2><p>公开玩家资料</p></div></div><div class="panel public-player-panel"><div class="profile-loading">正在加载玩家资料…</div></div></section>`;
+  app.innerHTML=`<section class="profile-page profile-page-modern"><div class="profile-page-heading"><div><span class="profile-kicker">PLAYER PROFILE</span><h1>玩家主页</h1><p>查看玩家资料、社区分享与游戏测评。</p></div></div><div class="panel public-player-panel"><div class="profile-loading">正在加载玩家资料…</div></div></section>`;
   const panel=$(".public-player-panel");
   try{
-    const {data,error}=await supabase.rpc("qy_get_public_player_profile",{p_user_id:userId});
+    const {data:playerData,error}=await supabase.rpc("qy_get_public_player_profile",{p_user_id:userId});
     if(error)throw error;
-    if(!data)throw new Error("找不到该玩家，或该资料暂不可用。");
-    const level=Math.max(1,Number(data.level)||1);
-    const achievements=Array.isArray(data.achievements)?data.achievements:[];
+    if(!playerData)throw new Error("找不到该玩家，或该资料暂不可用。");
+    const level=Math.max(1,Number(playerData.level)||1);
+    const achievements=Array.isArray(playerData.achievements)?playerData.achievements:[];
     const levelTitle=level>=50?"青衣宗师":level>=30?"一代名侠":level>=20?"江湖高手":level>=10?"青衣侠客":level>=5?"江湖新秀":"初入江湖";
-    // Follow metadata must never prevent the public profile itself from rendering.
-    // If the follow RPC is temporarily unavailable, keep the profile visible and
-    // show a neutral zero-count state; follow actions will still report real errors.
     let followInfo={follower_count:0,following_count:0,is_following:false};
     const {data:followData,error:followError}=await supabase.rpc("qy_get_player_follow_info",{p_target_user_id:userId});
-    if(!followError&&followData){
-      followInfo={
-        follower_count:Number(followData.follower_count)||0,
-        following_count:Number(followData.following_count)||0,
-        is_following:followData.is_following===true
-      };
-    }else if(followError){
-      console.warn("Player follow info unavailable:",followError.message);
-    }
+    if(!followError&&followData){followInfo={follower_count:Number(followData.follower_count)||0,following_count:Number(followData.following_count)||0,is_following:followData.is_following===true};}
+    else if(followError)console.warn("Player follow info unavailable:",followError.message);
+    const [postsResult,reviewsResult]=await Promise.all([
+      supabase.from("community_posts").select("id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count").eq("author_id",userId).order("created_at",{ascending:false}).limit(5),
+      supabase.from("game_reviews").select("id,game_id,rating,comment,created_at,updated_at").eq("user_id",userId).order("updated_at",{ascending:false}).limit(5)
+    ]);
+    const publicPosts=postsResult.error?[]:(postsResult.data||[]);
+    const publicReviews=reviewsResult.error?[]:(reviewsResult.data||[]);
     const isSelf=!!activeSession&&activeSession.user.id===userId;
-    panel.innerHTML=`<div class="profile-head"><div class="profile-avatar">${data.avatar_url?`<img src="${safe(data.avatar_url)}" alt="用户头像">`:"♙"}</div><div><h3>${safe(data.display_name||"青衣玩家")}</h3><p>公开玩家资料</p><span class="pill">${data.role==="admin"?"管理员":"普通玩家"}</span></div></div>
-      <section class="player-growth"><div class="player-level-row"><div><small>玩家等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${Number(data.experience)||0} EXP</strong><small>累计经验</small></div></div>
-      ${data.featured_icon?`<div class="public-featured-badge"><span>${safe(data.featured_icon)}</span><div><strong>${safe(data.featured_title)}</strong><small>玩家展示徽章</small></div></div>`:"<div class='player-rank-hint'>该玩家暂未设置展示徽章。</div>"}
-      <div class="public-follow-row">
-        <div class="public-follow-counts">
-          <a href="#player-followers/${userId}"><strong>${Number(followInfo.follower_count)||0}</strong><small>粉丝</small></a>
-          <a href="#player-following/${userId}"><strong>${Number(followInfo.following_count)||0}</strong><small>关注</small></a>
-        </div>
-        ${!isSelf?`<div class="public-player-actions"><button class="${followInfo.is_following?"ghost":"primary"}" id="playerFollowBtn">${followInfo.is_following?"已关注":"＋ 关注"}</button><button class="ghost" id="playerMessageBtn">发私信</button></div>`:""}
-      </div>
-      <div class="public-player-stats">
-        <div><strong>${Number(data.post_count)||0}</strong><small>发布帖子</small></div>
-        <div><strong>${Number(data.comment_count)||0}</strong><small>发表评论</small></div>
-        <div><strong>${Number(data.received_like_count)||0}</strong><small>获得点赞</small></div>
-        <div><strong>${Number(data.checkin_count)||0}</strong><small>签到次数</small></div>
-      </div></section>
-      <section class="profile-ledger"><div class="ledger-heading"><h3>已解锁成就</h3><span>${achievements.length} 枚徽章</span></div><div class="public-achievement-grid">${achievements.map(a=>`<div class="public-achievement"><span>${safe(a.icon||"🏅")}</span><div><strong>${safe(a.title)}</strong><small>${safe(a.description||"")}</small></div></div>`).join("")||'<div class="empty">该玩家暂未解锁成就。</div>'}</div></section>
+    const avatar=typeof playerData.avatar_url==="string"&&/^https?:\/\//i.test(playerData.avatar_url)?playerData.avatar_url:"";
+    const postHtml=publicPosts.length?publicPosts.map(row=>{
+      const game=(data.games||[]).find(g=>g.id===row.game_id);
+      return `<article class="profile-post-card"><div class="profile-post-meta"><span>${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[row.category]||row.category||"社区帖子"))}</span><small>${safe(row.created_at?new Date(row.created_at).toLocaleDateString("zh-CN"):"")}</small></div><a class="profile-post-title" href="#community-post/${row.id}">${safe(row.title||"未命名帖子")}</a><p>${safe((row.content||"").slice(0,150))}${(row.content||"").length>150?"…":""}</p><div class="profile-post-footer"><span>${safe(game?.name||"青衣游戏社区")}</span><span>浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</span><a href="#community-post/${row.id}">查看 →</a></div></article>`;
+    }).join(""):'<div class="profile-empty-state"><span>✎</span><strong>暂时没有公开帖子</strong><p>该玩家发布的社区帖子会展示在这里。</p></div>';
+    const reviewHtml=publicReviews.length?publicReviews.map(row=>{
+      const game=(data.games||[]).find(g=>g.id===row.game_id);
+      const rating=Math.max(1,Math.min(5,Number(row.rating)||0));
+      return `<article class="profile-review-card"><div class="profile-review-top"><div><span class="profile-review-game">${safe(game?.name||"游戏资料已更新")}</span><small>${safe(row.updated_at?new Date(row.updated_at).toLocaleDateString("zh-CN"):"")}</small></div><strong class="profile-review-stars">${"★".repeat(rating)}${"☆".repeat(5-rating)} <small>${rating}/5</small></strong></div><p>${safe(row.comment||"（未填写文字评价）")}</p>${game?`<a href="#game/${encodeURIComponent(row.game_id)}">查看游戏详情 →</a>`:""}</article>`;
+    }).join(""):'<div class="profile-empty-state"><span>☆</span><strong>暂时没有公开游戏测评</strong><p>该玩家发表的游戏评分与评价会展示在这里。</p></div>';
+    panel.innerHTML=`<section class="profile-identity-hero public-profile-identity"><div class="profile-head profile-head-modern"><div class="profile-avatar">${avatar?`<img src="${safe(avatar)}" alt="用户头像">`:'<span aria-hidden="true">青</span>'}</div><div class="profile-identity-copy"><span class="profile-kicker">QINGYI PLAYER</span><h2>${safe(playerData.display_name||"青衣玩家")}</h2><p>${playerData.role==="admin"?"平台管理员":"青衣游戏玩家"}</p><div class="profile-badge-row"><span class="pill">Lv.${level} · ${levelTitle}</span>${playerData.featured_icon?`<span class="featured-badge">${safe(playerData.featured_icon)} ${safe(playerData.featured_title)}</span>`:""}</div></div>${isSelf?`<a class="profile-public-link" href="#profile">编辑个人资料 ↗</a>`:""}</div><div class="profile-bio-preview"><span>个人简介</span><p>${safe(playerData.bio||"这位玩家还没有填写个人简介。")}</p></div></section>
+      <section class="player-growth profile-growth-modern"><div class="player-level-row"><div><small>玩家成长等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${Number(playerData.experience)||0} EXP</strong><small>累计经验</small></div></div>
+      <div class="public-follow-row"><div class="public-follow-counts"><a href="#player-followers/${userId}"><strong>${Number(followInfo.follower_count)||0}</strong><small>粉丝</small></a><a href="#player-following/${userId}"><strong>${Number(followInfo.following_count)||0}</strong><small>关注</small></a></div>${!isSelf?`<div class="public-player-actions"><button class="${followInfo.is_following?"ghost":"primary"}" id="playerFollowBtn">${followInfo.is_following?"已关注":"＋ 关注"}</button><button class="ghost" id="playerMessageBtn">发私信</button></div>`:""}</div>
+      <div class="public-player-stats"><div><strong>${Number(playerData.post_count)||0}</strong><small>发布帖子</small></div><div><strong>${Number(playerData.comment_count)||0}</strong><small>发表评论</small></div><div><strong>${Number(playerData.received_like_count)||0}</strong><small>获得点赞</small></div><div><strong>${Number(playerData.checkin_count)||0}</strong><small>签到次数</small></div></div></section>
+      <section class="profile-public-section"><div class="profile-section-heading"><div><span class="profile-kicker">COMMUNITY POSTS</span><h3>最近发布的帖子</h3></div><span>${Number(playerData.post_count)||0} 篇</span></div><div class="profile-activity-list">${postHtml}</div></section>
+      <section class="profile-public-section"><div class="profile-section-heading"><div><span class="profile-kicker">GAME REVIEWS</span><h3>游戏测评</h3></div><span>${publicReviews.length} 条近期评价</span></div><div class="profile-activity-list">${reviewHtml}</div></section>
+      <section class="profile-public-section"><div class="profile-section-heading"><div><span class="profile-kicker">ACHIEVEMENTS</span><h3>已解锁成就</h3></div><span>${achievements.length} 枚徽章</span></div><div class="public-achievement-grid">${achievements.map(a=>`<div class="public-achievement"><span>${safe(a.icon||"🏅")}</span><div><strong>${safe(a.title)}</strong><small>${safe(a.description||"")}</small></div></div>`).join("")||'<div class="empty">该玩家暂未解锁成就。</div>'}</div></section>
       <div class="profile-shortcuts"><a class="more" href="#community">返回玩家社区 →</a></div>`;
     $("#playerFollowBtn")?.addEventListener("click",()=>togglePlayerFollow(userId,followInfo.is_following));
     $("#playerMessageBtn")?.addEventListener("click",()=>{if(!activeSession){openAuth();return}location.hash="messages/"+userId});
   }catch(err){panel.innerHTML=`<div class="empty"><h3>无法读取玩家资料</h3><p>${safe(err.message||"请稍后重试。")}</p><a href="#community/forum">返回社区</a></div>`}
 }
-
 async function togglePlayerFollow(targetUserId,isFollowing){
   if(!activeSession){openAuth();return}
   try{
@@ -834,23 +875,21 @@ async function playerFollowListPage(userId,mode){
 
 function supportPage(){
   const c=data?.contact||{};
-  const available=(v)=>typeof v==="string"&&v.trim()&&v.trim()!=="暂无";
-  const contactCard=(icon,title,value,action,href="")=>`<article class="support-card"><div class="support-card-icon">${icon}</div><div class="support-card-copy"><h3>${safe(title)}</h3><p>${safe(value)}</p></div>${href?`<a class="support-card-action" href="${safe(href)}" ${/^https?:/i.test(href)?'target="_blank" rel="noopener noreferrer"':""}>${safe(action)} →</a>`:`<button class="support-card-action" type="button" data-copy="${safe(value)}">${safe(action)}</button>`}</article>`;
+  const available=v=>typeof v==="string"&&v.trim()&&v.trim()!=="暂无";
   const cards=[];
-  if(available(c.email))cards.push(contactCard("✉","客服邮箱",c.email,"发送邮件",`mailto:${c.email}`));
-  if(available(c.wechat))cards.push(contactCard("微","微信联系",c.wechat,"复制微信号"));
-  if(available(c.telegramSupport))cards.push(contactCard("✈","Telegram 客服",c.telegramSupport,"复制账号"));
-  if(available(c.qq))cards.push(contactCard("Q","QQ 客服",c.qq,"复制账号"));
-  const groupLinks=[];
-  if(available(c.groupDiscord))groupLinks.push(`<a class="support-channel" href="${safe(c.groupDiscord)}" target="_blank" rel="noopener noreferrer"><strong>Discord 玩家群</strong><span>加入 Discord 交流群 ↗</span></a>`);
-  if(available(c.groupTelegram))groupLinks.push(`<a class="support-channel" href="${safe(c.groupTelegram)}" target="_blank" rel="noopener noreferrer"><strong>Telegram 玩家群</strong><span>加入 Telegram 交流群 ↗</span></a>`);
-  app.innerHTML=`<section class="support-page">
-    <div class="support-hero"><span class="home-section-eyebrow">PLAYER SUPPORT</span><h1>售后客服中心</h1><p>遇到游戏或账号问题？通过以下现有渠道联系青衣客服。</p><div class="support-hours"><span>服务时间</span><strong>${safe(c.hours||"请通过客服渠道确认")}</strong></div></div>
-    <div class="support-section-heading"><h2>联系客服</h2><p>以下联系方式沿用网站现有资料。</p></div>
-    <div class="support-card-list">${cards.join("")||'<div class="home-empty-card">暂无客服联系方式。</div>'}</div>
-    <div class="support-section-heading"><h2>玩家交流群</h2><p>加入玩家群组，获取交流与互助渠道。</p></div>
-    <div class="support-channel-grid">${groupLinks.join("")||'<div class="home-empty-card">暂无交流群链接。</div>'}</div>
-    <p class="support-note">请勿向任何人透露账号密码或邮箱验证码。涉及充值、账号归属及售后问题，请先通过官方客服渠道核实。</p>
+  if(available(c.email))cards.push(`<article class="support-contact-card support-contact-primary"><span class="support-contact-icon">✉</span><div class="support-contact-copy"><small>EMAIL SUPPORT</small><h3>客服邮箱</h3><p>${safe(c.email)}</p></div><div class="support-contact-actions"><a href="mailto:${safe(c.email)}" class="support-action-primary">发送邮件 ↗</a><button type="button" class="support-action-copy" data-copy="${safe(c.email)}" aria-label="复制客服邮箱">复制</button></div></article>`);
+  if(available(c.wechat))cards.push(`<article class="support-contact-card"><span class="support-contact-icon">微</span><div class="support-contact-copy"><small>WECHAT</small><h3>微信联系</h3><p>${safe(c.wechat)}</p></div><button class="support-action-copy" type="button" data-copy="${safe(c.wechat)}">复制微信号</button></article>`);
+  if(available(c.telegramSupport))cards.push(`<article class="support-contact-card"><span class="support-contact-icon">✈</span><div class="support-contact-copy"><small>TELEGRAM</small><h3>Telegram 客服</h3><p>${safe(c.telegramSupport)}</p></div><button class="support-action-copy" type="button" data-copy="${safe(c.telegramSupport)}">复制账号</button></article>`);
+  if(available(c.qq))cards.push(`<article class="support-contact-card"><span class="support-contact-icon">Q</span><div class="support-contact-copy"><small>QQ SERVICE</small><h3>QQ 客服</h3><p>${safe(c.qq)}</p></div><button class="support-action-copy" type="button" data-copy="${safe(c.qq)}">复制账号</button></article>`);
+  const groups=[];
+  if(available(c.groupDiscord)&&/^https?:\/\//i.test(c.groupDiscord))groups.push(`<a class="support-community-link" href="${safe(c.groupDiscord)}" target="_blank" rel="noopener noreferrer"><span class="support-community-icon">D</span><span><strong>Discord 玩家群</strong><small>进入青衣 Discord 社区</small></span><b>↗</b></a>`);
+  if(available(c.groupTelegram)&&/^https?:\/\//i.test(c.groupTelegram))groups.push(`<a class="support-community-link" href="${safe(c.groupTelegram)}" target="_blank" rel="noopener noreferrer"><span class="support-community-icon">✈</span><span><strong>Telegram 玩家群</strong><small>加入 Telegram 交流群</small></span><b>↗</b></a>`);
+  app.innerHTML=`<section class="support-page support-page-modern">
+    <div class="support-hero support-hero-modern"><div class="support-hero-copy"><span class="home-section-eyebrow">PLAYER SUPPORT CENTER</span><h1>售后客服中心</h1><p>遇到游戏、账号或平台使用问题？通过以下现有渠道联系青衣客服。</p><div class="support-status-line"><span class="support-status-dot"></span><span>服务时间</span><strong>${safe(c.hours||"请通过客服渠道确认")}</strong></div></div><div class="support-hero-art" aria-hidden="true"><span>青</span><i>QINGYI<br>SUPPORT</i></div></div>
+    <div class="support-section-heading support-heading-modern"><div><span class="profile-kicker">CONTACT CHANNELS</span><h2>选择适合你的联系方式</h2><p>联系方式沿用网站现有资料，点击按钮即可发送邮件或复制账号。</p></div><span class="support-contact-count">${cards.length} 个渠道</span></div>
+    <div class="support-contact-grid">${cards.join("")||'<div class="home-empty-card">暂无客服联系方式。</div>'}</div>
+    <div class="support-lower-grid"><section class="support-community-panel"><div class="support-section-heading"><div><span class="profile-kicker">PLAYER COMMUNITY</span><h2>玩家交流群</h2><p>加入玩家群组，获取交流与互助渠道。</p></div></div><div class="support-community-list">${groups.join("")||'<div class="home-empty-card">暂无交流群链接。</div>'}</div><a class="support-community-more" href="#community">查看全部玩家社区 →</a></section>
+      <aside class="support-safety-panel"><span class="support-safety-icon">盾</span><span class="profile-kicker">ACCOUNT SAFETY</span><h2>账号安全提醒</h2><p>请妥善保管自己的账号信息，谨慎核实联系对象。</p><ul><li>请勿向任何人透露账号密码。</li><li>不要提供邮箱验证码或登录验证码。</li><li>涉及充值及账号归属问题，请先通过客服渠道核实。</li></ul></aside></div>
   </section>`;
 }
 function communityLandingPage(){
@@ -858,13 +897,13 @@ function communityLandingPage(){
   const groups=[];
   if(typeof c.groupDiscord==="string"&&/^https?:\/\//i.test(c.groupDiscord))groups.push(`<a class="community-group-link" href="${safe(c.groupDiscord)}" target="_blank" rel="noopener noreferrer"><span class="community-group-icon">D</span><span><strong>Discord 玩家交流群</strong><small>加入 Discord 社区</small></span><b>↗</b></a>`);
   if(typeof c.groupTelegram==="string"&&/^https?:\/\//i.test(c.groupTelegram))groups.push(`<a class="community-group-link" href="${safe(c.groupTelegram)}" target="_blank" rel="noopener noreferrer"><span class="community-group-icon">✈</span><span><strong>Telegram 玩家交流群</strong><small>加入 Telegram 群组</small></span><b>↗</b></a>`);
-  app.innerHTML=`<section class="community-portal">
-    <div class="community-portal-heading"><span class="home-section-eyebrow">QINGYI COMMUNITY</span><h1>玩家社区</h1><p>在这里分享游戏心得，或加入交流群认识更多玩家。</p></div>
-    <div class="community-entry-grid">
-      <a class="community-entry-card forum-entry" href="#community/forum"><span class="community-entry-icon">✎</span><span class="community-entry-kicker">DISCUSSION FORUM</span><h2>玩家论坛</h2><p>发布游戏心得、交流攻略、提出建议，与青衣玩家一起讨论。</p><span class="community-entry-action">进入玩家论坛 <b>→</b></span></a>
-      <div class="community-entry-card group-entry"><span class="community-entry-icon">◎</span><span class="community-entry-kicker">PLAYER GROUPS</span><h2>玩家交流群</h2><p>加入群组，寻找游戏伙伴，获取玩家之间的交流渠道。</p><div class="community-group-links">${groups.join("")||'<span class="muted-note">暂无交流群链接</span>'}</div></div>
+  app.innerHTML=`<section class="community-portal community-portal-modern">
+    <div class="community-portal-heading community-portal-heading-modern"><span class="home-section-eyebrow">QINGYI COMMUNITY</span><h1>玩家社区</h1><p>分享游戏体验、交流攻略，或加入群组认识更多志同道合的玩家。</p><div class="community-portal-tags"><span>游戏讨论</span><span>攻略分享</span><span>玩家互助</span></div></div>
+    <div class="community-entry-grid community-entry-grid-modern">
+      <a class="community-entry-card forum-entry" href="#community/forum"><span class="community-entry-icon" aria-hidden="true">✎</span><span class="community-entry-kicker">DISCUSSION FORUM</span><h2>玩家论坛</h2><p>发布游戏心得、交流攻略、提出建议，与青衣玩家一起讨论游戏中的新发现。</p><span class="community-entry-features"><span>发布帖子</span><span>评论回复</span><span>关注动态</span></span><span class="community-entry-action">进入玩家论坛 <b>→</b></span></a>
+      <section class="community-entry-card group-entry"><span class="community-entry-icon" aria-hidden="true">◎</span><span class="community-entry-kicker">PLAYER GROUPS</span><h2>玩家交流群</h2><p>加入群组，寻找游戏伙伴，获取玩家之间的实时交流渠道。</p><div class="community-group-links">${groups.join("")||'<span class="muted-note">暂无交流群链接</span>'}</div></section>
     </div>
-    <div class="community-portal-tip"><strong>温馨提示</strong><span>论坛发帖、点赞、评论及私信等互动功能需要登录青衣游戏账号。</span><a href="#profile">进入个人中心 →</a></div>
+    <div class="community-portal-tip"><strong>社区互动说明</strong><span>游客可以浏览公开内容；发布帖子、点赞、评论、关注及私信等互动功能需要登录青衣游戏账号。</span><a href="#profile">进入个人中心 →</a></div>
   </section>`;
 }
 function notificationsPage(){
@@ -879,8 +918,8 @@ async function communityPage(){
     app.innerHTML=`<div class="panel empty"><h2>玩家社区暂不可用</h2><p>请先完成 Supabase 配置。</p></div>`;return;
   }
   const signed=!!activeSession;
-  app.innerHTML=`<section class="community-page">
-    <div class="section-head"><div><h2>玩家社区</h2><p>分享游戏心得，与其他玩家交流</p></div></div>
+  app.innerHTML=`<section class="community-page community-page-modern">
+    <div class="community-forum-hero"><span class="home-section-eyebrow">DISCUSSION FORUM</span><h1>玩家论坛</h1><p>分享游戏心得、交流攻略、提出建议，与青衣玩家一起讨论。</p><a href="#community" class="community-forum-back">← 返回社区入口</a></div>
     ${signed?`<form id="communityPostForm" class="panel community-compose">
       <h3>发布新帖子</h3>
       <input id="communityTitle" maxlength="80" required placeholder="帖子标题">

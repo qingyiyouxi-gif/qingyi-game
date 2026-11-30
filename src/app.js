@@ -557,7 +557,7 @@ function detail(id){
     <header class="game-detail-hero" ${heroSrc?`style="--game-hero-art:url('${safe(heroSrc)}')"`:""}>
       <div class="game-detail-hero-content">
         <div class="game-detail-avatar">${img(g)}</div>
-        <div class="game-detail-identity"><div class="game-detail-status"><span>${safe(g.statusLabel||g.status||"游戏")}</span>${g.newGameDate?`<span>上架 ${safe(g.newGameDate)}</span>`:""}</div><h1>${safe(g.name)}</h1><p>${safe(g.description||"游戏详情与最新资讯")}</p><div class="game-detail-type">${safe(g.type||"游戏")}</div></div>
+        <div class="game-detail-identity"><div class="game-detail-status"><span>${safe(g.statusLabel||g.status||"游戏")}</span>${g.newGameDate?`<span>上架 ${safe(g.newGameDate)}</span>`:""}</div><h1>${safe(g.name)}</h1><p>${safe(g.description||"游戏详情与最新资讯")}</p><div class="game-detail-type">${safe(g.type||"游戏")}</div><div class="game-notification-subscription"><button type="button" class="game-notification-subscribe" id="gameNotificationSubscribe" data-game-id="${safe(g.id)}" disabled>正在读取订阅状态…</button><small id="gameNotificationSubscribeHint">订阅后，这款游戏发布新公告时会收到个人通知。</small></div></div>
       </div>
     </header>
     <nav class="game-detail-tabs" aria-label="游戏详情导航">
@@ -583,7 +583,67 @@ function detail(id){
   <aside class="game-detail-actions" aria-label="游戏快捷操作"><div class="game-detail-action-inner">${gameAction("立即注册",g.registerUrl,"register","✎")}${gameAction("下载游戏",g.downloadUrl,"download","↓")}${gameAction("游戏商城",g.shopUrl,"shop","▣")}</div></aside>`;
   if(pendingGameScrollRestore===null)window.scrollTo({top:0,behavior:"auto"});
   bindGameDetailNavigation();
+  bindGameNotificationSubscription(g.id);
   startGameServerCountdown();
+}
+async function bindGameNotificationSubscription(gameId){
+  const button=$("#gameNotificationSubscribe");
+  const hint=$("#gameNotificationSubscribeHint");
+  if(!button)return;
+  const paint=(subscribed)=>{
+    button.disabled=false;
+    button.classList.toggle("is-subscribed",!!subscribed);
+    button.setAttribute("aria-pressed",String(!!subscribed));
+    button.textContent=subscribed?"✓ 已订阅 · 取消订阅":"🔔 订阅游戏通知";
+    if(hint)hint.textContent=subscribed
+      ?"已订阅这款游戏；有新公告时会发送到你的个人通知。"
+      :"订阅后，这款游戏发布新公告时会收到个人通知。";
+  };
+  if(!supabase){button.disabled=true;button.textContent="订阅服务暂不可用";if(hint)hint.textContent="请稍后重试。";return;}
+  if(!activeSession?.user?.id){
+    try{
+      const session=await getSession();
+      if(session?.user?.id){activeSession=session;updateAuthUI();}
+    }catch{}
+  }
+  if(!button.isConnected)return;
+  if(!activeSession?.user?.id){
+    button.disabled=false;
+    button.textContent="登录后订阅通知";
+    button.setAttribute("aria-pressed","false");
+    if(hint)hint.textContent="登录后即可订阅这款游戏的更新公告。";
+    button.addEventListener("click",openAuth);
+    return;
+  }
+  const userId=activeSession.user.id;
+  const {data:subscribed,error}=await supabase.rpc("qy_game_notification_subscription_status",{p_game_id:gameId});
+  if(!button.isConnected||activeSession?.user?.id!==userId)return;
+  if(error){
+    button.disabled=true;
+    button.textContent="订阅服务暂不可用";
+    if(hint)hint.textContent="请确认已执行 202611300034 游戏公告订阅迁移。";
+    console.warn("读取游戏公告订阅状态失败：",error.message||error);
+    return;
+  }
+  paint(subscribed===true);
+  button.addEventListener("click",async()=>{
+    if(!activeSession?.user?.id){openAuth();return;}
+    const currentUserId=activeSession.user.id;
+    const next=!button.classList.contains("is-subscribed");
+    button.disabled=true;
+    button.textContent=next?"正在订阅…":"正在取消订阅…";
+    const {data:result,error:saveError}=await supabase.rpc("qy_game_notification_set_subscription",{
+      p_game_id:gameId,p_subscribed:next
+    });
+    if(!button.isConnected||activeSession?.user?.id!==currentUserId)return;
+    if(saveError){
+      paint(!next);
+      toast(saveError.message||"订阅设置失败，请稍后重试。");
+      return;
+    }
+    paint(result===true);
+    toast(result===true?"已订阅该游戏公告通知。":"已取消该游戏公告订阅。");
+  });
 }
 function announcementRelatedGames(a){
   const explicitIds=Array.isArray(a.relatedGameIds)?a.relatedGameIds.map(String):[];
@@ -2679,13 +2739,15 @@ const notificationTypeLabels={
   new_follower:"新粉丝",private_message:"私信提醒",daily_checkin:"每日签到",
   achievement_unlocked:"成就解锁",level_up:"等级提升",welcome:"欢迎通知",
   shop_order_created:"订单提交",shop_order_processing:"订单处理中",
-  shop_order_fulfilled:"订单完成",shop_order_cancelled:"订单取消",campaign_reward:"活动奖励"
+  shop_order_fulfilled:"订单完成",shop_order_cancelled:"订单取消",campaign_reward:"活动奖励",
+  game_announcement:"游戏公告更新"
 };
 const notificationTypeIcons={
   post_like:"♥",post_comment:"✎",comment_reply:"↩",comment_like:"♥",
   new_follower:"♙",private_message:"✉",daily_checkin:"日",achievement_unlocked:"🏅",
   level_up:"⬆",welcome:"青",shop_order_created:"🛍",shop_order_processing:"◷",
-  shop_order_fulfilled:"✓",shop_order_cancelled:"↶",campaign_reward:"🎁"
+  shop_order_fulfilled:"✓",shop_order_cancelled:"↶",campaign_reward:"🎁",
+  game_announcement:"📢"
 };
 function notificationDate(value){
   if(!value)return "";
@@ -2694,7 +2756,7 @@ function notificationDate(value){
 }
 function renderNotificationRow(row){
   const read=!!row.read_at;
-  const avatar=typeof row.actor_avatar_url==="string"&&/^https:\/\//i.test(row.actor_avatar_url)?`<img src="${safe(row.actor_avatar_url)}" alt="">`:`<span>${safe(row.actor_name?.[0]||"青")}</span>`;
+  const avatar=typeof row.actor_avatar_url==="string"&&/^https:\/\//i.test(row.actor_avatar_url)?`<img src="${safe(row.actor_avatar_url)}" alt="">`:`<span>${safe(row.actor_name?.[0]||notificationTypeIcons[row.notification_type]||"青")}</span>`;
   const target=typeof row.target_url==="string"&&/^#[a-z0-9/_-]+$/i.test(row.target_url)?row.target_url:"#notifications";
   return `<article class="notification-card ${read?"is-read":"is-unread"}" data-notification-row="${Number(row.id)}">
     <a class="notification-card-main" href="${safe(target)}" data-notification-open="${Number(row.id)}" data-notification-target="${safe(target)}">
@@ -2785,7 +2847,7 @@ function renderNotificationPreferencesPanel(){
     ["message_enabled","私信","玩家发送的新私信提醒"],
     ["growth_enabled","玩家成长","签到、升级、成就及任务奖励"],
     ["shop_enabled","商城订单","订单提交、处理、完成及退款"],
-    ["system_enabled","系统通知","欢迎通知及平台账号提醒"]
+    ["system_enabled","系统通知","你订阅的游戏公告及平台账号提醒"]
   ];
   return `<details class="notification-preferences-panel">
     <summary><span><strong>通知偏好设置</strong><small>管理接收类别与安静时段</small></span><b>展开设置⌄</b></summary>
@@ -2840,12 +2902,8 @@ function bindNotificationPreferencesPanel(){
   });
 }
 async function notificationsPage(){
-  const announcements=siteAnnouncementItems().slice(0,4);
   app.innerHTML=`<section class="notifications-page notifications-page-modern">
-    <header class="notifications-hero"><span class="home-section-eyebrow">NOTIFICATION CENTER</span><h1>我的通知</h1><p>社区互动、私信、玩家成长及商城订单提醒集中在这里。通知支持日期分组、分类偏好及安静时段；桌面提醒需要在当前浏览器单独授权。</p></header>
-    <section class="notification-announcement-panel"><div class="notification-section-heading"><div><span class="profile-kicker">QINGYI NEWS</span><h2>平台公告</h2><p>网站公告与新游上架资讯</p></div><a href="#announcements">查看全部 →</a></div>
-      <div class="notification-announcement-list">${announcements.map(x=>`<a href="${safe(x.href)}"><span class="notification-announcement-type">${safe(x.category)}</span><strong>${safe(x.item.title||"青衣游戏公告")}</strong><small>${safe(x.item.date||"")}</small><b>→</b></a>`).join("")||'<div class="home-empty-card">暂时没有平台公告。</div>'}</div>
-    </section>
+    <header class="notifications-hero"><span class="home-section-eyebrow">NOTIFICATION CENTER</span><h1>我的通知</h1><p>社区互动、私信、玩家成长、商城订单，以及你订阅的游戏公告都会集中显示在这里。通知支持日期分组、分类偏好及安静时段；桌面提醒需要在当前浏览器单独授权。</p></header>
     <section class="notification-personal-panel"><div class="notification-section-heading"><div><span class="profile-kicker">PERSONAL ACTIVITY</span><h2>玩家个人通知</h2><p id="notificationPersonalSummary">正在读取未读通知…</p></div><div class="notification-heading-actions">${activeSession?'<button type="button" class="ghost" id="notificationDesktopToggle">开启桌面提醒</button>':""}<button type="button" class="ghost" id="notificationRefresh">刷新</button></div></div>
       <div id="notificationPreferencesHost"></div>
       <div id="notificationCenterHost"><div class="profile-loading">正在载入通知…</div></div>
@@ -2854,7 +2912,7 @@ async function notificationsPage(){
 
   const host=$("#notificationCenterHost");
   if(!activeSession){
-    host.innerHTML=`<div class="notification-login-panel"><span>✉</span><strong>登录后查看你的个人通知</strong><p>关注、评论、私信、成就和商城订单提醒会保存在你的账号中。</p><button class="primary" id="notificationLogin">登录 / 注册</button></div>`;
+    host.innerHTML=`<div class="notification-login-panel"><span>✉</span><strong>登录后查看你的个人通知</strong><p>关注、评论、私信、游戏公告订阅提醒、成就和商城订单提醒会保存在你的账号中。</p><button class="primary" id="notificationLogin">登录 / 注册</button></div>`;
     $("#notificationLogin")?.addEventListener("click",openAuth);
     $("#notificationPersonalSummary").textContent="登录后即可查看个人通知。";
     return;
@@ -2878,7 +2936,7 @@ async function notificationsPage(){
       <option value="shop" ${filter==="shop"?"selected":""}>商城订单</option>
       <option value="system" ${filter==="system"?"selected":""}>系统通知</option>
     </select></label><button type="button" class="ghost" id="notificationMarkAll">全部标为已读</button></div>
-    <div class="notification-grouped-feed">${groupedHtml||'<div class="notification-empty-state"><span>✉</span><strong>这里暂时没有通知</strong><p>当有人关注你、评论你的帖子，或你的成长与订单发生变化时，通知会出现在这里。</p></div>'}</div>
+    <div class="notification-grouped-feed">${groupedHtml||'<div class="notification-empty-state"><span>✉</span><strong>这里暂时没有通知</strong><p>当有人关注你、发送私信，或你订阅的游戏发布新公告时，通知会出现在这里。</p></div>'}</div>
     ${hasMore?'<div class="notification-load-more-wrap"><button type="button" class="ghost" id="notificationLoadMore">加载更多</button></div>':""}`;
     $("#notificationFilter")?.addEventListener("change",async e=>{filter=e.target.value;await loadRows(true);});
     $("#notificationMarkAll")?.addEventListener("click",async()=>{
@@ -3420,7 +3478,7 @@ function handleAuthButton(){
   if(!activeSession){openAuth();return;}
   if(!authReady()){activeSession=null;updateAuthUI();return;}
   if(!confirm("确定退出当前账号吗？"))return;
-  signOut().then(()=>{activeSession=null;updateAuthUI();toast("已退出登录");})
+  signOut().then(()=>{activeSession=null;updateAuthUI();if(location.hash.slice(1).split("/")[0]==="game")route();toast("已退出登录");})
     .catch(err=>toast(err.message||"退出失败，请稍后重试"));
 }
 function showAuthMessage(message,isError=false){authMessage.textContent=message;authMessage.classList.toggle("error",isError)}
@@ -3460,11 +3518,11 @@ authForm.addEventListener("submit",async e=>{
       const displayName=$("#authDisplayName").value.trim();
       if(!displayName)throw new Error("请填写玩家昵称。");
       const result=await signUpWithEmail(email,password,displayName);
-      if(result.session){activeSession=result.session;updateAuthUI();showAuthMessage("注册成功，账号已登录。");}
+      if(result.session){activeSession=result.session;updateAuthUI();if(location.hash.slice(1).split("/")[0]==="game")route();showAuthMessage("注册成功，账号已登录。");}
       else showAuthMessage("注册申请已提交！请检查邮箱并点击验证链接，验证完成后再登录。");
     }else{
       const result=await signInWithEmail(email,password);
-      activeSession=result.session;updateAuthUI();showAuthMessage("登录成功！");setTimeout(closeAuth,900);
+      activeSession=result.session;updateAuthUI();if(location.hash.slice(1).split("/")[0]==="game")route();showAuthMessage("登录成功！");setTimeout(closeAuth,900);
     }
   }catch(err){showAuthMessage(err.message||"操作失败，请稍后重试。",true)}
   finally{submit.disabled=false}

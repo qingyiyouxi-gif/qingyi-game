@@ -73,3 +73,8 @@ select
 ## 游戏运营后台模板（优化 2.0）
 
 各款游戏原有运营后台 URL 已迁移至青衣网站管理员专属的 `#admin/operators` 模板；游戏详情页不再公开显示隐藏后台入口。运营账号、备注由管理员 RPC 管理，密码使用 Supabase Vault 加密保存。详见 `GAME-OPERATOR-TEMPLATE-2.0.md`。
+
+
+## 第七阶段 7D：订阅游戏公告通知
+
+新增增量迁移：`migrations/202611300034_qy_game_announcement_subscriptions.sql`。依赖现有内容表、通知表和通知偏好迁移已成功部署。请只执行 034，不要重跑 001–033。详细说明见项目根目录 `GAME-ANNOUNCEMENT-SUBSCRIPTIONS-7D-SETUP.md`。

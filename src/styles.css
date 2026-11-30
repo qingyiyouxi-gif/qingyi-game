@@ -504,6 +504,12 @@ main#app{max-width:1360px;margin:0 auto;padding:28px 22px 60px}
 .game-detail-hero::before{content:"";position:absolute;z-index:-2;inset:-18px;background-image:var(--game-hero-art);background-size:cover;background-position:center 38%;filter:blur(7px);opacity:.55;transform:scale(1.06)}
 .game-detail-hero::after{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,rgba(10,27,52,.88) 0%,rgba(15,36,65,.68) 48%,rgba(15,36,65,.18) 100%),linear-gradient(0deg,rgba(8,25,49,.26),transparent 72%)}
 .game-detail-hero-content{display:flex;align-items:center;gap:24px;width:100%;max-width:930px;color:#fff}
+.game-notification-subscription{display:grid;justify-items:start;gap:6px;margin-top:13px}
+.game-notification-subscribe{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border:1px solid rgba(255,255,255,.82);border-radius:10px;background:rgba(255,255,255,.96);color:#1768bf;font:inherit;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 5px 15px rgba(0,0,0,.12);transition:background .18s,border-color .18s,transform .18s}
+.game-notification-subscribe:hover:not(:disabled){transform:translateY(-1px);background:#fff}
+.game-notification-subscribe:disabled{opacity:.72;cursor:wait}
+.game-notification-subscribe.is-subscribed{border-color:#c8edda;background:#e9f8ef;color:#207b4c}
+.game-notification-subscription small{color:rgba(255,255,255,.82);font-size:11px;line-height:1.45}
 .game-detail-avatar{width:116px;height:116px;flex:0 0 116px;border:3px solid rgba(255,255,255,.84);border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 .game-detail-avatar .cover{width:100%;height:100%;object-fit:cover;border-radius:0}
 .game-detail-identity{min-width:0;max-width:760px}
@@ -623,6 +629,8 @@ body.is-game-detail .toast{bottom:94px}
   .game-detail-hero{min-height:226px;margin-top:12px;padding:18px 16px;border-radius:19px}
   .game-detail-hero::after{background:linear-gradient(90deg,rgba(10,27,52,.88),rgba(15,36,65,.57)),linear-gradient(0deg,rgba(8,25,49,.28),transparent 72%)}
   .game-detail-hero-content{align-items:flex-start;gap:13px}
+  .game-notification-subscription{margin-top:10px}
+  .game-notification-subscribe{min-height:34px;padding:7px 11px;font-size:11px}
   .game-detail-avatar{width:70px;height:70px;flex-basis:70px;border-radius:16px;border-width:2px}
   .game-detail-status{gap:5px;margin-bottom:7px}
   .game-detail-status span{padding:4px 7px;font-size:9px}
@@ -1457,18 +1465,11 @@ body.is-game-detail .toast{bottom:94px}
 .notifications-hero:after{content:"";position:absolute;right:8%;top:-45px;width:190px;height:190px;border:26px solid rgba(22,114,234,.07);border-radius:50%;pointer-events:none}
 .notifications-hero h1{position:relative;margin:7px 0 8px;color:#17243a;font-size:clamp(28px,4vw,42px);z-index:1}
 .notifications-hero p{position:relative;margin:0;color:#63718a;z-index:1}
-.notification-announcement-panel,.notification-personal-panel{padding:clamp(16px,2.5vw,26px);border:1px solid rgba(103,133,177,.16);border-radius:22px;background:#fff;box-shadow:0 8px 28px rgba(35,65,108,.045)}
+.notification-personal-panel{padding:clamp(16px,2.5vw,26px);border:1px solid rgba(103,133,177,.16);border-radius:22px;background:#fff;box-shadow:0 8px 28px rgba(35,65,108,.045)}
 .notification-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:16px}
 .notification-section-heading h2{margin:3px 0 4px;color:#17243a;font-size:22px}
 .notification-section-heading p{margin:0;color:#8793a6;font-size:13px}
 .notification-section-heading>a{color:#1672ea;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap}
-.notification-announcement-list{display:grid;gap:8px}
-.notification-announcement-list>a{display:grid;grid-template-columns:auto minmax(0,1fr) auto 18px;align-items:center;gap:12px;min-height:56px;padding:10px 13px;border:1px solid #edf1f7;border-radius:13px;color:#26334a;text-decoration:none;transition:border-color .18s,background .18s}
-.notification-announcement-list>a:hover{border-color:#b9d2f4;background:#f8fbff}
-.notification-announcement-list strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
-.notification-announcement-list small{color:#929daf;font-size:12px;white-space:nowrap}
-.notification-announcement-type{padding:5px 8px;border-radius:7px;background:#edf4ff;color:#2878d9;font-size:11px;font-weight:700;white-space:nowrap}
-.notification-announcement-list b{color:#1672ea}
 .notification-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:15px}
 .notification-toolbar label{display:grid;gap:6px;min-width:min(260px,100%);color:#758197;font-size:12px}
 .notification-toolbar select{height:42px;padding:0 38px 0 12px;border:1px solid #dfe7f2;border-radius:11px;background:#fff;color:#26334a;font:inherit}
@@ -1506,12 +1507,9 @@ body.is-game-detail .toast{bottom:94px}
   .notifications-page-modern{gap:15px}
   .notifications-hero{padding:23px 20px;border-radius:18px}
   .notifications-hero:after{right:-55px;top:-55px}
-  .notification-announcement-panel,.notification-personal-panel{padding:15px 12px;border-radius:17px}
+  .notification-personal-panel{padding:15px 12px;border-radius:17px}
   .notification-section-heading{align-items:flex-start}
   .notification-section-heading h2{font-size:19px}
-  .notification-announcement-list>a{grid-template-columns:auto minmax(0,1fr) 16px;gap:8px;padding:9px}
-  .notification-announcement-list>a small{display:none}
-  .notification-announcement-list strong{font-size:12px}
   .notification-toolbar{align-items:stretch;flex-direction:column}
   .notification-toolbar label{min-width:0;width:100%}
   .notification-toolbar select{width:100%}

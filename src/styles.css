@@ -2142,3 +2142,20 @@ body.is-game-detail .toast{bottom:94px}
   .admin-modal-dialog .admin-form-actions{align-items:stretch;flex-direction:column}
   .admin-modal-dialog .admin-form-actions>*{width:100%}
 }
+
+
+/* 2026-11-30 redeem-code editor: centered modal sizing */
+.admin-modal-dialog.admin-code-modal-dialog{width:min(760px,100%)}
+.admin-code-modal-dialog>.admin-editor-card{margin:0}
+.admin-code-modal-dialog .admin-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.admin-code-modal-dialog .admin-form-actions{position:sticky;bottom:-1px;z-index:2;padding:12px 0 max(8px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(255,255,255,.94),#fff 28%)}
+@media(max-width:760px){
+  .admin-code-modal-dialog{width:100%;max-height:calc(100dvh - 16px)}
+  .admin-code-modal-dialog>.admin-editor-card{padding:14px}
+  .admin-code-modal-dialog .admin-form-grid{grid-template-columns:minmax(0,1fr)}
+  .admin-code-modal-dialog .admin-form-actions{align-items:stretch;flex-direction:column}
+  .admin-code-modal-dialog .admin-form-actions>*{width:100%;min-height:44px}
+}
+@media(max-width:360px){
+  .admin-code-modal-dialog>.admin-editor-card{padding:11px}
+}

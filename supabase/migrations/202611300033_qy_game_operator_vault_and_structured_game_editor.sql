@@ -15,10 +15,13 @@ begin
   if to_regclass('public.qy_games') is null or to_regclass('public.qy_admin_audit_logs') is null then
     raise exception '缺少 qy_games 或 qy_admin_audit_logs；请先确认 5A 内容管理数据库已部署';
   end if;
-  if to_regprocedure('vault.create_secret(text,text,text)') is null
-     or to_regprocedure('vault.delete_secret(uuid)') is null
+  -- 当前项目实际 Vault API：create_secret 有 4 个参数（最后一个 key_id 可传 NULL），
+  -- update_secret 有 5 个参数；Vault 没有 delete_secret(uuid) 函数，删除通过 vault.secrets 表完成。
+  if to_regprocedure('vault.create_secret(text,text,text,uuid)') is null
+     or to_regprocedure('vault.update_secret(uuid,text,text,text,uuid)') is null
+     or to_regclass('vault.secrets') is null
      or to_regclass('vault.decrypted_secrets') is null then
-    raise exception 'Supabase Vault 尚未正确启用。请在 Supabase Dashboard > Database > Extensions 启用 Vault 后再执行本迁移；不会使用明文密码作为替代。';
+    raise exception 'Supabase Vault API 不完整。需要 vault.create_secret(text,text,text,uuid)、vault.update_secret(uuid,text,text,text,uuid)、vault.secrets 和 vault.decrypted_secrets；不会使用明文密码作为替代。';
   end if;
 end;
 $$;
@@ -84,7 +87,7 @@ set search_path = ''
 as $$
 begin
   if old.password_secret_id is not null then
-    perform vault.delete_secret(old.password_secret_id);
+    delete from vault.secrets where id = old.password_secret_id;
   end if;
   return old;
 end;
@@ -243,15 +246,32 @@ begin
 
   v_secret_id := v_old.password_secret_id;
   if coalesce(p_clear_password, false) then
-    if v_secret_id is not null then perform vault.delete_secret(v_secret_id); end if;
+    -- Vault 当前没有 delete_secret(uuid) 函数；从受保护的 vault.secrets 表删除密文。
+    if v_secret_id is not null then
+      delete from vault.secrets where id = v_secret_id;
+    end if;
     v_secret_id := null;
   elsif v_password <> '' then
-    if v_secret_id is not null then perform vault.delete_secret(v_secret_id); end if;
-    select vault.create_secret(
-      v_password,
-      'qy-game-operator-' || p_game_id,
-      '青衣游戏管理员专用：' || p_game_id || ' 运营后台登录密码'
-    ) into v_secret_id;
+    if v_secret_id is not null then
+      -- 已有密钥时原位更新，避免先删后建产生孤儿引用或重复 secret。
+      perform vault.update_secret(
+        v_secret_id,
+        v_password,
+        'qy-game-operator-' || p_game_id,
+        '青衣游戏管理员专用：' || p_game_id || ' 运营后台登录密码',
+        null
+      );
+    else
+      v_secret_id := vault.create_secret(
+        v_password,
+        'qy-game-operator-' || p_game_id,
+        '青衣游戏管理员专用：' || p_game_id || ' 运营后台登录密码',
+        null
+      );
+    end if;
+    if v_secret_id is null then
+      raise exception 'Supabase Vault 未能创建运营后台密码密钥' using errcode = 'P0001';
+    end if;
   end if;
 
   update public.qy_game_operator_accounts

@@ -944,3 +944,71 @@ body.is-game-detail .toast{bottom:94px}
  .admin-back{display:inline-flex;margin-top:15px}
 }
 @media(max-width:380px){.admin-stats-grid{grid-template-columns:1fr}.admin-module-grid{grid-template-columns:1fr}}
+
+/* QingYi Game · Stage 5B content CRUD workspace */
+.admin-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.admin-crud-toolbar{display:flex;align-items:flex-end;gap:12px;margin:0 0 16px}
+.admin-search-field{display:grid;gap:6px;flex:1;min-width:220px;color:#64748b;font-size:12px;font-weight:700}
+.admin-search-field input,.admin-toolbar-select{width:100%;min-height:43px;padding:10px 12px;border:1px solid #dce5f2;border-radius:12px;background:#fff;color:#26364e;font:inherit;font-size:13px;outline:none}
+.admin-search-field input:focus,.admin-toolbar-select:focus,.admin-data-form input:focus,.admin-data-form textarea:focus,.admin-data-form select:focus{border-color:#72a4f3;box-shadow:0 0 0 3px rgba(22,114,234,.1)}
+.admin-toolbar-select{width:auto;min-width:150px}
+.admin-crud-toolbar>.primary{flex:none;min-height:43px;padding:0 18px;border:0;border-radius:12px;background:#1672ea;color:#fff;font-weight:750;cursor:pointer}
+.admin-crud-card{margin-top:14px;padding:18px;border:1px solid rgba(94,126,179,.16);border-radius:20px;background:#fff;box-shadow:0 8px 24px rgba(44,82,145,.045)}
+.admin-table-wrap{width:100%;overflow:auto;overscroll-behavior-x:contain}
+.admin-data-table{width:100%;border-collapse:collapse;min-width:800px;font-size:12px}
+.admin-data-table th{padding:11px 12px;background:#f5f8fd;color:#75839a;text-align:left;font-size:11px;font-weight:800;white-space:nowrap}
+.admin-data-table td{padding:13px 12px;border-bottom:1px solid #edf1f7;color:#58677e;vertical-align:middle;line-height:1.55}
+.admin-data-table tr:last-child td{border-bottom:0}
+.admin-game-cell{display:flex;align-items:center;gap:10px;min-width:185px}
+.admin-game-cell>img,.admin-table-thumb{flex:none;width:42px;height:42px;border-radius:11px;object-fit:cover;background:#eaf1fd}
+.admin-table-thumb{display:grid;place-items:center;color:#1672ea;font-weight:800}
+.admin-game-cell>span:last-child,.admin-primary-cell{display:grid;gap:3px;min-width:0}
+.admin-game-cell strong,.admin-primary-cell strong{color:#24344c;font-size:12px}
+.admin-game-cell small,.admin-primary-cell small{color:#94a0b1;font-size:10px;overflow-wrap:anywhere}
+.admin-primary-cell>span{max-width:340px;overflow-wrap:anywhere}
+.admin-code-text{color:#1769d2;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;letter-spacing:.02em}
+.admin-status-pill{display:inline-flex;align-items:center;padding:5px 8px;border-radius:999px;background:#effaf4;color:#247b4b;font-size:10px;font-weight:800;white-space:nowrap}
+.admin-status-pill.is-off{background:#f2f4f7;color:#7c8797}
+.admin-status-pill.is-featured{background:#fff4e8;color:#c36a13}
+.admin-row-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:190px}
+.admin-small-btn{display:inline-flex;align-items:center;justify-content:center;min-height:31px;padding:6px 9px;border:1px solid #dce6f4;border-radius:9px;background:#fff;color:#37618f;font-size:11px;font-weight:700;text-decoration:none;cursor:pointer;white-space:nowrap}
+.admin-small-btn:hover{border-color:#9dbdf0;background:#f5f9ff}
+.admin-small-btn.is-danger{border-color:#f0d1d1;color:#c34c4c}
+.admin-small-btn.is-danger:hover{background:#fff5f5}
+.admin-table-empty,.admin-table-error{padding:24px!important;text-align:center;color:#8995a8!important}
+.admin-table-error{color:#bd4747!important}
+.admin-crud-form-host{scroll-margin-top:105px}
+.admin-editor-card{margin-top:18px;border-color:#cdddf4;box-shadow:0 12px 34px rgba(44,82,145,.075)}
+.admin-data-form{display:grid;gap:15px}
+.admin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.admin-form-field{display:grid;gap:7px;min-width:0;color:#53637b;font-size:12px;font-weight:750}
+.admin-form-field>span{line-height:1.45}
+.admin-data-form input:not([type="checkbox"]):not([type="file"]),.admin-data-form select,.admin-data-form textarea{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #dce5f2;border-radius:11px;background:#fff;color:#26364e;font:inherit;font-size:13px;font-weight:450;outline:none}
+.admin-data-form textarea{min-height:105px;resize:vertical;line-height:1.65}
+.admin-data-form .admin-form-field-wide{grid-column:1/-1}
+.admin-data-form .admin-file-field input{padding:9px;background:#f8faff;font-size:12px}
+.admin-data-form .admin-check-field{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 11px;border:1px solid #e0e8f4;border-radius:11px;background:#f8faff;color:#53637b;font-size:12px;font-weight:700;cursor:pointer}
+.admin-data-form .admin-check-field input{width:16px;height:16px;margin:0;accent-color:#1672ea}
+.admin-form-checks{display:flex;gap:10px;flex-wrap:wrap}
+.admin-form-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding-top:5px}
+.admin-form-actions .primary{min-height:42px;padding:0 18px;border:0;border-radius:11px;background:#1672ea;color:#fff;font-size:13px;font-weight:800;cursor:pointer}
+.admin-form-actions button:disabled{opacity:.55;cursor:wait}
+.admin-form-message{min-height:18px;margin:0;color:#247b4b;font-size:12px;line-height:1.6}
+.admin-form-message.is-error{color:#bf4545}
+.admin-form-message.is-success{color:#247b4b}
+.admin-header-actions .admin-back{margin:0}
+@media(max-width:760px){
+ .admin-crud-toolbar{align-items:stretch;flex-wrap:wrap}
+ .admin-search-field{flex-basis:100%;min-width:0}
+ .admin-toolbar-select{flex:1;min-width:0}
+ .admin-crud-toolbar>.primary{flex:1}
+ .admin-crud-card{padding:12px;border-radius:16px}
+ .admin-form-grid{grid-template-columns:1fr}
+ .admin-data-form .admin-form-field-wide{grid-column:auto}
+ .admin-editor-card .admin-section-heading{align-items:center}
+ .admin-header-actions{justify-content:flex-start;margin-top:12px}
+ .admin-header-actions .admin-back{margin:0}
+}
+@media(max-width:380px){.admin-crud-toolbar>.primary{flex-basis:100%}.admin-form-actions>*{flex:1}}
+.admin-data-form select[multiple]{min-height:132px;padding:8px;line-height:1.7}
+.admin-data-form select[multiple] option{padding:5px 7px;border-radius:6px}

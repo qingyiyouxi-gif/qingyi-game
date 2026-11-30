@@ -2159,3 +2159,80 @@ body.is-game-detail .toast{bottom:94px}
 @media(max-width:360px){
   .admin-code-modal-dialog>.admin-editor-card{padding:11px}
 }
+
+
+
+/* QingYi group chat management — migration 039 */
+.dm-group-detail-link{display:inline-flex;align-items:center;gap:7px;border:0;padding:0;background:transparent;color:#173b68;font:inherit;font-size:15px;font-weight:850;cursor:pointer;text-align:left}
+.dm-group-detail-link:hover{color:#1672ea}
+.dm-chat-announcement{margin:7px 0 0;padding:7px 10px;border-radius:9px;background:#f3f7ff;color:#536a88;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.dm-muted-tag{color:#b45309;font-weight:800}
+.dm-group-muted-banner{padding:10px 15px;background:#fff7ed;border-bottom:1px solid #fed7aa;color:#9a3412;font-size:12px;font-weight:700}
+.dm-group-details{padding:0;overflow:hidden}
+.dm-group-details-top{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:18px 20px;border-bottom:1px solid #e6edf6;background:#fbfdff}
+.dm-group-detail-identity{display:flex;align-items:center;gap:13px;min-width:0}
+.dm-group-detail-avatar{width:58px;height:58px;flex-basis:58px;font-size:18px}
+.dm-group-detail-identity h3{margin:0;color:#18375e;font-size:18px;overflow-wrap:anywhere}
+.dm-group-detail-identity p{margin:5px 0 0;color:#7b8ba2;font-size:11px}
+.dm-group-detail-section{padding:18px 20px;border-bottom:1px solid #e8eef6}
+.dm-group-detail-section:last-child{border-bottom:0}
+.dm-group-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.dm-group-detail-heading h3{margin:0;color:#213d62;font-size:15px}
+.dm-group-detail-heading p{margin:4px 0 0;color:#8190a5;font-size:11px;line-height:1.6}
+.dm-role-badge{flex:none;padding:5px 9px;border-radius:99px;background:#edf4ff;color:#2563eb;font-size:10px;font-weight:800}
+.dm-group-profile-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.dm-group-profile-form .admin-form-field{margin:0;min-width:0}
+.dm-group-profile-form .admin-form-field:nth-of-type(3){grid-column:1/-1}
+.dm-group-avatar-editor{display:flex;align-items:end;gap:10px;grid-column:1/-1}
+.dm-group-avatar-editor .admin-form-field{flex:1}
+.dm-group-profile-form textarea{width:100%;min-height:92px;resize:vertical}
+.dm-group-profile-form>button{justify-self:start}
+.dm-group-profile-form .profile-message{grid-column:1/-1;margin:0}
+.dm-group-mute-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding:12px;border:1px solid #e5edf7;border-radius:12px;background:#fbfdff}
+.dm-group-mute-row strong,.dm-group-mute-row small{display:block}
+.dm-group-mute-row strong{color:#294362;font-size:12px}
+.dm-group-mute-row small{margin-top:4px;color:#8190a5;font-size:10px;line-height:1.5}
+.dm-group-mute-row button,.dm-group-avatar-editor button,.dm-group-profile-form>button,.dm-group-detail-section>#dmGroupInviteSubmit{min-height:38px;padding:8px 13px;border:0;border-radius:10px;background:#1672ea;color:#fff;font-size:11px;font-weight:800;cursor:pointer}
+.dm-group-mute-row button.danger{background:#dc2626;color:#fff}.dm-group-mute-row button.ghost{border:1px solid #d5e2f3;background:#f4f8ff;color:#315b91}
+.dm-group-mute-row button:disabled,.dm-group-profile-form button:disabled,.dm-group-avatar-editor button:disabled{opacity:.55;cursor:not-allowed}
+.dm-group-detail-candidates{margin-bottom:12px}
+.dm-group-member-list{display:grid;gap:8px}
+.dm-group-member-row{display:flex;align-items:center;gap:10px;min-width:0;padding:10px;border:1px solid #e6edf6;border-radius:12px;background:#fcfdff}
+.dm-group-member-avatar{width:36px;height:36px;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#edf4ff;color:#3671bc}
+.dm-group-member-avatar img{width:100%;height:100%;object-fit:cover}
+.dm-group-member-main{flex:1;min-width:0}
+.dm-group-member-main strong,.dm-group-member-main small{display:block;overflow-wrap:anywhere}
+.dm-group-member-main strong{color:#294362;font-size:12px}
+.dm-group-member-main small{margin-top:3px;color:#8795a8;font-size:10px}
+.dm-group-member-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.dm-group-member-action{min-height:31px;padding:5px 9px;border:1px solid #cfdef2;border-radius:8px;background:#f4f8ff;color:#2862a7;font-size:10px;font-weight:750;cursor:pointer}
+.dm-group-member-action.is-danger{border-color:#f2cccc;background:#fff5f5;color:#b42318}
+.dm-group-member-action:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:640px){
+  .dm-group-details-top{align-items:flex-start;flex-direction:column;padding:15px}
+  .dm-group-detail-section{padding:15px}
+  .dm-group-profile-form{grid-template-columns:minmax(0,1fr)}
+  .dm-group-profile-form .admin-form-field:nth-of-type(3){grid-column:auto}
+  .dm-group-avatar-editor{align-items:stretch;flex-direction:column}
+  .dm-group-avatar-editor button,.dm-group-profile-form>button,.dm-group-detail-section>#dmGroupInviteSubmit{width:100%;min-height:44px}
+  .dm-group-mute-row{align-items:stretch;flex-direction:column}
+  .dm-group-mute-row button{width:100%;min-height:42px}
+  .dm-group-member-row{align-items:flex-start;flex-wrap:wrap}
+  .dm-group-member-actions{width:100%;justify-content:flex-start;padding-left:46px}
+  .dm-group-member-action{min-height:38px}
+  .dm-chat-head{align-items:flex-start}
+  .dm-group-title{min-width:0}
+}
+@media(max-width:380px){
+  .dm-group-detail-heading{align-items:flex-start;flex-direction:column}
+  .dm-group-detail-section{padding:12px}
+  .dm-group-details-top{padding:12px}
+}
+
+.dm-group-name-link{color:#213d62;text-decoration:none;font-size:13px;font-weight:850;overflow-wrap:anywhere}
+.dm-group-name-link:hover{color:#1672ea;text-decoration:underline}
+.dm-group-preview-link{display:block;min-width:0;color:inherit;text-decoration:none}
+.dm-group-preview-link:hover p{color:#2563eb}
+.dm-group-preview-link p{margin:5px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted,#64748b)}
+.dm-group-thread .dm-group-name-link,.dm-group-thread .dm-group-preview-link{min-width:0}
+.dm-group-thread .dm-avatar{text-decoration:none}

@@ -1062,7 +1062,11 @@ function renderDmMessageRows(items){
   return items.map(m=>`<div class="dm-message ${m.sender_id===activeSession?.user?.id?"mine":"theirs"}" data-message-id="${safe(m.id)}"><div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession?.user?.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${safe(m.id)}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
 }
 function renderDmGroupRows(rows){
-  return rows.length?rows.map(x=>`<a class="dm-thread dm-group-thread" href="#messages/group/${encodeURIComponent(x.group_id)}"><div class="dm-avatar dm-group-avatar">群</div><div class="dm-thread-main"><div class="dm-thread-top"><strong>${safe(x.group_name||"青衣群聊")}</strong><small>${safe(dmDate(x.last_message_at))}</small></div><p>${safe(x.last_message||"群聊已创建")}</p><small class="dm-group-members">${Number(x.member_count)||0} 位成员</small></div>${Number(x.unread_count)>0?`<span class="dm-unread">${Number(x.unread_count)}</span>`:""}</a>`).join(""):'<div class="empty">你还没有群聊。与互相关注的玩家建立群聊后，会显示在这里。</div>';
+  return rows.length?rows.map(x=>{
+    const chatUrl=`#messages/group/${encodeURIComponent(x.group_id)}`;
+    const detailsUrl=`#messages/group-details/${encodeURIComponent(x.group_id)}`;
+    return `<div class="dm-thread dm-group-thread"><a class="dm-avatar dm-group-avatar" href="${chatUrl}" aria-label="进入群聊">${x.avatar_url?`<img src="${safe(x.avatar_url)}" alt="">`:"群"}</a><div class="dm-thread-main"><div class="dm-thread-top"><a class="dm-group-name-link" href="${detailsUrl}">${safe(x.group_name||"青衣群聊")}</a><small>${safe(dmDate(x.last_message_at))}</small></div><a class="dm-group-preview-link" href="${chatUrl}"><p>${x.is_muted?'<span class="dm-muted-tag">全群禁言</span> · ':''}${safe(x.last_message||"群聊已创建")}</p></a><small class="dm-group-members">${Number(x.member_count)||0} 位成员${x.is_default?" · 官方群":""}</small></div>${Number(x.unread_count)>0?`<span class="dm-unread">${Number(x.unread_count)}</span>`:""}</div>`;
+  }).join(""):'<div class="empty">你还没有群聊。与互相关注的玩家建立群聊后，会显示在这里。</div>';
 }
 function renderDmGroupMessageRows(items){
   return items.map(m=>{
@@ -1083,6 +1087,8 @@ function bindDmDeleteActions(container,otherUserId){
 function currentDmRoute(){
   const route=String(location.hash||"").replace(/^#/ ,"");
   if(route==="messages")return {type:"inbox",otherUserId:null};
+  const groupDetailsMatch=route.match(/^messages\/group-details\/([^/?#]+)$/);
+  if(groupDetailsMatch){try{return {type:"group-details",groupId:decodeURIComponent(groupDetailsMatch[1])};}catch{return null;}}
   const groupMatch=route.match(/^messages\/group\/([^/?#]+)$/);
   if(groupMatch){try{return {type:"group",groupId:decodeURIComponent(groupMatch[1])};}catch{return null;}}
   const match=route.match(/^messages\/([^/?#]+)$/);
@@ -1151,6 +1157,7 @@ async function refreshLiveDmSurface(userId,expectedSenderId=null){
     const list=$("#dmPrivatePanel");if(list)list.innerHTML=renderDmInboxRows(Array.isArray(data)?data:[]);
     return true;
   }
+  if(route.type==="group-details")return false;
   if(route.type==="group"){
     const messageHost=$("#dmMessages");if(!messageHost)return false;
     const wasAtBottom=messageHost.scrollHeight-messageHost.scrollTop-messageHost.clientHeight<90;
@@ -1243,17 +1250,21 @@ async function dmGroupChatPage(groupId){
   const box=$(".dm-chat");
   try{
     const [{data:details,error:detailsError},{data:messages,error:messagesError}]=await Promise.all([
-      supabase.rpc("qy_dm_group_get_details",{p_group_id:groupId}),
+      supabase.rpc("qy_dm_group_get_summary",{p_group_id:groupId}),
       supabase.rpc("qy_dm_group_get_messages",{p_group_id:groupId})
     ]);
     if(detailsError)throw detailsError;if(messagesError)throw messagesError;
     if(!details)throw new Error("找不到该群聊，或你已不属于该群聊。");
     const rows=Array.isArray(messages)?messages:[];
-    const memberNames=(Array.isArray(details.members)?details.members:[]).map(item=>item.display_name||"青衣玩家");
-    const memberSummary=memberNames.slice(0,8).join("、")+(memberNames.length>8?` 等 ${memberNames.length} 人`:"");
-    box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar dm-group-avatar">群</div><div class="dm-group-title"><strong>${safe(details.group_name||"青衣群聊")}</strong><small>${Number(details.member_count)||0} 位成员 · ${safe(memberSummary)}</small></div><a class="ghost dm-back-link" href="#messages">返回</a></div>
+    const memberNames=(Array.isArray(details.member_preview)?details.member_preview:[]).map(item=>item.display_name||"青衣玩家");
+    const memberSummary=memberNames.join("、")+(Number(details.member_count)>memberNames.length?` 等 ${Number(details.member_count)} 人`:"");
+    const myRole=details.my_role||"member",canManage=["owner","admin"].includes(myRole);
+    const avatarMarkup=details.avatar_url?`<img src="${safe(details.avatar_url)}" alt="">`:"群";
+    box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar dm-group-avatar">${avatarMarkup}</div><div class="dm-group-title"><button type="button" class="dm-group-detail-link" id="dmOpenGroupDetails">${safe(details.group_name||"青衣群聊")} <span aria-hidden="true">›</span></button><small>${Number(details.member_count)||0} 位成员 · ${safe(memberSummary)}${details.is_default?" · 官方群":""}</small>${details.announcement?`<p class="dm-chat-announcement">${safe(details.announcement)}</p>`:""}</div><a class="ghost dm-back-link" href="#messages">返回</a></div>
+      ${details.is_muted?`<div class="dm-group-muted-banner">🔇 本群已开启全员禁言${canManage?"，群主和管理员仍可发言。":"，你暂时不能发送消息。"}</div>`:""}
       <div class="dm-messages" id="dmMessages">${renderDmGroupMessageRows(rows)}</div>
-      ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史群聊，但不能发送新消息。</div>':`<form id="dmGroupSendForm" class="dm-send-form"><textarea id="dmGroupMessageText" maxlength="4000" rows="3" required placeholder="发送群聊消息…"></textarea><div><small>请尊重群内成员，禁止骚扰和发送敏感信息。</small><button class="primary" type="submit">发送</button></div><p id="dmGroupSendStatus" class="profile-message" role="status"></p></form>`}`;
+      ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史群聊，但不能发送新消息。</div>':(details.is_muted&&!canManage?'<div class="community-restriction-note">本群已开启全员禁言，你可以查看消息和群聊详情。</div>':`<form id="dmGroupSendForm" class="dm-send-form"><textarea id="dmGroupMessageText" maxlength="4000" rows="3" required placeholder="发送群聊消息…"></textarea><div><small>请尊重群内成员，禁止骚扰和发送敏感信息。</small><button class="primary" type="submit">发送</button></div><p id="dmGroupSendStatus" class="profile-message" role="status"></p></form>`)}`;
+    $("#dmOpenGroupDetails")?.addEventListener("click",()=>{location.hash=`messages/group-details/${encodeURIComponent(groupId)}`;});
     const messageHost=$("#dmMessages");if(messageHost)messageHost.scrollTop=messageHost.scrollHeight;
     $("#dmGroupSendForm")?.addEventListener("submit",async event=>{
       event.preventDefault();const button=event.currentTarget.querySelector('[type="submit"]'),input=$("#dmGroupMessageText"),status=$("#dmGroupSendStatus"),content=input.value.trim();
@@ -1264,6 +1275,164 @@ async function dmGroupChatPage(groupId){
       }catch(error){status.textContent=error.message||"发送失败";status.classList.add("error");button.disabled=false;}
     });
   }catch(error){box.innerHTML=`<div class="empty">无法打开群聊：${safe(error.message||"请稍后重试")}</div>`;}
+}
+
+async function dmGroupDetailsPage(groupId){
+  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>群聊详情</h2><p><a href="#messages/group/${encodeURIComponent(groupId)}">← 返回群聊</a></p></div></div><div class="panel dm-group-details"><div class="profile-loading">正在读取群聊详情…</div></div></section>`;
+  const host=$(".dm-group-details");
+  try{
+    const [{data:details,error:detailsError},{data:mutual,error:mutualError}]=await Promise.all([
+      supabase.rpc("qy_dm_group_get_details",{p_group_id:groupId}),
+      supabase.rpc("qy_dm_group_get_mutual_follows")
+    ]);
+    if(detailsError)throw detailsError;
+    if(mutualError)throw mutualError;
+    if(!details)throw new Error("找不到该群聊，或你已不属于该群聊。");
+    const myRole=details.my_role||"member";
+    const members=Array.isArray(details.members)?details.members:[];
+    const memberIds=new Set(members.map(member=>String(member.user_id)));
+    const candidates=(Array.isArray(mutual)?mutual:[]).filter(player=>!memberIds.has(String(player.user_id)));
+    const roleLabel=role=>role==="owner"?"群主":role==="admin"?"管理员":"普通成员";
+    host.innerHTML=`
+      <div class="dm-group-details-top">
+        <div class="dm-group-detail-identity">
+          <div class="dm-avatar dm-group-avatar dm-group-detail-avatar">${details.avatar_url?`<img src="${safe(details.avatar_url)}" alt="">`:"群"}</div>
+          <div><h3>${safe(details.group_name||"青衣群聊")}</h3><p>${Number(details.member_count)||0} 位成员 · ${roleLabel(myRole)}${details.is_default?" · 官方默认群":""}</p></div>
+        </div>
+        <a class="ghost" href="#messages/group/${encodeURIComponent(groupId)}">进入群聊</a>
+      </div>
+      <section class="dm-group-detail-section">
+        <div class="dm-group-detail-heading"><div><h3>群资料管理</h3><p>群主和管理员可修改群头像、群名称及群公告。</p></div><span class="dm-role-badge">${roleLabel(myRole)}</span></div>
+        <div class="dm-group-profile-form">
+          <div class="dm-group-avatar-editor"><label class="admin-form-field"><span>群头像（JPG / PNG / WEBP，最大 5 MB）</span><input id="dmGroupAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="primary" id="dmGroupAvatarSave" type="button">上传并保存群头像</button></div>
+          <label class="admin-form-field"><span>群聊名称</span><input id="dmGroupNameInput" type="text" maxlength="40" minlength="2"></label>
+          <label class="admin-form-field"><span>群公告</span><textarea id="dmGroupAnnouncementInput" rows="4" maxlength="2000" placeholder="编辑群公告（最多 2000 字）"></textarea></label>
+          <button class="primary" id="dmGroupInfoSave" type="button">保存群资料</button>
+          <p class="profile-message" id="dmGroupInfoStatus" role="status"></p>
+        </div>
+        <div class="dm-group-mute-row"><div><strong>全群禁言</strong><small>${details.is_muted?"已开启：普通成员不能发言，群主和管理员仍可发言。":"关闭：所有有效成员均可发言。"}</small></div><button class="${details.is_muted?"ghost":"danger"}" id="dmGroupMuteToggle" type="button">${details.is_muted?"解除全群禁言":"开启全群禁言"}</button></div>
+      </section>
+      <section class="dm-group-detail-section">
+        <div class="dm-group-detail-heading"><div><h3>添加群成员</h3><p>所有群成员都可以邀请与自己互相关注、且没有互相屏蔽的玩家。</p></div></div>
+        <div class="dm-group-choice-head"><strong>可邀请的互相关注玩家</strong><small id="dmGroupInviteCount">已选择 0</small></div>
+        <div class="dm-group-candidates dm-group-detail-candidates" id="dmGroupInviteCandidates">${candidates.length?candidates.map(player=>`<label class="dm-group-candidate"><input class="dm-group-invite-check" type="checkbox" value="${safe(player.user_id)}"><span class="dm-avatar">${player.avatar_url?`<img src="${safe(player.avatar_url)}" alt="">`:"♙"}</span><strong>${safe(player.display_name||"青衣玩家")}</strong></label>`).join(""):'<div class="empty">暂时没有可邀请的互相关注玩家，或互相关注的玩家已经在群内。</div>'}</div>
+        <button class="primary" id="dmGroupInviteSubmit" type="button" ${candidates.length?"":"disabled"}>添加选中的玩家</button>
+        <p class="profile-message" id="dmGroupInviteStatus" role="status"></p>
+      </section>
+      <section class="dm-group-detail-section">
+        <div class="dm-group-detail-heading"><div><h3>群成员（${members.length}）</h3><p>普通成员可由群主或管理员移出；每群最多设置三名管理员。</p></div></div>
+        <div class="dm-group-member-list">${members.map(member=>{
+          const role=member.member_role||"member";
+          const isSelf=String(member.user_id)===String(activeSession?.user?.id);
+          const managerAction=role==="member"?`<button type="button" class="dm-group-member-action" data-group-promote="${safe(member.user_id)}">设为管理员</button>`:role==="admin"?`<button type="button" class="dm-group-member-action" data-group-demote="${safe(member.user_id)}">取消管理员</button>`:"";
+          const kickAction=role==="member"&&!isSelf?`<button type="button" class="dm-group-member-action is-danger" data-group-kick="${safe(member.user_id)}">踢出群聊</button>`:"";
+          return `<div class="dm-group-member-row"><div class="dm-group-member-avatar">${member.avatar_url?`<img src="${safe(member.avatar_url)}" alt="">`:"♙"}</div><div class="dm-group-member-main"><strong>${safe(member.display_name||"青衣玩家")}${isSelf?"（我）":""}</strong><small>${roleLabel(role)} · 加入于 ${safe(dmDate(member.joined_at))}</small></div><div class="dm-group-member-actions">${managerAction}${kickAction}</div></div>`;
+        }).join("")}</div>
+        <p class="profile-message" id="dmGroupMemberStatus" role="status"></p>
+      </section>`;
+    $("#dmGroupNameInput").value=details.group_name||"";
+    $("#dmGroupAnnouncementInput").value=details.announcement||"";
+    const canManage=["owner","admin"].includes(myRole);
+    const canManageRoles=myRole==="owner";
+    const noManagerPermission=()=>toast("无权限：仅群主或管理员可以执行此操作。");
+    const noOwnerPermission=()=>toast("无权限：只有群主可以设置或取消管理员。");
+
+    $("#dmGroupInviteCandidates")?.addEventListener("change",()=>{
+      const selected=host.querySelectorAll(".dm-group-invite-check:checked").length;
+      $("#dmGroupInviteCount").textContent=`已选择 ${selected}`;
+    });
+    $("#dmGroupInviteSubmit")?.addEventListener("click",async buttonEvent=>{
+      const button=buttonEvent.currentTarget;
+      const userIds=[...host.querySelectorAll(".dm-group-invite-check:checked")].map(input=>input.value);
+      if(!userIds.length){toast("请先选择要邀请的互相关注玩家。");return;}
+      if(userIds.length>100){toast("每次最多邀请 100 位玩家，请分批添加。");return;}
+      button.disabled=true;$("#dmGroupInviteStatus").textContent="正在添加群成员…";
+      try{
+        const {data,error}=await supabase.rpc("qy_dm_group_add_members",{p_group_id:groupId,p_member_ids:userIds});
+        if(error)throw error;
+        toast(`已添加 ${Number(data?.added_count)||0} 位玩家。`);
+        await dmGroupDetailsPage(groupId);
+      }catch(error){$("#dmGroupInviteStatus").textContent=error.message||"添加群成员失败";button.disabled=false;}
+    });
+    $("#dmGroupInfoSave")?.addEventListener("click",async event=>{
+      if(!canManage){noManagerPermission();return;}
+      const button=event.currentTarget;button.disabled=true;
+      const status=$("#dmGroupInfoStatus");status.textContent="正在保存群资料…";
+      try{
+        const {error}=await supabase.rpc("qy_dm_group_update_info",{
+          p_group_id:groupId,
+          p_name:$("#dmGroupNameInput").value.trim(),
+          p_announcement:$("#dmGroupAnnouncementInput").value
+        });
+        if(error)throw error;
+        toast("群资料已更新。");await dmGroupDetailsPage(groupId);
+      }catch(error){status.textContent=error.message||"保存群资料失败";button.disabled=false;}
+    });
+    $("#dmGroupAvatarSave")?.addEventListener("click",async event=>{
+      if(!canManage){noManagerPermission();return;}
+      const button=event.currentTarget,file=$("#dmGroupAvatarFile").files?.[0];
+      if(!file){toast("请先选择群头像图片。");return;}
+      if(!["image/jpeg","image/png","image/webp"].includes(file.type)){toast("群头像仅支持 JPG、PNG 或 WEBP。");return;}
+      if(file.size>5*1024*1024){toast("群头像不能超过 5 MB。");return;}
+      button.disabled=true;
+      try{
+        const extension=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";
+        const path=`${groupId}/${activeSession.user.id}/${Date.now()}-${Math.random().toString(36).slice(2,10)}.${extension}`;
+        const {error:uploadError}=await supabase.storage.from("qy-group-media").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+        if(uploadError)throw uploadError;
+        const {data:publicData}=supabase.storage.from("qy-group-media").getPublicUrl(path);
+        if(!publicData?.publicUrl)throw new Error("图片上传成功，但无法取得公开地址。");
+        const {error}=await supabase.rpc("qy_dm_group_update_avatar",{p_group_id:groupId,p_avatar_url:publicData.publicUrl});
+        if(error)throw error;
+        toast("群头像已更新。");await dmGroupDetailsPage(groupId);
+      }catch(error){toast(error.message||"上传群头像失败");button.disabled=false;}
+    });
+    $("#dmGroupMuteToggle")?.addEventListener("click",async event=>{
+      if(!canManage){noManagerPermission();return;}
+      const button=event.currentTarget;button.disabled=true;
+      try{
+        const {error}=await supabase.rpc("qy_dm_group_set_muted",{p_group_id:groupId,p_muted:!details.is_muted});
+        if(error)throw error;
+        toast(details.is_muted?"已解除全群禁言。":"已开启全群禁言。");
+        await dmGroupDetailsPage(groupId);
+      }catch(error){toast(error.message||"修改群禁言状态失败");button.disabled=false;}
+    });
+    host.querySelectorAll("[data-group-kick]").forEach(button=>button.addEventListener("click",async()=>{
+      if(!canManage){noManagerPermission();return;}
+      const userId=button.dataset.groupKick;
+      if(!confirm("确定将这位普通成员移出群聊吗？"))return;
+      button.disabled=true;
+      try{
+        const {error}=await supabase.rpc("qy_dm_group_kick_member",{p_group_id:groupId,p_user_id:userId});
+        if(error)throw error;
+        toast("已将该成员移出群聊。");await dmGroupDetailsPage(groupId);
+      }catch(error){toast(error.message||"移出群成员失败");button.disabled=false;}
+    }));
+    host.querySelectorAll("[data-group-promote]").forEach(button=>button.addEventListener("click",async()=>{
+      if(!canManageRoles){noOwnerPermission();return;}
+      const userId=button.dataset.groupPromote;
+      if(!confirm("确定将这位成员设置为群管理员吗？每群最多三名管理员。"))return;
+      button.disabled=true;
+      try{
+        const {error}=await supabase.rpc("qy_dm_group_set_member_role",{p_group_id:groupId,p_user_id:userId,p_role:"admin"});
+        if(error)throw error;
+        toast("已设置为群管理员。");await dmGroupDetailsPage(groupId);
+      }catch(error){toast(error.message||"设置管理员失败");button.disabled=false;}
+    }));
+    host.querySelectorAll("[data-group-demote]").forEach(button=>button.addEventListener("click",async()=>{
+      if(!canManageRoles){noOwnerPermission();return;}
+      const userId=button.dataset.groupDemote;
+      if(!confirm("确定取消这位玩家的管理员身份吗？"))return;
+      button.disabled=true;
+      try{
+        const {error}=await supabase.rpc("qy_dm_group_set_member_role",{p_group_id:groupId,p_user_id:userId,p_role:"member"});
+        if(error)throw error;
+        toast("已取消管理员身份。");await dmGroupDetailsPage(groupId);
+      }catch(error){toast(error.message||"取消管理员失败");button.disabled=false;}
+    }));
+  }catch(error){
+    host.innerHTML=`<div class="empty">无法读取群聊详情：${safe(error.message||"请稍后重试")}</div>`;
+  }
 }
 
 function dmDate(value){return value?new Date(value).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):""}
@@ -3469,6 +3638,7 @@ function route(){
   else if(page==="player"&&id)publicPlayerPage(id);
   else if(page==="player-followers"&&id)playerFollowListPage(id,"followers");
   else if(page==="player-following"&&id)playerFollowListPage(id,"following");
+  else if(page==="messages"&&id==="group-details"&&subId)dmGroupDetailsPage(decodeURIComponent(subId));
   else if(page==="messages"&&id==="group"&&subId)messagesPage(null,decodeURIComponent(subId));
   else if(page==="messages")messagesPage(id||null);
   else if(page==="checkin")checkinPage();

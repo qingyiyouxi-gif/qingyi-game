@@ -12,6 +12,7 @@ let gameReturnContext = null;
 let gameSubpageReturnContext = null;
 let pendingGameScrollRestore = null;
 let gameDetailScrollHandler = null;
+let gameServerCountdownTimer = null;
 let notificationPollingTimer = null;
 let notificationPollingUserId = null;
 let notificationBadgeRequest = 0;
@@ -93,6 +94,44 @@ function localGameImage(g){return contentImageUrl(g?.avatar)}
 function stopHomeTimers(){
   if(homeCarouselTimer){clearInterval(homeCarouselTimer);homeCarouselTimer=null;}
   homeTickerTimers.forEach(timer=>clearInterval(timer));homeTickerTimers=[];
+}
+function stopGameServerCountdown(){
+  if(gameServerCountdownTimer){clearInterval(gameServerCountdownTimer);gameServerCountdownTimer=null;}
+}
+function formatGameServerCountdown(milliseconds){
+  const totalSeconds=Math.max(0,Math.floor(milliseconds/1000));
+  const days=Math.floor(totalSeconds/86400);
+  const hours=Math.floor((totalSeconds%86400)/3600);
+  const minutes=Math.floor((totalSeconds%3600)/60);
+  const seconds=totalSeconds%60;
+  return `${days}天 ${String(hours).padStart(2,"0")}小时 ${String(minutes).padStart(2,"0")}分 ${String(seconds).padStart(2,"0")}秒`;
+}
+function updateGameServerCountdowns(){
+  const rows=[...document.querySelectorAll("[data-server-opens-at]")];
+  rows.forEach(row=>{
+    const stamp=Number(row.dataset.serverOpensAt);
+    const status=row.querySelector("[data-server-status]");
+    const countdown=row.querySelector("[data-server-countdown]");
+    if(!Number.isFinite(stamp)||!status||!countdown)return;
+    const remaining=stamp-Date.now();
+    if(remaining<=0){
+      status.textContent="已开服";
+      status.className="game-server-status is-open";
+      countdown.textContent="新区已开放";
+      row.classList.add("is-open");
+      return;
+    }
+    status.textContent="即将开服";
+    status.className="game-server-status is-upcoming";
+    countdown.textContent=`开服倒计时：${formatGameServerCountdown(remaining)}`;
+    row.classList.remove("is-open");
+  });
+}
+function startGameServerCountdown(){
+  stopGameServerCountdown();
+  if(!document.querySelector("[data-server-opens-at]"))return;
+  updateGameServerCountdowns();
+  gameServerCountdownTimer=window.setInterval(updateGameServerCountdowns,1000);
 }
 function isNewGameAnnouncement(item){
   const raw=`${item?.category||""} ${item?.title||""}`;
@@ -483,7 +522,14 @@ function detail(id){
   const packageGroups=splitGamePackages(g);
   const heroSrc=localGameImage(g);
   const introHtml=`<div class="game-intro-copy">${formatGameText(g.longDescription||g.description||"暂无介绍")}</div>${g.notice?`<aside class="game-detail-notice"><strong>温馨提示</strong><p>${safe(g.notice)}</p></aside>`:""}`;
-  const serverHtml=`${g.serverScheduleNote?`<p class="game-section-note">${safe(g.serverScheduleNote)}</p>`:""}${servers.length?`<div class="game-server-list">${servers.map((server,index)=>`<article class="game-server-row"><div class="game-server-name"><span>${String(index+1).padStart(2,"0")}</span><div><strong>${safe(server.server||"新区")}</strong>${server.season?`<small>${safe(server.season)}</small>`:""}</div></div><div class="game-server-time"><strong>${safe(server.time||server.opensAt||"时间待公布")}</strong><small>开服时间以游戏实际公告为准</small></div></article>`).join("")}</div>`:'<div class="game-detail-empty">暂无开服时间表，后续有新区资料时会在这里更新。</div>'}`;
+  const serverHtml=`${g.serverScheduleNote?`<p class="game-section-note">${safe(g.serverScheduleNote)}</p>`:""}${servers.length?`<div class="game-server-list">${servers.map((server,index)=>{
+    const stamp=Date.parse(server?.opensAt||server?.time||"");
+    const hasValidTime=Number.isFinite(stamp);
+    const isOpen=hasValidTime&&stamp<=Date.now();
+    const statusLabel=hasValidTime?(isOpen?"已开服":"即将开服"):"时间待确认";
+    const statusClass=hasValidTime?(isOpen?"is-open":"is-upcoming"):"is-unknown";
+    return `<article class="game-server-row" ${hasValidTime?`data-server-opens-at="${stamp}"`:""}><div class="game-server-name"><span>${String(index+1).padStart(2,"0")}</span><div class="game-server-title"><div class="game-server-title-line"><strong>${safe(server.server||"新区")}</strong><span class="game-server-status ${statusClass}" ${hasValidTime?"data-server-status":""}>${statusLabel}</span></div>${server.season?`<small>${safe(server.season)}</small>`:""}</div></div><div class="game-server-time"><strong>${safe(server.time||server.opensAt||"时间待公布")}</strong><small class="game-server-countdown" ${hasValidTime?"data-server-countdown":""}>${hasValidTime?(isOpen?"新区已开放":"开服倒计时计算中…"):"开服时间待确认"}</small></div></article>`;
+  }).join("")}</div>`:'<div class="game-detail-empty">暂无开服时间表，后续有新区资料时会在这里更新。</div>'}`;
   const newsHtml=gameNewsItems.length?`<div class="game-news-list">${gameNewsItems.map(({item,index})=>{
     const excerpt=String(item.content||"").replace(/\s+/g," ").trim();
     const banner=Array.isArray(item.bannerImages)&&item.bannerImages.length;
@@ -537,6 +583,7 @@ function detail(id){
   <aside class="game-detail-actions" aria-label="游戏快捷操作"><div class="game-detail-action-inner">${gameAction("立即注册",g.registerUrl,"register","✎")}${gameAction("下载游戏",g.downloadUrl,"download","↓")}${gameAction("游戏商城",g.shopUrl,"shop","▣")}</div></aside>`;
   if(pendingGameScrollRestore===null)window.scrollTo({top:0,behavior:"auto"});
   bindGameDetailNavigation();
+  startGameServerCountdown();
 }
 function announcementRelatedGames(a){
   const explicitIds=Array.isArray(a.relatedGameIds)?a.relatedGameIds.map(String):[];
@@ -3051,6 +3098,7 @@ async function communityPostPage(postId){
 
 function route(){
   stopHomeTimers();
+  stopGameServerCountdown();
   stopGameDetailScrollTracking();
   const [page,id,subId]=location.hash.slice(1).split("/");
   const activePage=page||"home";

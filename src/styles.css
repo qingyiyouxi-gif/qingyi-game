@@ -1012,3 +1012,46 @@ body.is-game-detail .toast{bottom:94px}
 @media(max-width:380px){.admin-crud-toolbar>.primary{flex-basis:100%}.admin-form-actions>*{flex:1}}
 .admin-data-form select[multiple]{min-height:132px;padding:8px;line-height:1.7}
 .admin-data-form select[multiple] option{padding:5px 7px;border-radius:6px}
+
+
+/* QingYi Game · Stage 5C player and community moderation */
+.admin-moderation-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 16px;padding:7px;border:1px solid #e3ebf6;border-radius:15px;background:#f7faff}
+.admin-moderation-tabs button{min-height:38px;padding:8px 14px;border:1px solid transparent;border-radius:10px;background:transparent;color:#71819a;font-size:12px;font-weight:750;cursor:pointer}
+.admin-moderation-tabs button:hover{background:#edf4ff;color:#286fc2}
+.admin-moderation-tabs button.active{border-color:#d8e6fb;background:#fff;color:#176fe2;box-shadow:0 3px 10px rgba(44,82,145,.06)}
+.admin-moderation-table{min-width:980px}
+.admin-player-cell{display:flex;align-items:center;gap:10px;min-width:220px}
+.admin-player-cell>span:last-child{display:grid;gap:3px;min-width:0}
+.admin-player-cell strong{color:#263b59;font-size:12px}
+.admin-player-cell small,.admin-cell-sub{color:#8c9bb0;font-size:10px;overflow-wrap:anywhere}
+.admin-player-cell a,.admin-primary-cell a{color:#2878d8;font-size:10px;font-weight:750;text-decoration:none}
+.admin-player-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;overflow:hidden;border:1px solid #e1eaf6;border-radius:13px;background:#edf4ff;color:#4a82c5;font-weight:850}
+.admin-player-avatar img{width:100%;height:100%;object-fit:cover}
+.admin-uuid{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-player-actions{min-width:180px}
+.admin-inline-select{max-width:145px;min-height:30px;margin-top:7px;padding:5px 8px;border:1px solid #dce6f4;border-radius:8px;background:#fff;color:#53637b;font:inherit;font-size:10px}
+.admin-pagination{display:flex;align-items:center;justify-content:center;gap:14px;padding:15px 0 2px;color:#8190a5;font-size:11px}
+.admin-inline-note{margin:13px 2px 2px;color:#8a98ab;font-size:11px;line-height:1.7}
+.admin-inline-muted{color:#98a2b1;font-size:10px}
+.admin-avatar-review-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.admin-avatar-review-card{display:grid;gap:10px;padding:13px;border:1px solid #e4ebf5;border-radius:14px;background:#fbfdff;min-width:0}
+.admin-avatar-review-card>img{width:100%;aspect-ratio:1/1;max-height:180px;object-fit:cover;border-radius:11px;background:#edf3fc}
+.admin-avatar-review-card>div:nth-child(2){display:grid;gap:4px;min-width:0}
+.admin-avatar-review-card strong{color:#30445f;font-size:12px}
+.admin-avatar-review-card small{color:#8a99ad;font-size:10px;overflow-wrap:anywhere}
+.admin-avatar-review-card .admin-row-actions{min-width:0}
+.admin-audit-detail{min-width:110px}
+.admin-audit-detail summary{color:#2878d8;font-size:10px;font-weight:750;cursor:pointer}
+.admin-audit-detail pre{max-width:380px;max-height:240px;overflow:auto;margin:8px 0;padding:10px;border-radius:9px;background:#f5f8fd;color:#52637d;font:10px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.admin-review-stars{color:#e79b34;letter-spacing:1px;white-space:nowrap}
+.admin-review-comment{display:block;max-width:380px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.community-restriction-note{padding:13px 15px;border:1px solid #f0dfbc;border-radius:13px;background:#fff9ed;color:#8a6b35;font-size:12px;line-height:1.7}
+@media(max-width:900px){.admin-avatar-review-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+ .admin-moderation-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
+ .admin-moderation-tabs button{flex:none}
+ .admin-avatar-review-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admin-pagination{justify-content:space-between;gap:8px}
+ .admin-pagination .admin-small-btn{min-height:36px}
+}
+@media(max-width:430px){.admin-avatar-review-grid{grid-template-columns:1fr}.admin-avatar-review-card>img{max-height:240px}}

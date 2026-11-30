@@ -4,6 +4,7 @@ const $ = (s, root=document) => root.querySelector(s);
 const app = $("#app");
 let data, currentGame = null;
 let contentDataSource = "json";
+let currentViewerIsBanned = false;
 let homeCarouselTimer = null;
 let homeTickerTimers = [];
 let headerProfileUserId = null;
@@ -720,13 +721,25 @@ async function profilePage(){
     panel.innerHTML=`<div class="empty"><h3>暂时无法读取个人中心数据</h3><p>${safe(err.message||"请稍后重试。")}</p><p>请确认玩家积分、经验及相关基础功能已正常部署。</p></div>`;
   }
 }
+async function refreshViewerBanStatus(){
+  currentViewerIsBanned=false;
+  if(!activeSession?.user?.id||!supabase)return false;
+  const {data:profile,error}=await supabase.from("qy_profiles").select("is_banned").eq("id",activeSession.user.id).maybeSingle();
+  if(error)throw error;
+  currentViewerIsBanned=!!profile?.is_banned;
+  return currentViewerIsBanned;
+}
+
 async function messagesPage(otherUserId=null){
   if(!activeSession){
     app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后才能使用玩家私信。</p><button class="primary" id="messagesLogin">登录 / 注册</button></div>`;
     $("#messagesLogin").onclick=openAuth;return;
   }
+  try{await refreshViewerBanStatus()}catch(error){
+    app.innerHTML=`<section class="panel empty"><h2>无法读取账号状态</h2><p>${safe(error.message||"请稍后重试")}</p></section>`;return;
+  }
   if(!otherUserId){
-    app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>我的私信</h2><p>与其他青衣玩家进行一对一交流</p></div></div><div class="panel dm-inbox"><div class="profile-loading">正在加载会话…</div></div></section>`;
+    app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>我的私信</h2><p>与其他青衣玩家进行一对一交流</p></div></div>${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，你仍可查看历史私信，但不能发送新消息。</div>':""}<div class="panel dm-inbox"><div class="profile-loading">正在加载会话…</div></div></section>`;
     const box=$(".dm-inbox");
     try{
       const {data,error}=await supabase.rpc("qy_dm_get_inbox");
@@ -752,7 +765,7 @@ async function messagesPage(otherUserId=null){
     const renderMessages=items=>items.map(m=>`<div class="dm-message ${m.sender_id===activeSession.user.id?"mine":"theirs"}"><div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession.user.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${m.id}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
     box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="">`:"♙"}</div><div><strong>${safe(profile.display_name||"青衣玩家")}</strong><small>一对一私信</small></div><button class="ghost" id="dmBlockBtn">${blocked?"取消屏蔽":"屏蔽玩家"}</button></div>
       <div class="dm-messages" id="dmMessages">${renderMessages(rows)}</div>
-      ${blockedBy?'<div class="dm-block-note">你已被对方屏蔽，无法发送消息。</div>':blocked?'<div class="dm-block-note">你已屏蔽该玩家，取消屏蔽后才能继续发送消息。</div>':`<form id="dmSendForm" class="dm-send-form"><textarea id="dmMessageText" maxlength="4000" rows="3" required placeholder="输入私信内容…"></textarea><div><small>请勿发送个人敏感信息或骚扰内容。</small><button class="primary" type="submit">发送</button></div><p id="dmSendStatus" class="profile-message" role="status"></p></form>`}`;
+      ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史消息，但不能发送新私信。</div>':blockedBy?'<div class="dm-block-note">你已被对方屏蔽，无法发送消息。</div>':blocked?'<div class="dm-block-note">你已屏蔽该玩家，取消屏蔽后才能继续发送消息。</div>':`<form id="dmSendForm" class="dm-send-form"><textarea id="dmMessageText" maxlength="4000" rows="3" required placeholder="输入私信内容…"></textarea><div><small>请勿发送个人敏感信息或骚扰内容。</small><button class="primary" type="submit">发送</button></div><p id="dmSendStatus" class="profile-message" role="status"></p></form>`}`;
     const msgBox=$("#dmMessages");if(msgBox)msgBox.scrollTop=msgBox.scrollHeight;
     box.querySelectorAll("[data-dm-delete]").forEach(btn=>btn.addEventListener("click",async()=>{
       if(!confirm("确定从自己的会话中删除这条消息吗？"))return;
@@ -858,6 +871,8 @@ async function publicPlayerPage(userId){
   app.innerHTML=`<section class="profile-page profile-page-modern"><div class="profile-page-heading"><div><span class="profile-kicker">PLAYER PROFILE</span><h1>玩家主页</h1><p>查看玩家资料、社区分享与游戏测评。</p></div></div><div class="panel public-player-panel"><div class="profile-loading">正在加载玩家资料…</div></div></section>`;
   const panel=$(".public-player-panel");
   try{
+    await refreshViewerBanStatus();
+    const canInteract=!!activeSession&&!currentViewerIsBanned;
     const {data:playerData,error}=await supabase.rpc("qy_get_public_player_profile",{p_user_id:userId});
     if(error)throw error;
     if(!playerData)throw new Error("找不到该玩家，或该资料暂不可用。");
@@ -887,7 +902,7 @@ async function publicPlayerPage(userId){
     }).join(""):'<div class="profile-empty-state"><span>☆</span><strong>暂时没有公开游戏测评</strong><p>该玩家发表的游戏评分与评价会展示在这里。</p></div>';
     panel.innerHTML=`<section class="profile-identity-hero public-profile-identity"><div class="profile-head profile-head-modern"><div class="profile-avatar">${avatar?`<img src="${safe(avatar)}" alt="用户头像">`:'<span aria-hidden="true">青</span>'}</div><div class="profile-identity-copy"><span class="profile-kicker">QINGYI PLAYER</span><h2>${safe(playerData.display_name||"青衣玩家")}</h2><p>${playerData.role==="admin"?"平台管理员":"青衣游戏玩家"}</p><div class="profile-badge-row"><span class="pill">Lv.${level} · ${levelTitle}</span>${playerData.featured_icon?`<span class="featured-badge">${safe(playerData.featured_icon)} ${safe(playerData.featured_title)}</span>`:""}</div></div>${isSelf?`<a class="profile-public-link" href="#profile">编辑个人资料 ↗</a>`:""}</div><div class="profile-bio-preview"><span>个人简介</span><p>${safe(playerData.bio||"这位玩家还没有填写个人简介。")}</p></div></section>
       <section class="player-growth profile-growth-modern"><div class="player-level-row"><div><small>玩家成长等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${Number(playerData.experience)||0} EXP</strong><small>累计经验</small></div></div>
-      <div class="public-follow-row"><div class="public-follow-counts"><a href="#player-followers/${userId}"><strong>${Number(followInfo.follower_count)||0}</strong><small>粉丝</small></a><a href="#player-following/${userId}"><strong>${Number(followInfo.following_count)||0}</strong><small>关注</small></a></div>${!isSelf?`<div class="public-player-actions"><button class="${followInfo.is_following?"ghost":"primary"}" id="playerFollowBtn">${followInfo.is_following?"已关注":"＋ 关注"}</button><button class="ghost" id="playerMessageBtn">发私信</button></div>`:""}</div>
+      <div class="public-follow-row"><div class="public-follow-counts"><a href="#player-followers/${userId}"><strong>${Number(followInfo.follower_count)||0}</strong><small>粉丝</small></a><a href="#player-following/${userId}"><strong>${Number(followInfo.following_count)||0}</strong><small>关注</small></a></div>${!isSelf&&canInteract?`<div class="public-player-actions"><button class="${followInfo.is_following?"ghost":"primary"}" id="playerFollowBtn">${followInfo.is_following?"已关注":"＋ 关注"}</button><button class="ghost" id="playerMessageBtn">发私信</button></div>`:!isSelf&&currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，不能关注玩家或发送私信。</div>':""}</div>
       <div class="public-player-stats"><div><strong>${Number(playerData.post_count)||0}</strong><small>发布帖子</small></div><div><strong>${Number(playerData.comment_count)||0}</strong><small>发表评论</small></div><div><strong>${Number(playerData.received_like_count)||0}</strong><small>获得点赞</small></div><div><strong>${Number(playerData.checkin_count)||0}</strong><small>签到次数</small></div></div></section>
       <section class="profile-public-section"><div class="profile-section-heading"><div><span class="profile-kicker">COMMUNITY POSTS</span><h3>最近发布的帖子</h3></div><span>${Number(playerData.post_count)||0} 篇</span></div><div class="profile-activity-list">${postHtml}</div></section>
       <section class="profile-public-section"><div class="profile-section-heading"><div><span class="profile-kicker">GAME REVIEWS</span><h3>游戏测评</h3></div><span>${publicReviews.length} 条近期评价</span></div><div class="profile-activity-list">${reviewHtml}</div></section>
@@ -1175,7 +1190,95 @@ function adminCodeEditor(codeId){
 }
 async function adminToggleCode(id){const row=adminCache.codes.find(x=>Number(x.id)===Number(id));if(!row)return;const {error}=await supabase.from("qy_redeem_codes").update({is_published:!row.is_published}).eq("id",id);if(error){toast(adminErrorText(error));return}toast(row.is_published?"兑换码已隐藏。":"兑换码已发布。");await adminRefreshContent();await adminCodesPage()}
 async function adminDeleteCode(id){const row=adminCache.codes.find(x=>Number(x.id)===Number(id));if(!row||!confirm(`确定删除兑换码「${row.code}」吗？对应公告中的兑换码引用也会同步清理。`))return;const {error}=await supabase.rpc("qy_admin_delete_redeem_code",{p_code_id:id});if(error){toast(adminErrorText(error));return}toast("兑换码已删除，公告关联已同步清理。");await adminRefreshContent();await adminCodesPage()}
-async function adminPage(section="overview"){
+function adminPlayerRoleName(role){return role==="admin"?"管理员":"普通玩家"}
+function adminCommunityCategoryName(category){return ({bug:"论坛 Bug 反馈",suggestion:"论坛建议",game_bug:"游戏 Bug 反馈",game_suggestion:"游戏建议",discussion:"游戏讨论",guide:"攻略分享"})[category]||category||"综合讨论"}
+function adminCommunityStatusName(status){return ({normal:"待处理",in_progress:"处理中",fixed:"已修复",adopted:"已采纳",not_adopted:"暂不采纳"})[status]||status||"未设置"}
+async function adminLoadPlayerCards(ids){
+  const unique=[...new Set((ids||[]).filter(Boolean))];
+  if(!unique.length)return new Map();
+  const {data:rows,error}=await supabase.rpc("qy_get_public_player_cards",{p_user_ids:unique});
+  if(error)throw error;
+  return new Map((Array.isArray(rows)?rows:[]).map(row=>[row.user_id,row]));
+}
+async function adminPlayersPage(){
+  let offset=0,search="",rows=[];
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("玩家管理","搜索玩家账号，查看成长资料，并管理网站角色与封禁状态。封禁为平台互动限制，不会删除玩家账号及历史数据。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索玩家</span><input id="adminPlayerSearch" type="search" placeholder="昵称、邮箱或玩家 UID"></label><button class="primary" id="adminPlayerSearchBtn" type="button">搜索</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>玩家</th><th>角色 / 状态</th><th>成长资料</th><th>社区数据</th><th>注册时间</th><th>管理操作</th></tr></thead><tbody id="adminPlayerRows"><tr><td colspan="6">正在读取玩家资料…</td></tr></tbody></table></div><div class="admin-pagination"><button class="admin-small-btn" id="adminPlayersPrev" type="button" disabled>上一页</button><span id="adminPlayersPageLabel">第 1 页</span><button class="admin-small-btn" id="adminPlayersNext" type="button" disabled>下一页</button></div></div><p class="admin-inline-note">安全说明：不能封禁其他管理员或当前管理员本人；不能修改自己的管理员角色。授予管理员权限属于敏感操作，需要二次确认。</p></section>`;
+  const body=$("#adminPlayerRows"),prev=$("#adminPlayersPrev"),next=$("#adminPlayersNext"),pageLabel=$("#adminPlayersPageLabel");
+  const load=async()=>{
+    body.innerHTML='<tr><td colspan="6">正在读取玩家资料…</td></tr>';
+    try{
+      const {data,error}=await supabase.rpc("qy_admin_list_players",{p_search:search,p_limit:50,p_offset:offset});
+      if(error)throw error;rows=Array.isArray(data)?data:[];
+      body.innerHTML=rows.map(player=>{
+        const isSelf=player.user_id===activeSession?.user?.id;
+        const banned=!!player.is_banned,admin=player.role==="admin";
+        return `<tr><td><div class="admin-player-cell"><span class="admin-player-avatar">${player.avatar_url?`<img src="${safe(player.avatar_url)}" alt="" loading="lazy">`:`${safe((player.display_name||"玩").slice(0,1))}`}</span><span><strong>${safe(player.display_name||"青衣玩家")}</strong><small>${safe(player.email||"无邮箱资料")}</small><small class="admin-uuid">${safe(player.user_id)}</small><a href="#player/${encodeURIComponent(player.user_id)}">查看公开主页 →</a></span></div></td><td><span class="admin-status-pill ${admin?"is-featured":""}">${admin?"管理员":"普通玩家"}</span><br><span class="admin-status-pill ${banned?"is-off":""}">${banned?"已封禁":"正常"}</span></td><td><strong>Lv.${Number(player.level)||1}</strong><small class="admin-cell-sub">经验 ${Number(player.experience)||0}</small><small class="admin-cell-sub">积分 ${Number(player.points)||0}</small></td><td><small>帖子 ${Number(player.post_count)||0}</small><br><small>测评 ${Number(player.review_count)||0}</small></td><td><small>${player.created_at?safe(new Date(player.created_at).toLocaleDateString("zh-CN")):"—"}</small></td><td><div class="admin-row-actions admin-player-actions">${!isSelf?`<button class="admin-small-btn ${banned?"":"is-danger"}" type="button" data-admin-player-ban="${safe(player.user_id)}" data-banned="${banned}">${banned?"解除封禁":"封禁玩家"}</button><button class="admin-small-btn" type="button" data-admin-player-role="${safe(player.user_id)}" data-role="${admin?"admin":"user"}">${admin?"降为普通玩家":"设为管理员"}</button>`:'<span class="admin-inline-muted">当前登录账号</span>'}</div></td></tr>`;
+      }).join("")||'<tr><td colspan="6" class="admin-table-empty">没有找到符合条件的玩家。</td></tr>';
+      pageLabel.textContent=`第 ${Math.floor(offset/50)+1} 页 · 本页 ${rows.length} 位玩家`;
+      prev.disabled=offset===0;next.disabled=rows.length<50;
+    }catch(error){body.innerHTML=`<tr><td colspan="6" class="admin-table-error">${safe(adminErrorText(error))}</td></tr>`;prev.disabled=true;next.disabled=true;}
+  };
+  const runSearch=()=>{search=$("#adminPlayerSearch").value.trim();offset=0;load()};
+  $("#adminPlayerSearchBtn").onclick=runSearch;$("#adminPlayerSearch").addEventListener("keydown",event=>{if(event.key==="Enter")runSearch()});
+  prev.onclick=()=>{offset=Math.max(0,offset-50);load()};next.onclick=()=>{offset+=50;load()};
+  body.addEventListener("click",async event=>{
+    const ban=event.target.closest("[data-admin-player-ban]"),role=event.target.closest("[data-admin-player-role]");
+    if(ban){const id=ban.dataset.adminPlayerBan,nextBanned=ban.dataset.banned!=="true";if(!confirm(nextBanned?"确定封禁这名玩家吗？封禁后将限制其发布、编辑社区内容，评论、点赞、评分、签到、关注、头像申请及发送私信；不会删除账号和历史内容，也不会强制终止已有 Supabase 登录会话。":"确定解除这名玩家的封禁吗？恢复后可重新参与互动。"))return;ban.disabled=true;try{const {error}=await supabase.rpc("qy_admin_set_player_banned",{p_user_id:id,p_is_banned:nextBanned});if(error)throw error;toast(nextBanned?"玩家已封禁。":"玩家封禁已解除。");await load()}catch(error){toast(adminErrorText(error));ban.disabled=false}}
+    if(role){const id=role.dataset.adminPlayerRole,current=role.dataset.role,nextRole=current==="admin"?"user":"admin";if(!confirm(nextRole==="admin"?"确定授予该玩家青衣网站管理员权限吗？管理员可以管理网站内容和玩家，请只授予可信账号。":"确定将该管理员降为普通玩家吗？"))return;role.disabled=true;try{const {error}=await supabase.rpc("qy_admin_set_player_role",{p_user_id:id,p_role:nextRole});if(error)throw error;toast("玩家角色已更新。");await load()}catch(error){toast(adminErrorText(error));role.disabled=false}}
+  });
+  await load();
+}
+let adminCommunityActiveTab="posts";
+async function adminCommunityPage(tab=adminCommunityActiveTab){
+  adminCommunityActiveTab=tab;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("社区管理","审核玩家帖子、评论、游戏测评及头像申请。删除操作会记录在管理员审计日志中。")}<nav class="admin-moderation-tabs" aria-label="社区管理分类">${[["posts","帖子"],["comments","评论"],["reviews","游戏测评"],["avatars","头像审核"]].map(([key,label])=>`<button type="button" class="${tab===key?"active":""}" data-admin-community-tab="${key}">${label}</button>`).join("")}</nav><div id="adminCommunityContent"><div class="admin-crud-card">正在读取社区内容…</div></div></section>`;
+  document.querySelectorAll("[data-admin-community-tab]").forEach(button=>button.addEventListener("click",()=>adminCommunityPage(button.dataset.adminCommunityTab)));
+  await adminCommunityLoadTab(tab);
+}
+async function adminCommunityLoadTab(tab){
+  const host=$("#adminCommunityContent");if(!host)return;host.innerHTML='<div class="admin-crud-card">正在读取资料…</div>';
+  try{
+    if(tab==="posts"){
+      const {data:rows,error}=await supabase.from("community_posts").select("id,author_id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count").order("created_at",{ascending:false}).limit(300);if(error)throw error;
+      const players=await adminLoadPlayerCards((rows||[]).map(x=>x.author_id));
+      const categories=[...new Set((rows||[]).map(x=>x.category).filter(Boolean))];
+      host.innerHTML=`<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索帖子</span><input id="adminPostSearch" type="search" placeholder="标题、正文或玩家昵称"></label><select id="adminPostCategoryFilter" class="admin-toolbar-select"><option value="">全部分类</option>${categories.map(x=>`<option value="${safe(x)}">${safe(adminCommunityCategoryName(x))}</option>`).join("")}</select><select id="adminPostStatusFilter" class="admin-toolbar-select"><option value="">全部状态</option>${[["normal","待处理"],["in_progress","处理中"],["fixed","已修复"],["adopted","已采纳"],["not_adopted","暂不采纳"]].map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>帖子</th><th>作者</th><th>分类 / 状态</th><th>互动数据</th><th>发布时间</th><th>管理操作</th></tr></thead><tbody id="adminPostRows"></tbody></table></div><p class="admin-inline-note">当前载入最新 ${rows?.length||0} 条帖子；锁定会阻止继续评论和互动，删除会永久移除帖子及其关联内容。</p></div>`;
+      const tbody=$("#adminPostRows");const paint=()=>{const q=$("#adminPostSearch").value.trim().toLowerCase(),cat=$("#adminPostCategoryFilter").value,status=$("#adminPostStatusFilter").value;const filtered=(rows||[]).filter(r=>{const author=players.get(r.author_id)?.display_name||"";return (!q||`${r.title} ${r.content} ${author} ${r.author_id}`.toLowerCase().includes(q))&&(!cat||r.category===cat)&&(!status||r.status===status)});tbody.innerHTML=filtered.map(r=>{const author=players.get(r.author_id);return `<tr><td><div class="admin-primary-cell"><strong><a href="#community-post/${Number(r.id)}">${safe(r.title||"未命名帖子")}</a></strong><span>${safe(String(r.content||"").slice(0,120))}</span><small>#${Number(r.id)} · ${safe(r.game_id||"未关联游戏")}</small></div></td><td><a href="#player/${encodeURIComponent(r.author_id)}">${safe(author?.display_name||"青衣玩家")}</a></td><td>${safe(adminCommunityCategoryName(r.category))}<br><span class="admin-status-pill ${r.is_locked?"is-off":""}">${r.is_locked?"已锁定":safe(adminCommunityStatusName(r.status))}</span><select class="admin-inline-select" data-admin-post-status="${Number(r.id)}" aria-label="修改帖子处理状态">${[["normal","待处理"],["in_progress","处理中"],["fixed","已修复"],["adopted","已采纳"],["not_adopted","暂不采纳"]].map(([v,l])=>`<option value="${v}" ${r.status===v?"selected":""}>${l}</option>`).join("")}</select></td><td><small>浏览 ${Number(r.view_count)||0}</small><br><small>点赞 ${Number(r.like_count)||0}</small></td><td><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-post-lock="${Number(r.id)}" data-locked="${!!r.is_locked}">${r.is_locked?"解锁":"锁定"}</button><button type="button" class="admin-small-btn is-danger" data-admin-post-delete="${Number(r.id)}">删除</button></div></td></tr>`}).join("")||'<tr><td colspan="6" class="admin-table-empty">没有符合条件的帖子。</td></tr>'};
+      ["adminPostSearch","adminPostCategoryFilter","adminPostStatusFilter"].forEach(id=>$("#"+id).addEventListener(id==="adminPostSearch"?"input":"change",paint));paint();
+      tbody.addEventListener("change",async event=>{const select=event.target.closest("[data-admin-post-status]");if(!select)return;const id=Number(select.dataset.adminPostStatus);select.disabled=true;try{const {error}=await supabase.rpc("qy_admin_set_community_post_status",{p_post_id:id,p_status:select.value});if(error)throw error;const row=(rows||[]).find(x=>Number(x.id)===id);if(row)row.status=select.value;toast("帖子处理状态已更新。");paint()}catch(error){toast(adminErrorText(error));const row=(rows||[]).find(x=>Number(x.id)===id);if(row)select.value=row.status}finally{select.disabled=false}});
+      tbody.addEventListener("click",async event=>{const lock=event.target.closest("[data-admin-post-lock]"),del=event.target.closest("[data-admin-post-delete]");if(lock){const id=Number(lock.dataset.adminPostLock),next=lock.dataset.locked!=="true";if(!confirm(next?"确定锁定这篇帖子吗？玩家将无法继续评论和互动。":"确定解除这篇帖子的锁定吗？"))return;lock.disabled=true;try{const {error}=await supabase.rpc("qy_admin_set_post_lock",{p_post_id:id,p_is_locked:next});if(error)throw error;toast(next?"帖子已锁定。":"帖子已解锁。");await adminCommunityPage("posts")}catch(error){toast(adminErrorText(error));lock.disabled=false}}if(del){const id=Number(del.dataset.adminPostDelete);if(!confirm(`确定永久删除帖子 #${id} 吗？该操作会同时处理其关联评论和点赞，无法撤销。`))return;del.disabled=true;try{const {error}=await supabase.rpc("qy_admin_delete_community_post",{p_post_id:id});if(error)throw error;toast("帖子已删除，并记录管理日志。");await adminCommunityPage("posts")}catch(error){toast(adminErrorText(error));del.disabled=false}}});
+      return;
+    }
+    if(tab==="comments"){
+      const {data:rows,error}=await supabase.from("community_comments").select("id,post_id,author_id,content,parent_comment_id,created_at").order("created_at",{ascending:false}).limit(300);if(error)throw error;
+      const [playersResult,postsResult]=await Promise.all([adminLoadPlayerCards((rows||[]).map(x=>x.author_id)),(rows||[]).length?supabase.from("community_posts").select("id,title").in("id",[...new Set(rows.map(x=>x.post_id))]):Promise.resolve({data:[],error:null})]);if(postsResult.error)throw postsResult.error;const postNames=new Map((postsResult.data||[]).map(x=>[x.id,x.title]));
+      host.innerHTML=`<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索评论</span><input id="adminCommentSearch" type="search" placeholder="评论内容、玩家昵称或帖子标题"></label></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>评论内容</th><th>作者</th><th>所属帖子</th><th>发布时间</th><th>操作</th></tr></thead><tbody id="adminCommentRows"></tbody></table></div><p class="admin-inline-note">当前载入最新 ${rows?.length||0} 条评论；删除评论会同步记录审计日志。</p></div>`;
+      const tbody=$("#adminCommentRows"),paint=()=>{const q=$("#adminCommentSearch").value.trim().toLowerCase(),filtered=(rows||[]).filter(r=>`${r.content} ${playersResult.get(r.author_id)?.display_name||""} ${postNames.get(r.post_id)||""}`.toLowerCase().includes(q));tbody.innerHTML=filtered.map(r=>`<tr><td><div class="admin-primary-cell"><span>${safe(String(r.content||"").slice(0,280))}</span><small>#${Number(r.id)} ${r.parent_comment_id?"· 回复评论":"· 主评论"}</small></div></td><td><a href="#player/${encodeURIComponent(r.author_id)}">${safe(playersResult.get(r.author_id)?.display_name||"青衣玩家")}</a></td><td><a href="#community-post/${Number(r.post_id)}">${safe(postNames.get(r.post_id)||`帖子 #${Number(r.post_id)}`)}</a></td><td><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></td><td><button type="button" class="admin-small-btn is-danger" data-admin-comment-delete="${Number(r.id)}">删除评论</button></td></tr>`).join("")||'<tr><td colspan="5" class="admin-table-empty">没有符合条件的评论。</td></tr>'};$("#adminCommentSearch").addEventListener("input",paint);paint();tbody.addEventListener("click",async event=>{const button=event.target.closest("[data-admin-comment-delete]");if(!button)return;const id=Number(button.dataset.adminCommentDelete);if(!confirm(`确定删除评论 #${id} 吗？`))return;button.disabled=true;try{const {error}=await supabase.rpc("qy_admin_delete_community_comment",{p_comment_id:id});if(error)throw error;toast("评论已删除。");await adminCommunityPage("comments")}catch(error){toast(adminErrorText(error));button.disabled=false}});return;
+    }
+    if(tab==="reviews"){
+      const {data:rows,error}=await supabase.from("game_reviews").select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at").order("created_at",{ascending:false}).limit(300);if(error)throw error;
+      const [players,gameResult]=await Promise.all([adminLoadPlayerCards((rows||[]).map(x=>x.user_id)),supabase.from("qy_games").select("id,name")]);if(gameResult.error)throw gameResult.error;const games=new Map((gameResult.data||[]).map(x=>[x.id,x.name]));
+      host.innerHTML=`<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索测评</span><input id="adminReviewSearch" type="search" placeholder="游戏、玩家或评价内容"></label><select id="adminReviewRating" class="admin-toolbar-select"><option value="">全部评分</option>${[5,4,3,2,1].map(n=>`<option value="${n}">${n} 星</option>`).join("")}</select></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>游戏 / 玩家</th><th>评分</th><th>评价内容</th><th>发布时间</th><th>操作</th></tr></thead><tbody id="adminReviewRows"></tbody></table></div><p class="admin-inline-note">现有游戏测评没有独立的待审核/通过字段；本模块提供内容查看与违规评价删除，不会虚构审核状态。</p></div>`;
+      const tbody=$("#adminReviewRows"),paint=()=>{const q=$("#adminReviewSearch").value.trim().toLowerCase(),rating=$("#adminReviewRating").value,filtered=(rows||[]).filter(r=>`${games.get(r.game_id)||r.game_id} ${r.display_name||players.get(r.user_id)?.display_name||""} ${r.comment||""}`.toLowerCase().includes(q)&&(!rating||Number(r.rating)===Number(rating)));tbody.innerHTML=filtered.map(r=>`<tr><td><div class="admin-primary-cell"><strong>${safe(games.get(r.game_id)||r.game_id)}</strong><a href="#player/${encodeURIComponent(r.user_id)}">${safe(r.display_name||players.get(r.user_id)?.display_name||"青衣玩家")}</a></div></td><td><strong class="admin-review-stars">${"★".repeat(Math.max(0,Math.min(5,Number(r.rating)||0)))}${"☆".repeat(5-Math.max(0,Math.min(5,Number(r.rating)||0)))}</strong><small class="admin-cell-sub">${Number(r.rating)||0} / 5</small></td><td><span class="admin-review-comment">${safe(r.comment||"（未填写文字评价）")}</span></td><td><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></td><td><button type="button" class="admin-small-btn is-danger" data-admin-review-delete="${safe(r.id)}">删除测评</button></td></tr>`).join("")||'<tr><td colspan="5" class="admin-table-empty">没有符合条件的测评。</td></tr>'};$("#adminReviewSearch").addEventListener("input",paint);$("#adminReviewRating").addEventListener("change",paint);paint();tbody.addEventListener("click",async event=>{const button=event.target.closest("[data-admin-review-delete]");if(!button)return;const id=button.dataset.adminReviewDelete;if(!confirm("确定删除这条游戏测评吗？该操作无法撤销。"))return;button.disabled=true;try{const {error}=await supabase.rpc("qy_admin_delete_game_review",{p_review_id:String(id)});if(error)throw error;toast("游戏测评已删除。");await adminCommunityPage("reviews")}catch(error){toast(adminErrorText(error));button.disabled=false}});return;
+    }
+    if(tab==="avatars"){
+      const {data:rows,error}=await supabase.from("qy_avatar_requests").select("id,user_id,avatar_url,status,created_at").eq("status","pending").order("created_at",{ascending:false}).limit(100);if(error)throw error;const players=await adminLoadPlayerCards((rows||[]).map(x=>x.user_id));
+      host.innerHTML=`<div class="admin-crud-card"><div class="admin-section-heading"><div><h2>待审核头像</h2><p>审核通过后会调用既有头像审核 RPC 更新玩家头像。</p></div><span class="admin-status-pill">${rows?.length||0} 条待审核</span></div><div class="admin-avatar-review-grid">${(rows||[]).map(r=>`<article class="admin-avatar-review-card"><img src="${safe(r.avatar_url)}" alt="玩家提交的头像" loading="lazy"><div><strong>${safe(players.get(r.user_id)?.display_name||"青衣玩家")}</strong><small>${safe(r.user_id)}</small><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></div><div class="admin-row-actions"><button class="admin-small-btn" type="button" data-admin-avatar-decision="${Number(r.id)}" data-decision="approved">通过</button><button class="admin-small-btn is-danger" type="button" data-admin-avatar-decision="${Number(r.id)}" data-decision="rejected">拒绝</button></div></article>`).join("")||'<div class="admin-table-empty">目前没有待审核头像。</div>'}</div></div>`;
+      host.addEventListener("click",async event=>{const button=event.target.closest("[data-admin-avatar-decision]");if(!button)return;const id=Number(button.dataset.adminAvatarDecision),decision=button.dataset.decision;if(!confirm(decision==="approved"?"确定通过这张头像吗？通过后会更新玩家当前头像。":"确定拒绝这张头像申请吗？"))return;button.disabled=true;try{const {error}=await supabase.rpc("qy_review_avatar_request",{p_request_id:id,p_decision:decision});if(error)throw error;toast(decision==="approved"?"头像审核通过。":"头像申请已拒绝。");await adminCommunityPage("avatars")}catch(error){toast(adminErrorText(error));button.disabled=false}});return;
+    }
+    host.innerHTML='<div class="admin-crud-card admin-table-empty">未知社区管理分类。</div>';
+  }catch(error){host.innerHTML=`<div class="admin-crud-card admin-table-error">${safe(adminErrorText(error))}</div>`}
+}
+async function adminAuditPage(){
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("管理操作日志","查看玩家权限、封禁、帖子审核、测评删除及内容管理操作记录。日志仅管理员可读取。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索日志</span><input id="adminAuditSearch" type="search" placeholder="操作、表名或记录 ID"></label><select id="adminAuditEntity" class="admin-toolbar-select"><option value="">全部对象</option><option value="qy_profiles">玩家账号</option><option value="community_posts">社区帖子</option><option value="community_comments">社区评论</option><option value="game_reviews">游戏测评</option><option value="qy_avatar_requests">头像申请</option><option value="qy_games">游戏资料</option><option value="qy_announcements">公告</option><option value="qy_redeem_codes">兑换码</option><option value="qy_site_settings">网站设置</option></select></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>操作</th><th>对象</th><th>记录 ID</th><th>详情</th><th>时间</th></tr></thead><tbody id="adminAuditRows"><tr><td colspan="5">正在读取管理日志…</td></tr></tbody></table></div><p class="admin-inline-note">显示最近 300 条管理日志。初始 SQL 导入不记作管理员手动操作。</p></div></section>`;
+  const body=$("#adminAuditRows");let rows=[];
+  try{const {data,error}=await supabase.from("qy_admin_audit_logs").select("id,actor_id,action,entity_type,entity_id,old_data,new_data,created_at").order("created_at",{ascending:false}).limit(300);if(error)throw error;rows=data||[];const names=await adminLoadPlayerCards(rows.map(x=>x.actor_id));
+    const labels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整角色",lock:"锁定帖子",unlock:"解锁帖子",status:"修改处理状态",approve:"通过头像审核",reject:"拒绝头像申请"};
+    const paint=()=>{const q=$("#adminAuditSearch").value.trim().toLowerCase(),entity=$("#adminAuditEntity").value;const filtered=rows.filter(r=>(!entity||r.entity_type===entity)&&`${r.action} ${r.entity_type} ${r.entity_id} ${names.get(r.actor_id)?.display_name||""}`.toLowerCase().includes(q));body.innerHTML=filtered.map(r=>{const detail=JSON.stringify({before:r.old_data,after:r.new_data},null,2);return `<tr><td><span class="admin-status-pill ${r.action==="delete"||r.action==="ban"?"is-off":""}">${safe(labels[r.action]||r.action)}</span></td><td>${safe(r.entity_type)}</td><td><code>${safe(r.entity_id||"—")}</code></td><td><details class="admin-audit-detail"><summary>${safe(names.get(r.actor_id)?.display_name||"管理员")}</summary><pre>${safe(detail||"无详细数据")}</pre></details></td><td><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></td></tr>`}).join("")||'<tr><td colspan="5" class="admin-table-empty">没有符合条件的管理日志。</td></tr>'};$("#adminAuditSearch").addEventListener("input",paint);$("#adminAuditEntity").addEventListener("change",paint);paint();
+  }catch(error){body.innerHTML=`<tr><td colspan="5" class="admin-table-error">${safe(adminErrorText(error))}</td></tr>`}
+}
+
+async function adminPage(section="overview",subsection=null){
   if(!supabase||!activeSession?.user?.id){
     app.innerHTML=`<section class="panel empty"><h2>青衣网站管理后台</h2><p>请先登录具有网站管理员权限的账号。</p><button class="primary" id="adminLoginBtn" type="button">登录 / 注册</button></section>`;
     $("#adminLoginBtn")?.addEventListener("click",openAuth);return;
@@ -1187,14 +1290,17 @@ async function adminPage(section="overview"){
     if(section==="games"){await adminGamesPage();return}
     if(section==="announcements"){await adminAnnouncementsPage();return}
     if(section==="codes"){await adminCodesPage();return}
+    if(section==="players"){await adminPlayersPage();return}
+    if(section==="community"){await adminCommunityPage(["posts","comments","reviews","avatars"].includes(subsection)?subsection:"posts");return}
+    if(section==="audit"){await adminAuditPage();return}
     if(section!=="overview"){
-      const moduleNames={players:"玩家管理",community:"社区管理",stats:"数据统计",audit:"操作日志"};
-      app.innerHTML=`<section class="admin-shell">${adminPageHeader(moduleNames[section]||"管理模块","该模块将在第五阶段后续子阶段开放。") }<div class="admin-notice"><strong>尚未开放</strong><p>本阶段先完成游戏、公告及兑换码管理。玩家管理、社区审核和完整统计将在 5C / 5D 实施。</p></div></section>`;return;
+      const moduleNames={stats:"数据统计"};
+      app.innerHTML=`<section class="admin-shell">${adminPageHeader(moduleNames[section]||"管理模块","该模块将在第五阶段 5D 实施。") }<div class="admin-notice"><strong>尚未开放</strong><p>玩家管理与社区审核已在第五阶段 5C 开放；完整数据统计与趋势分析将在 5D 实施。</p></div></section>`;return;
     }
     const [{data:stats,error:statsError},{data:audit,error:auditError}]=await Promise.all([supabase.rpc("qy_admin_get_dashboard_stats"),supabase.from("qy_admin_audit_logs").select("id,action,entity_type,entity_id,created_at").order("created_at",{ascending:false}).limit(8)]);
     if(statsError)throw statsError;if(auditError)throw auditError;
-    const cards=[["游戏资料",stats.games,"已发布 "+stats.published_games,"🎮","games"],["公告内容",stats.announcements,"已发布 "+stats.published_announcements,"📢","announcements"],["兑换码",stats.redeem_codes,"按游戏分别管理","🎟️","codes"],["玩家账号",stats.players,"封禁 "+stats.banned_players,"👥","players"],["社区帖子",stats.community_posts,"评论 "+stats.community_comments,"💬","community"],["游戏测评",stats.game_reviews,"头像待审核 "+stats.pending_avatar_requests,"⭐","stats"]];
-    const actionLabels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整玩家角色",lock:"锁定帖子",unlock:"解除锁定",player_access_update:"修改玩家权限"};
+    const cards=[["游戏资料",stats.games,"已发布 "+stats.published_games,"🎮","games"],["公告内容",stats.announcements,"已发布 "+stats.published_announcements,"📢","announcements"],["兑换码",stats.redeem_codes,"按游戏分别管理","🎟️","codes"],["玩家账号",stats.players,"封禁 "+stats.banned_players,"👥","players"],["社区帖子",stats.community_posts,"评论 "+stats.community_comments,"💬","community"],["游戏测评",stats.game_reviews,"头像待审核 "+stats.pending_avatar_requests,"⭐","community/reviews"]];
+    const actionLabels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整玩家角色",lock:"锁定帖子",unlock:"解除锁定",player_access_update:"修改玩家权限",approve:"通过头像审核",reject:"拒绝头像申请",status:"修改帖子状态"};
     app.innerHTML=`<section class="admin-shell"><header class="admin-header"><div><span class="admin-eyebrow">QINGYI CONTROL CENTER</span><h1>青衣网站管理后台</h1><p>欢迎回来，${safe(activeSession.user.email||"网站管理员")}。游戏后台链接仍属于各款游戏自身，本后台只管理青衣游戏平台。</p></div><span class="admin-secure-pill">管理员权限已验证</span></header>
       <div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>内容数据源：${contentDataSource==="supabase"?"Supabase 内容库":"本地 JSON 回退"}</strong><p>${contentDataSource==="supabase"?"前台已读取 Supabase 中的游戏、公告及兑换码资料。":"当前页面使用本地 JSON 资料；请先执行内容库迁移并确认导入成功。"}</p></div></div>
       <div class="admin-stats-grid">${cards.map(([label,value,sub,icon,href])=>`<a class="admin-stat-card" href="#admin/${href}"><span class="admin-stat-icon">${icon}</span><strong>${Number(value||0).toLocaleString("zh-CN")}</strong><b>${label}</b><small>${safe(sub)}</small></a>`).join("")}</div>
@@ -1248,17 +1354,19 @@ async function communityPage(){
     app.innerHTML=`<div class="panel empty"><h2>玩家社区暂不可用</h2><p>请先完成 Supabase 配置。</p></div>`;return;
   }
   const signed=!!activeSession;
+  try{await refreshViewerBanStatus()}catch(error){app.innerHTML=`<div class="panel empty"><h2>无法读取账号状态</h2><p>${safe(error.message||"请稍后重试")}</p></div>`;return;}
+  const canInteract=signed&&!currentViewerIsBanned;
   app.innerHTML=`<section class="community-page community-page-modern">
     <div class="community-forum-hero"><span class="home-section-eyebrow">DISCUSSION FORUM</span><h1>玩家论坛</h1><p>分享游戏心得、交流攻略、提出建议，与青衣玩家一起讨论。</p><a href="#community" class="community-forum-back">← 返回社区入口</a></div>
-    ${signed?`<form id="communityPostForm" class="panel community-compose">
+    ${canInteract?`<form id="communityPostForm" class="panel community-compose">
       <h3>发布新帖子</h3>
       <input id="communityTitle" maxlength="80" required placeholder="帖子标题">
       <div class="community-compose-row"><select id="communityCategory"><option value="discussion">综合讨论</option><option value="guide">游戏攻略</option><option value="bug">问题反馈</option><option value="suggestion">功能建议</option><option value="news">游戏资讯</option></select></div>
       <textarea id="communityContent" maxlength="10000" rows="5" required placeholder="分享你的想法或游戏经验…"></textarea>
       <div class="community-compose-foot"><span class="muted-note">请遵守社区规则，禁止灌水与刷互动。</span><button class="primary" type="submit">发布帖子</button></div>
       <p id="communityPostMessage" class="profile-message" role="status"></p>
-    </form>`:`<div class="panel community-login"><strong>登录后参与社区</strong><p>游客可以浏览帖子，登录后才能发布、点赞和评论。</p><button class="primary" id="communityLogin">登录 / 注册</button></div>`}
-    <div class="community-toolbar"><h3 id="communityFeedTitle">最新帖子</h3><div class="community-toolbar-actions">${signed?'<button class="ghost" id="followingFeedBtn">关注动态</button>':""}<button class="ghost" id="communityRefresh">刷新</button></div></div>
+    </form>`:currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制。你仍可浏览历史帖子、评论和测评，但不能新增或修改社区互动内容。</div>':`<div class="panel community-login"><strong>登录后参与社区</strong><p>游客可以浏览帖子，登录后才能发布、点赞和评论。</p><button class="primary" id="communityLogin">登录 / 注册</button></div>`}
+    <div class="community-toolbar"><h3 id="communityFeedTitle">最新帖子</h3><div class="community-toolbar-actions">${canInteract?'<button class="ghost" id="followingFeedBtn">关注动态</button>':""}<button class="ghost" id="communityRefresh">刷新</button></div></div>
     <div id="communityFeed"><div class="profile-loading">正在加载社区内容…</div></div>
   </section>`;
   $("#communityLogin")?.addEventListener("click",openAuth);
@@ -1326,10 +1434,10 @@ async function loadCommunityFeed(followOnly=false){
         <p>${safe((p.content||"").slice(0,220))}${(p.content||"").length>220?"…":""}</p>
         <div class="community-post-meta"><span>${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[p.category]||p.category||"综合讨论"))}</span><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCounts.get(p.id)||0}</span><span>评论 ${commentCounts.get(p.id)||0}</span></div>
         <div class="community-post-actions">
-          ${activeSession&&!p.is_locked?`<button class="ghost" data-post-like="${p.id}">${mine.has(p.id)?"取消点赞":"点赞"}</button>`:""}
+          ${activeSession&&!currentViewerIsBanned&&!p.is_locked?`<button class="ghost" data-post-like="${p.id}">${mine.has(p.id)?"取消点赞":"点赞"}</button>`:""}
           <a class="ghost" href="#community-post/${p.id}">查看讨论 →</a>
-          ${own&&!p.is_locked?`<button class="ghost" data-post-edit="${p.id}">编辑</button>`:""}
-          ${own?`<button class="ghost danger-text" data-post-delete="${p.id}">删除</button>`:""}
+          ${own&&!currentViewerIsBanned&&!p.is_locked?`<button class="ghost" data-post-edit="${p.id}">编辑</button>`:""}
+          ${own&&!currentViewerIsBanned?`<button class="ghost danger-text" data-post-delete="${p.id}">删除</button>`:""}
         </div>
       </article>`;
     }).join("");
@@ -1368,6 +1476,8 @@ async function communityPostPage(postId){
   app.innerHTML='<div class="profile-loading">正在加载帖子…</div>';
   try{
     const {data:p,error}=await supabase.from("community_posts").select("*").eq("id",postId).single();if(error)throw error;
+    try{await refreshViewerBanStatus()}catch(banError){throw banError}
+    const canInteract=!!activeSession&&!currentViewerIsBanned;
     const [{data:author},{data:comments,error:ce},{data:likes,error:le}]=await Promise.all([
       supabase.from("qy_profiles").select("display_name,role").eq("id",p.author_id).maybeSingle(),
       supabase.from("community_comments").select("id,post_id,author_id,content,parent_comment_id,created_at").eq("post_id",postId).order("created_at",{ascending:true}),
@@ -1392,10 +1502,10 @@ async function communityPostPage(postId){
     app.innerHTML=`<button class="ghost" onclick="location.hash='community/forum'">← 返回社区</button>
       <article class="panel community-post-detail"><div class="community-post-meta"><span><a class="player-name-link" href="#player/${p.author_id}">${safe(author?.display_name||"青衣玩家")}</a>${postAuthorCard?.level?`<span class="mini-player-rank">Lv.${Number(postAuthorCard.level)} ${safe(postAuthorCard.level_title||"")}</span>`:""}${postAuthorCard?.featured_icon?`<span class="mini-featured-badge">${safe(postAuthorCard.featured_icon)} ${safe(postAuthorCard.featured_title)}</span>`:""}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${locked?'<span class="pill">已锁定</span>':""}</div>
       <h1>${safe(p.title)}</h1><p class="community-post-category">${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[p.category]||p.category||"综合讨论"))}</p><div class="community-post-content">${safe(p.content).replace(/\n/g,"<br>")}</div>
-      <div class="community-post-actions"><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCount}</span>${activeSession&&!locked?`<button class="ghost" id="detailLike">${liked?"取消点赞":"点赞"}</button>`:""}${own&&!locked?`<button class="ghost" id="detailEdit">编辑帖子</button>`:""}${own?`<button class="ghost danger-text" id="detailDelete">删除帖子</button>`:""}</div></article>
+      <div class="community-post-actions"><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCount}</span>${canInteract&&!locked?`<button class="ghost" id="detailLike">${liked?"取消点赞":"点赞"}</button>`:""}${own&&!currentViewerIsBanned&&!locked?`<button class="ghost" id="detailEdit">编辑帖子</button>`:""}${own&&!currentViewerIsBanned?`<button class="ghost danger-text" id="detailDelete">删除帖子</button>`:""}</div></article>
       <section class="community-comments"><h2>评论（${comments?.length||0}）</h2>
-      ${activeSession&&!locked?`<form id="commentForm" class="panel community-compose"><textarea id="commentContent" rows="3" maxlength="3000" required placeholder="写下你的评论…"></textarea><button class="primary" type="submit">发表评论</button><p id="commentMessage" class="profile-message"></p></form>`:locked?'<div class="panel empty">帖子已锁定，暂时不能继续评论或回复。</div>': '<div class="panel empty">登录后即可发表评论。</div>'}
-      <div class="community-comment-list">${(comments||[]).map(c=>{const ca=nm.get(c.author_id);return `<article class="community-comment"><div class="community-post-meta"><strong><a class="player-name-link" href="#player/${c.author_id}">${safe(ca?.display_name||"青衣玩家")}</a>${playerCardMap.get(c.author_id)?.level?`<span class="mini-player-rank">Lv.${Number(playerCardMap.get(c.author_id).level)} ${safe(playerCardMap.get(c.author_id).level_title||"")}</span>`:""}${playerCardMap.get(c.author_id)?.featured_icon?`<span class="mini-featured-badge">${safe(playerCardMap.get(c.author_id).featured_icon)} ${safe(playerCardMap.get(c.author_id).featured_title)}</span>`:""}</strong><span>${safe(new Date(c.created_at).toLocaleString("zh-CN"))}</span></div><p>${safe(c.content).replace(/\n/g,"<br>")}</p>${c.parent_comment_id?'<small>回复评论</small>':""}${activeSession&&!locked?`<button class="ghost" data-comment-like="${c.id}">${(commentLikes||[]).some(x=>x.comment_id===c.id&&x.user_id===activeSession.user.id)?"取消赞":"点赞"} · ${(commentLikes||[]).filter(x=>x.comment_id===c.id).length}</button><button class="ghost" data-reply="${c.id}">回复</button>`:""}${activeSession&&c.author_id===activeSession.user.id&&!locked?`<button class="ghost" data-comment-edit="${c.id}">编辑</button><button class="ghost" data-comment-delete="${c.id}">删除</button>`:""}</article>`}).join("")||'<div class="panel empty">还没有评论。</div>'}</div></section>`;
+      ${canInteract&&!locked?`<form id="commentForm" class="panel community-compose"><textarea id="commentContent" rows="3" maxlength="3000" required placeholder="写下你的评论…"></textarea><button class="primary" type="submit">发表评论</button><p id="commentMessage" class="profile-message"></p></form>`:currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，不能发表评论、回复、点赞或修改社区内容。</div>':locked?'<div class="panel empty">帖子已锁定，暂时不能继续评论或回复。</div>': '<div class="panel empty">登录后即可发表评论。</div>'}
+      <div class="community-comment-list">${(comments||[]).map(c=>{const ca=nm.get(c.author_id);return `<article class="community-comment"><div class="community-post-meta"><strong><a class="player-name-link" href="#player/${c.author_id}">${safe(ca?.display_name||"青衣玩家")}</a>${playerCardMap.get(c.author_id)?.level?`<span class="mini-player-rank">Lv.${Number(playerCardMap.get(c.author_id).level)} ${safe(playerCardMap.get(c.author_id).level_title||"")}</span>`:""}${playerCardMap.get(c.author_id)?.featured_icon?`<span class="mini-featured-badge">${safe(playerCardMap.get(c.author_id).featured_icon)} ${safe(playerCardMap.get(c.author_id).featured_title)}</span>`:""}</strong><span>${safe(new Date(c.created_at).toLocaleString("zh-CN"))}</span></div><p>${safe(c.content).replace(/\n/g,"<br>")}</p>${c.parent_comment_id?'<small>回复评论</small>':""}${canInteract&&!locked?`<button class="ghost" data-comment-like="${c.id}">${(commentLikes||[]).some(x=>x.comment_id===c.id&&x.user_id===activeSession.user.id)?"取消赞":"点赞"} · ${(commentLikes||[]).filter(x=>x.comment_id===c.id).length}</button><button class="ghost" data-reply="${c.id}">回复</button>`:""}${activeSession&&!currentViewerIsBanned&&c.author_id===activeSession.user.id&&!locked?`<button class="ghost" data-comment-edit="${c.id}">编辑</button><button class="ghost" data-comment-delete="${c.id}">删除</button>`:""}</article>`}).join("")||'<div class="panel empty">还没有评论。</div>'}</div></section>`;
     $("#detailLike")?.addEventListener("click",async()=>{try{const {data:x,error:e}=await supabase.from("community_likes").select("id").eq("post_id",postId).eq("user_id",activeSession.user.id).maybeSingle();if(e)throw e;const q=x?await supabase.from("community_likes").delete().eq("id",x.id):await supabase.from("community_likes").insert({post_id:postId,user_id:activeSession.user.id});if(q.error)throw q.error;await communityPostPage(postId)}catch(err){toast(err.message)}});
     $("#detailEdit")?.addEventListener("click",()=>editPost(postId).then(()=>communityPostPage(postId)));
     $("#detailDelete")?.addEventListener("click",async()=>{if(confirm("确定删除帖子吗？")){const {error:e}=await supabase.from("community_posts").delete().eq("id",postId);if(e)toast(e.message);else location.hash="community/forum"}});
@@ -1426,7 +1536,7 @@ function route(){
     link.classList.toggle("active",active);
     if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
   });
-  if(page==="admin")adminPage(id||"overview");
+  if(page==="admin")adminPage(id||"overview",subId||null);
   else if(page==="profile")profilePage();
   else if(page==="achievements")achievementsPage();
   else if(page==="player"&&id)publicPlayerPage(id);

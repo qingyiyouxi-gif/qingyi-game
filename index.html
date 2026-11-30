@@ -22,9 +22,10 @@
   <div class="top-actions">
     <button class="header-avatar-btn" id="headerAvatarBtn" type="button" aria-label="打开个人菜单" aria-expanded="false" aria-controls="userMenu">
       <span id="headerAvatarFallback">青</span><img id="headerAvatarImage" alt="玩家头像" hidden>
+      <span class="header-notification-badge" id="notificationUnreadBadge" hidden aria-label="未读通知">0</span>
     </button>
     <div class="user-menu" id="userMenu" hidden>
-      <a href="#notifications"><span>我的通知</span><small>通知中心</small></a>
+      <a href="#notifications" class="user-menu-notifications"><span>我的通知 <b class="notification-menu-count" id="notificationMenuUnreadCount" hidden>0</b></span><small>通知中心</small></a>
       <a href="#profile"><span>编辑个人资料</span><small>玩家中心</small></a>
       <a href="#checkin"><span>每日签到</span><small>领取成长奖励</small></a>
       <a href="#shop"><span>青衣商城</span><small>青衣积分兑换</small></a>

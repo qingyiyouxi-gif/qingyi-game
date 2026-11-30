@@ -12,6 +12,9 @@ let gameReturnContext = null;
 let gameSubpageReturnContext = null;
 let pendingGameScrollRestore = null;
 let gameDetailScrollHandler = null;
+let notificationPollingTimer = null;
+let notificationPollingUserId = null;
+let notificationBadgeRequest = 0;
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 async function loadContentFromSupabase(fallback){
@@ -761,6 +764,7 @@ async function messagesPage(otherUserId=null){
     if(profileError)throw profileError;if(messagesError)throw messagesError;if(blockError)throw blockError;
     if(!profile)throw new Error("找不到该玩家。");
     const rows=Array.isArray(messages)?messages:[];
+    if(rows.length)refreshNotificationBadge();
     const blocked=!!blockInfo?.i_blocked,blockedBy=!!blockInfo?.blocked_by;
     const renderMessages=items=>items.map(m=>`<div class="dm-message ${m.sender_id===activeSession.user.id?"mine":"theirs"}"><div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession.user.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${m.id}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
     box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="">`:"♙"}</div><div><strong>${safe(profile.display_name||"青衣玩家")}</strong><small>一对一私信</small></div><button class="ghost" id="dmBlockBtn">${blocked?"取消屏蔽":"屏蔽玩家"}</button></div>
@@ -799,6 +803,7 @@ async function achievementsPage(){
     ]);
     if(error)throw error;
     if(featuredError)throw featuredError;
+    refreshNotificationBadge();
     const rows=Array.isArray(data)?data:[];
     const unlocked=rows.filter(x=>x.unlocked_at).length;
     const cards=rows.map(x=>`<article class="achievement-card ${x.unlocked_at?"is-unlocked":"is-locked"}">
@@ -807,7 +812,7 @@ async function achievementsPage(){
     </article>`).join("");
     panel.innerHTML=`<div class="achievement-summary"><div><strong>${unlocked} / ${rows.length}</strong><small>已解锁成就</small></div><div class="achievement-summary-track"><span style="width:${rows.length?Math.round(unlocked/rows.length*100):0}%"></span></div><small>${rows.length?Math.round(unlocked/rows.length*100):0}% 收集进度</small></div>
     <div class="achievement-grid">${cards||'<div class="empty">暂时没有可展示的成就。</div>'}</div>
-    <p class="achievement-footnote">成就会根据你的签到、发帖、评论、帖子获赞和玩家等级自动核对。解锁成就目前只记录徽章，不会额外发放经验或积分。你可以选择一个已解锁的徽章展示在个人资料和社区帖子旁边。</p>`;
+    <p class="achievement-footnote">成就会在签到、发帖、评论、帖子获赞及等级变化后自动核对；首次解锁时会向你发送通知。解锁成就只记录徽章，不会额外发放经验或积分。你可以选择一个已解锁的徽章展示在个人资料和社区帖子旁边。</p>`;
     panel.querySelectorAll("[data-feature-achievement]").forEach(btn=>btn.addEventListener("click",async()=>{
       btn.disabled=true;
       try{
@@ -854,6 +859,7 @@ async function checkinPage(){
         if(error)throw error;
         msg.textContent=`签到成功！连续第 ${reward.streak_day} 天，获得 ${reward.experience_awarded} 经验和 ${reward.points_awarded} 积分。${reward.milestone_awarded?"恭喜达成30天连续签到，已包含额外里程碑奖励！":""}`;
         toast("签到成功");
+        refreshNotificationBadge();
         await checkinPage();
       }catch(err){msg.textContent=err.message||"签到失败，请稍后重试。";btn.disabled=false;btn.textContent="立即签到";}
     };
@@ -1595,7 +1601,7 @@ async function shopCampaignsPage(){
       const {data:result,error:claimError}=await supabase.rpc("qy_shop_claim_campaign",{p_campaign_id:id});
       if(claimError){toast(shopPurchaseErrorText(claimError));button.disabled=false;button.textContent="领取成长奖励";return;}
       const awarded=[];if(Number(result?.reward_points)>0)awarded.push(`+${Number(result.reward_points).toLocaleString("zh-CN")} 积分`);if(Number(result?.reward_experience)>0)awarded.push(`+${Number(result.reward_experience).toLocaleString("zh-CN")} EXP`);
-      toast(`奖励领取成功：${awarded.join(" · ")||"已完成"}`);await shopCampaignsPage();
+      toast(`奖励领取成功：${awarded.join(" · ")||"已完成"}`);refreshNotificationBadge();await shopCampaignsPage();
     }));
   }catch(error){$("#shopCampaignList").innerHTML=`<div class="shop-empty-state"><strong>活动读取失败</strong><p>${safe(adminErrorText(error))}</p><button class="shop-load-more" id="shopCampaignRetry" type="button">重试</button></div>`;$("#shopCampaignRetry")?.addEventListener("click",shopCampaignsPage);}
 }
@@ -2163,11 +2169,141 @@ function communityLandingPage(){
     <div class="community-portal-tip"><strong>社区互动说明</strong><span>游客可以浏览公开内容；发布帖子、点赞、评论、关注及私信等互动功能需要登录青衣游戏账号。</span><a href="#profile">进入个人中心 →</a></div>
   </section>`;
 }
-function notificationsPage(){
-  const items=(data?.announcements||[]).slice().sort((a,b)=>`${b.date||""} ${b.publishTime||""}`.localeCompare(`${a.date||""} ${a.publishTime||""}`));
-  app.innerHTML=`<section class="notifications-page"><div class="support-hero"><span class="home-section-eyebrow">NOTIFICATION CENTER</span><h1>我的通知</h1><p>系统公告及与账号相关的通知将集中展示在这里。</p></div>
-    ${items.length?`<div class="notification-list">${items.map((a,i)=>`<a class="notification-item" href="#announcements/${(data.announcements||[]).indexOf(a)}"><span class="notification-dot"></span><span><strong>${safe(a.title||"青衣游戏公告")}</strong><small>${safe(a.date||"")} · ${safe(a.category||"公告")}</small></span><b>→</b></a>`).join("")}</div>`:'<div class="home-empty-card notification-empty"><span>♧</span><strong>暂时没有新通知</strong><p>后续版本将逐步接入私信提醒、社区互动及系统消息。</p></div>'}
+const notificationCategoryLabels={social:"社区互动",message:"私信",growth:"玩家成长",shop:"商城订单",system:"系统通知"};
+const notificationTypeLabels={
+  post_like:"帖子点赞",post_comment:"帖子评论",comment_reply:"评论回复",comment_like:"评论点赞",
+  new_follower:"新粉丝",private_message:"私信提醒",daily_checkin:"每日签到",
+  achievement_unlocked:"成就解锁",level_up:"等级提升",welcome:"欢迎通知",
+  shop_order_created:"订单提交",shop_order_processing:"订单处理中",
+  shop_order_fulfilled:"订单完成",shop_order_cancelled:"订单取消",campaign_reward:"活动奖励"
+};
+const notificationTypeIcons={
+  post_like:"♥",post_comment:"✎",comment_reply:"↩",comment_like:"♥",
+  new_follower:"♙",private_message:"✉",daily_checkin:"日",achievement_unlocked:"🏅",
+  level_up:"⬆",welcome:"青",shop_order_created:"🛍",shop_order_processing:"◷",
+  shop_order_fulfilled:"✓",shop_order_cancelled:"↶",campaign_reward:"🎁"
+};
+function notificationDate(value){
+  if(!value)return "";
+  const d=new Date(value);
+  return Number.isNaN(d.getTime())?"":d.toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+}
+function renderNotificationRow(row){
+  const read=!!row.read_at;
+  const avatar=typeof row.actor_avatar_url==="string"&&/^https:\/\//i.test(row.actor_avatar_url)?`<img src="${safe(row.actor_avatar_url)}" alt="">`:`<span>${safe(row.actor_name?.[0]||"青")}</span>`;
+  const target=typeof row.target_url==="string"&&/^#[a-z0-9/_-]+$/i.test(row.target_url)?row.target_url:"#notifications";
+  return `<article class="notification-card ${read?"is-read":"is-unread"}" data-notification-row="${Number(row.id)}">
+    <a class="notification-card-main" href="${safe(target)}" data-notification-open="${Number(row.id)}" data-notification-target="${safe(target)}">
+      <span class="notification-actor-avatar">${avatar}</span>
+      <span class="notification-card-copy"><span class="notification-card-meta"><span class="notification-category-tag category-${safe(row.category)}">${safe(notificationCategoryLabels[row.category]||"通知")}</span><small>${safe(notificationDate(row.created_at))}</small></span>
+        <strong>${safe(row.title||"青衣游戏通知")}</strong><span class="notification-card-body">${safe(row.body||"")}</span>
+        <small>${safe(notificationTypeLabels[row.notification_type]||"账号通知")}${row.actor_name?` · ${safe(row.actor_name)}`:""}</small>
+      </span>
+      <span class="notification-unread-dot" aria-label="${read?"已读":"未读"}"></span>
+    </a>
+    <div class="notification-card-actions">${!read?`<button type="button" class="ghost" data-notification-read="${Number(row.id)}">标为已读</button>`:""}<button type="button" class="ghost danger-text" data-notification-delete="${Number(row.id)}">删除</button></div>
+  </article>`;
+}
+async function notificationsPage(){
+  const announcements=siteAnnouncementItems().slice(0,4);
+  app.innerHTML=`<section class="notifications-page notifications-page-modern">
+    <header class="notifications-hero"><span class="home-section-eyebrow">NOTIFICATION CENTER</span><h1>我的通知</h1><p>社区互动、私信、玩家成长及商城订单提醒集中在这里。</p></header>
+    <section class="notification-announcement-panel"><div class="notification-section-heading"><div><span class="profile-kicker">QINGYI NEWS</span><h2>平台公告</h2><p>网站公告与新游上架资讯</p></div><a href="#announcements">查看全部 →</a></div>
+      <div class="notification-announcement-list">${announcements.map(x=>`<a href="${safe(x.href)}"><span class="notification-announcement-type">${safe(x.category)}</span><strong>${safe(x.item.title||"青衣游戏公告")}</strong><small>${safe(x.item.date||"")}</small><b>→</b></a>`).join("")||'<div class="home-empty-card">暂时没有平台公告。</div>'}</div>
+    </section>
+    <section class="notification-personal-panel"><div class="notification-section-heading"><div><span class="profile-kicker">PERSONAL ACTIVITY</span><h2>玩家个人通知</h2><p id="notificationPersonalSummary">正在读取未读通知…</p></div><button type="button" class="ghost" id="notificationRefresh">刷新</button></div>
+      <div id="notificationCenterHost"><div class="profile-loading">正在载入通知…</div></div>
+    </section>
   </section>`;
+
+  const host=$("#notificationCenterHost");
+  if(!activeSession){
+    host.innerHTML=`<div class="notification-login-panel"><span>✉</span><strong>登录后查看你的个人通知</strong><p>关注、评论、私信、成就和商城订单提醒会保存在你的账号中。</p><button class="primary" id="notificationLogin">登录 / 注册</button></div>`;
+    $("#notificationLogin")?.addEventListener("click",openAuth);
+    $("#notificationPersonalSummary").textContent="登录后即可查看个人通知。";
+    return;
+  }
+  if(!supabase){
+    host.innerHTML='<div class="home-empty-card">通知服务暂不可用，请稍后重试。</div>';return;
+  }
+
+  let filter="all",rows=[],cursor=null,hasMore=false,loading=false;
+  const render=()=>{
+    const html=rows.map(renderNotificationRow).join("");
+    host.innerHTML=`<div class="notification-toolbar"><label><span>通知分类</span><select id="notificationFilter">
+      <option value="all" ${filter==="all"?"selected":""}>全部通知</option>
+      <option value="unread" ${filter==="unread"?"selected":""}>仅未读</option>
+      <option value="social" ${filter==="social"?"selected":""}>社区互动</option>
+      <option value="message" ${filter==="message"?"selected":""}>私信</option>
+      <option value="growth" ${filter==="growth"?"selected":""}>玩家成长</option>
+      <option value="shop" ${filter==="shop"?"selected":""}>商城订单</option>
+      <option value="system" ${filter==="system"?"selected":""}>系统通知</option>
+    </select></label><button type="button" class="ghost" id="notificationMarkAll">全部标为已读</button></div>
+    <div class="notification-feed">${html||'<div class="notification-empty-state"><span>✉</span><strong>这里暂时没有通知</strong><p>当有人关注你、评论你的帖子，或你的成长与订单发生变化时，通知会出现在这里。</p></div>'}</div>
+    ${hasMore?'<div class="notification-load-more-wrap"><button type="button" class="ghost" id="notificationLoadMore">加载更多</button></div>':""}`;
+    $("#notificationFilter")?.addEventListener("change",async e=>{filter=e.target.value;await loadRows(true);});
+    $("#notificationMarkAll")?.addEventListener("click",async()=>{
+      const category=["social","message","growth","shop","system"].includes(filter)?filter:null;
+      const {data:count,error}=await supabase.rpc("qy_notifications_mark_all_read",{p_category:category});
+      if(error){toast(error.message||"标记失败");return;}
+      toast(`已将 ${Number(count)||0} 条通知标为已读。`);
+      await loadRows(true);await refreshNotificationBadge();
+    });
+    $("#notificationLoadMore")?.addEventListener("click",async()=>loadRows(false));
+  };
+  const loadRows=async(reset=true)=>{
+    if(loading)return;loading=true;
+    const currentHost=$("#notificationCenterHost");
+    if(reset){rows=[];cursor=null;hasMore=false;if(currentHost)currentHost.innerHTML='<div class="profile-loading">正在读取通知…</div>';}
+    const category=["social","message","growth","shop","system"].includes(filter)?filter:null;
+    const {data:list,error}=await supabase.rpc("qy_notifications_list",{
+      p_before_created_at:reset?null:cursor?.created_at||null,
+      p_before_id:reset?null:cursor?.id||null,
+      p_limit:30,p_category:category,p_unread_only:filter==="unread"
+    });
+    loading=false;
+    if(error){
+      if(currentHost)currentHost.innerHTML=`<div class="notification-error"><strong>无法读取个人通知</strong><p>${safe(error.message||"请确认通知中心 SQL 已成功执行。")}</p><small>需要部署 202611300029_qy_notifications_growth_link.sql。</small></div>`;
+      return;
+    }
+    const batch=Array.isArray(list)?list:[];
+    rows=reset?batch:[...rows,...batch];
+    hasMore=batch.length===30;
+    cursor=rows.length?{created_at:rows[rows.length-1].created_at,id:rows[rows.length-1].id}:null;
+    render();
+    const unread=await refreshNotificationBadge();
+    const summary=$("#notificationPersonalSummary");
+    if(summary)summary.textContent=`当前有 ${unread} 条未读通知。通知仅对你的账号可见。`;
+  };
+
+  $("#notificationRefresh")?.addEventListener("click",()=>loadRows(true));
+  host.addEventListener("click",async e=>{
+    const open=e.target.closest("[data-notification-open]");
+    if(open){
+      e.preventDefault();
+      const id=Number(open.dataset.notificationOpen),target=open.dataset.notificationTarget||"#notifications";
+      try{await supabase.rpc("qy_notifications_mark_read",{p_notification_id:id});}catch{}
+      await refreshNotificationBadge();
+      location.hash=target.slice(1);
+      return;
+    }
+    const mark=e.target.closest("[data-notification-read]");
+    if(mark){
+      mark.disabled=true;
+      const {error}=await supabase.rpc("qy_notifications_mark_read",{p_notification_id:Number(mark.dataset.notificationRead)});
+      if(error){toast(error.message||"标记失败");mark.disabled=false;return;}
+      await loadRows(true);await refreshNotificationBadge();return;
+    }
+    const del=e.target.closest("[data-notification-delete]");
+    if(del){
+      if(!confirm("确定删除这条通知吗？"))return;
+      del.disabled=true;
+      const {error}=await supabase.rpc("qy_notifications_delete",{p_notification_id:Number(del.dataset.notificationDelete)});
+      if(error){toast(error.message||"删除失败");del.disabled=false;return;}
+      await loadRows(true);await refreshNotificationBadge();
+    }
+  });
+  await loadRows(true);
 }
 
 async function communityPage(){
@@ -2431,18 +2567,59 @@ document.addEventListener("click",e=>{
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),1800)}
 let authMode="login", activeSession=null;
 const authBackdrop=$("#authBackdrop"), authForm=$("#authForm"), authMessage=$("#authMessage");
+function paintNotificationBadge(count){
+  const n=Math.max(0,Number(count)||0);
+  const badge=$("#notificationUnreadBadge"),menu=$("#notificationMenuUnreadCount");
+  if(badge){badge.hidden=n<=0;badge.textContent=n>99?"99+":String(n);badge.setAttribute("aria-label",`${n} 条未读通知`);}
+  if(menu){menu.hidden=n<=0;menu.textContent=n>99?"99+":String(n);}
+  const button=$("#headerAvatarBtn");
+  if(button)button.classList.toggle("has-unread-notifications",n>0);
+}
+async function refreshNotificationBadge(){
+  const request=++notificationBadgeRequest;
+  if(!activeSession?.user?.id||!supabase){paintNotificationBadge(0);return 0;}
+  try{
+    const {data,error}=await supabase.rpc("qy_notifications_unread_count");
+    if(error)throw error;
+    if(request!==notificationBadgeRequest||!activeSession?.user?.id)return 0;
+    const count=Number(data)||0;paintNotificationBadge(count);return count;
+  }catch(error){
+    // SQL 029 未部署时不影响网站其他功能，只隐藏徽标并在控制台保留诊断信息。
+    paintNotificationBadge(0);
+    console.debug("个人通知未读数暂不可用：",error?.message||error);
+    return 0;
+  }
+}
+function syncNotificationPolling(userId){
+  if(!userId){
+    if(notificationPollingTimer){clearInterval(notificationPollingTimer);notificationPollingTimer=null;}
+    notificationPollingUserId=null;notificationBadgeRequest++;paintNotificationBadge(0);return;
+  }
+  if(notificationPollingUserId===userId&&notificationPollingTimer)return;
+  if(notificationPollingTimer)clearInterval(notificationPollingTimer);
+  notificationPollingUserId=userId;
+  refreshNotificationBadge();
+  notificationPollingTimer=window.setInterval(()=>{
+    if(document.visibilityState==="visible"&&activeSession?.user?.id===notificationPollingUserId)refreshNotificationBadge();
+  },60000);
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"&&activeSession?.user?.id)refreshNotificationBadge();
+});
 function updateAuthUI(){
   const loginButton=$("#loginBtn");
   if(loginButton){loginButton.textContent=activeSession?"退出登录":"登录 / 注册";loginButton.title=activeSession?(activeSession.user?.email||"已登录"):"登录或注册";}
   const fallback=$("#headerAvatarFallback"),image=$("#headerAvatarImage");
   const uid=activeSession?.user?.id||null;
   if(!uid){
+    syncNotificationPolling(null);
     headerProfileUserId=null;
     if($("#adminMenuLink"))$("#adminMenuLink").hidden=true;
     if(image){image.hidden=true;image.removeAttribute("src");}
     if(fallback){fallback.hidden=false;fallback.textContent="青";}
     return;
   }
+  syncNotificationPolling(uid);
   if(headerProfileUserId===uid)return;
   headerProfileUserId=uid;
   if(fallback){fallback.hidden=false;fallback.textContent=activeSession?.user?.email?.trim()?.[0]?.toUpperCase()||"青";}
@@ -2519,7 +2696,7 @@ if(authReady()){
   onAuthStateChange((_event,session)=>{
     activeSession=session;
     updateAuthUI();
-    if(location.hash.slice(1).split("/")[0]==="shop")route();
+    if(["shop","notifications"].includes(location.hash.slice(1).split("/")[0]))route();
   });
 }
 updateAuthUI();

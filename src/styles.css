@@ -2067,3 +2067,49 @@ body.is-game-detail .toast{bottom:94px}
  .admin-operator-count{flex:1;text-align:center}
 }
 @media(max-width:380px){.admin-inline-actions>*{flex:1}.admin-structured-item-head{align-items:flex-start}}
+
+/* QingYi Game · 2026-11-30 optimization: group chat, selectable admin fields and forum targets */
+.dm-inbox-tabs{display:flex;gap:7px;padding:12px 14px;border-bottom:1px solid var(--line,#e5eaf1);background:#fbfdff}
+.dm-inbox-tabs button{min-height:36px;padding:8px 15px;border:1px solid transparent;border-radius:10px;background:transparent;color:#64748b;font-size:12px;font-weight:800;cursor:pointer}
+.dm-inbox-tabs button.is-active{border-color:#d8e7fb;background:#eaf3ff;color:#176bd5}
+.dm-inbox-panel[hidden]{display:none!important}
+.dm-group-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line,#e5eaf1)}
+.dm-group-toolbar>div{display:grid;gap:4px}.dm-group-toolbar strong{font-size:13px;color:#2b405e}.dm-group-toolbar small{font-size:11px;color:#8492a6}
+.dm-group-toolbar .primary{min-height:36px;padding:8px 13px;border:0;border-radius:10px;background:#1672ea;color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+.dm-group-avatar{background:linear-gradient(145deg,#e7f1ff,#d4e5ff);color:#246bc4;font-size:15px;font-weight:850}
+.dm-group-members{display:block;margin-top:4px;color:#8795a8;font-size:10px}
+.dm-group-title{min-width:0;flex:1}.dm-group-title strong{overflow-wrap:anywhere}.dm-back-link{white-space:nowrap}
+.dm-group-sender{font-size:10px;font-weight:800;color:#5e78a0}
+.dm-group-create-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:rgba(15,29,50,.48);backdrop-filter:blur(5px)}
+.dm-group-create-dialog{width:min(620px,100%);max-height:min(88dvh,800px);overflow:auto;padding:21px;border:1px solid #dce7f5;border-radius:21px;background:#fff;box-shadow:0 25px 75px rgba(13,35,68,.25)}
+.dm-group-create-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:17px}
+.dm-group-create-head h2{margin:5px 0 6px;color:#1d3556;font-size:22px}.dm-group-create-head p{margin:0;color:#74849a;font-size:12px;line-height:1.7}
+.dm-group-create-dialog .admin-form-field{margin-bottom:16px}
+.dm-group-choice-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 9px;color:#344b6b;font-size:12px}.dm-group-choice-head small{color:#8795a8;font-weight:600}
+.dm-group-candidates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:260px;overflow:auto;padding:2px}
+.dm-group-candidate{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid #e3ebf5;border-radius:12px;background:#fbfdff;cursor:pointer}
+.dm-group-candidate:has(input:checked){border-color:#8bb9f4;background:#eef6ff}
+.dm-group-candidate>input{width:15px;height:15px;flex:none;accent-color:#1672ea}
+.dm-group-candidate .dm-avatar{width:34px;height:34px;flex:0 0 34px;font-size:15px}
+.dm-group-candidate>strong{overflow:hidden;color:#354b68;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.dm-group-form-status{min-height:18px;margin:10px 0;color:#c24141;font-size:12px}
+.admin-choice-field{grid-column:1/-1;min-width:0;margin:0;padding:12px 13px 13px;border:1px solid #dfe8f4;border-radius:13px;background:#fbfdff}
+.admin-choice-field legend{padding:0 6px;color:#53637b;font-size:12px;font-weight:800}
+.admin-choice-options{display:flex;gap:8px;flex-wrap:wrap}
+.admin-option-chip{position:relative;display:inline-flex;min-width:112px;align-items:center;gap:8px;padding:9px 12px;border:1px solid #e0e8f4;border-radius:11px;background:#fff;color:#52647e;font-size:12px;font-weight:750;cursor:pointer}
+.admin-option-chip:has(input:checked){border-color:#8bb8f1;background:#eef6ff;color:#1c62b5;box-shadow:inset 0 0 0 1px rgba(43,126,222,.08)}
+.admin-option-chip input{width:15px;height:15px;flex:none;margin:0;accent-color:#1672ea}
+.admin-option-chip>span{display:grid;gap:2px}.admin-option-chip small{color:#8a9ab0;font-size:9px;font-weight:600}
+.community-compose-target-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.community-compose-target-row>label{display:grid;gap:6px;min-width:0;color:#65758d;font-size:11px;font-weight:800}
+.community-compose-target-row>label>span{padding-left:2px}
+.community-post-target{color:#4777b0;font-size:11px;font-weight:750}
+@media(max-width:620px){
+  .dm-group-create-backdrop{padding:9px;align-items:end}
+  .dm-group-create-dialog{max-height:90dvh;padding:16px;border-radius:18px 18px 12px 12px}
+  .dm-group-candidates{grid-template-columns:1fr}
+  .dm-group-toolbar{align-items:flex-start;flex-direction:column}
+  .community-compose-target-row{grid-template-columns:1fr}
+  .admin-choice-field{grid-column:auto}
+  .admin-option-chip{flex:1 1 42%;min-width:0}
+}

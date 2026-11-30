@@ -113,7 +113,6 @@
           "source": "感恩节礼包码"
         }
       ],
-      "adminUrl": "http://43.248.191.130:39110/",
       "versionSettings": [
         {
           "title": "一、英雄开放时间",
@@ -216,7 +215,6 @@
       "downloadUrl": "https://zjcs.ylzt.me/ZJCS.html",
       "registerUrl": "http://shop.zjcsgame.com:22222/shop/game-landing.php?agent=auXhDv",
       "shopUrl": "http://zjcs.gjfgame.com/shop/register.html?agent=auXhDv",
-      "adminUrl": "http://zjcs.gjfgame.com/daili.php",
       "announcements": [],
       "region": "中国",
       "platforms": [
@@ -566,7 +564,6 @@
       "downloadUrl": "https://s.a8l.uk/rnXP",
       "registerUrl": "http://sdk.wzwzoo.com:9700/register?promo=CVBB48AX",
       "shopUrl": "http://sdk.wzwzoo.com:9700",
-      "adminUrl": "http://cp.wzwzoo.com:9700",
       "announcements": [],
       "region": "中国",
       "platforms": [
@@ -699,7 +696,6 @@
           "source": "公测福利"
         }
       ],
-      "adminUrl": "https://ht.xgame7.ru/gm/#/login",
       "rechargePackages": {
         "intro": "以下礼包与奖励根据用户提供的游戏内图片整理。礼包价格、购买条件及奖励内容请以游戏内实际显示为准。",
         "sections": [
@@ -813,7 +809,6 @@
       "downloadUrl": "https://avup.uk/EWpC",
       "registerUrl": "https://110.42.10.143/mall/mobile/register?agent=qinghe",
       "shopUrl": "https://110.42.10.143/mall/mobile/",
-      "adminUrl": "https://110.42.10.143/mall/agent/",
       "announcements": [],
       "region": "中国",
       "platforms": [
@@ -877,7 +872,6 @@
       "downloadUrl": "https://pop.hy-votes.work/frDs",
       "registerUrl": "https://jingjie.dwqd2d.com/?p=10945",
       "shopUrl": "",
-      "adminUrl": "https://jingjie.dwqd2d.com/proxy/login/index",
       "announcements": [],
       "region": "中国",
       "platforms": [
@@ -945,7 +939,6 @@
       "downloadUrl": "https://ff.chatnest.asia/4Nm6",
       "registerUrl": "https://xindongri.cqp9.com/?p=10775",
       "shopUrl": "https://xindongri.cqp9.com/?p=10775",
-      "adminUrl": "https://xindongri.cqp9.com/proxy/index",
       "announcements": [
         {
           "date": "2026-11-28",
@@ -1005,7 +998,6 @@
       "downloadUrl": "https://9v1.uk/YJIh",
       "registerUrl": "https://gs.2027game.ru/reg?agent=qinghe",
       "shopUrl": "",
-      "adminUrl": "https://gs.2027game.ru/admin",
       "announcements": [
         {
           "date": "2026-11-29",
@@ -1136,7 +1128,6 @@
       "downloadUrl": "",
       "registerUrl": "",
       "shopUrl": "",
-      "adminUrl": "",
       "announcements": [],
       "region": "中国",
       "platforms": [
@@ -1171,7 +1162,6 @@
       "downloadUrl": "https://pan.baidu.com/s/1m15QFSYMZbVZxi01pPGpA?pwd=1234",
       "pcDownloadUrl": "http://103.248.154.113:8888/",
       "shopUrl": "http://110.42.4.241:8083/pay/login",
-      "adminUrl": "https://110.42.4.241:8083/agent/Login",
       "announcements": [],
       "region": "中国",
       "platforms": [
@@ -1290,7 +1280,6 @@
       "downloadUrl": "https://sgz.qmmmma.com/download",
       "registerUrl": "",
       "shopUrl": "",
-      "adminUrl": "https://sgz.qmmmma.com/agent/login",
       "announcements": [
         {
           "date": "2026-11-29",
@@ -1362,7 +1351,6 @@
       "downloadUrl": "https://multiwii.cn/download/",
       "registerUrl": "https://multiwii.cn/player/",
       "shopUrl": "",
-      "adminUrl": "https://multiwii.cn/agent/",
       "announcements": [
         {
           "date": "2026-11-29",
@@ -1412,7 +1400,6 @@
       "downloadUrl": "https://df.mkbksir.asia/mGSY",
       "registerUrl": "http://47.117.182.109:8441/mobile/Downfile/index?gid=3&pid=28",
       "shopUrl": "",
-      "adminUrl": "http://47.117.182.109:8441/channelsite/",
       "announcements": [
         {
           "date": "2026-11-29",
@@ -1459,7 +1446,6 @@
       "downloadUrl": "",
       "registerUrl": "",
       "shopUrl": "",
-      "adminUrl": "",
       "announcements": [
         {
           "date": "2026-11-29",

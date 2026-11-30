@@ -135,3 +135,13 @@ python -m http.server 8000
 - 通知沿用现有 `qy_notifications`、Realtime 与“系统通知”偏好开关；取消订阅不会删除历史通知。
 - 个人通知页已移除“平台公告”板块。
 - 新增增量迁移：`202611300034_qy_game_announcement_subscriptions.sql`；部署说明见 `GAME-ANNOUNCEMENT-SUBSCRIPTIONS-7D-SETUP.md`。
+
+
+## 2026-11-30 群聊、游戏管理与论坛优化
+
+- `#messages` 内新增群聊页签，群聊成员必须与创建者互相关注；每群最多 100 人，消息读写通过成员校验 RPC。
+- 游戏管理表单支持自动编号、状态代码/显示名称映射、地区单选、平台多选和语言多选。
+- 新增游戏时通过数据库事务同步创建全站“新游上架”公告，并自动关联游戏详情。
+- 论坛发帖分类调整为 Bug 反馈、反馈建议、综合讨论，并按分类选择青衣游戏网站、具体游戏或不指定游戏。
+- 新增迁移：`202611300035_qy_group_chats_and_forum_targets.sql`、`202611300036_qy_admin_create_game_with_announcement.sql`。
+- 详细部署与回归清单见 `OPTIMIZATION-20261130-GROUP-ADMIN-FORUM.md`。

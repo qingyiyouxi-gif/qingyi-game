@@ -320,7 +320,7 @@ function gamesPage(){
   const search=$("#gameSearch"),type=$("#gameType"),status=$("#gameStatus"),sort=$("#gameSort");
   function update(){
     const q=search.value.trim().toLowerCase();
-    let list=data.games.filter(g=>(`${g.name||""} ${g.type||""} ${g.description||""} ${g.region||""} ${(g.platforms||[]).join(" ")}`).toLowerCase().includes(q)
+    let list=data.games.filter(g=>(`${g.name||""} ${g.type||""} ${g.description||""} ${g.region||""} ${(Array.isArray(g.platforms)?g.platforms:[g.platforms].filter(Boolean)).join(" ")}`).toLowerCase().includes(q)
       &&(!type.value||g.type===type.value)&&(!status.value||(g.statusLabel||g.status)===status.value));
     if(sort.value==="score")list.sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
     if(sort.value==="name")list.sort((a,b)=>(a.name||"").localeCompare(b.name||"","zh-CN"));
@@ -548,7 +548,7 @@ function detail(id){
     {label:"游戏标签",value:tags.length?tags.join("、"):"暂未设置标签"},
     {label:"游戏平台",value:platforms.length?platforms.join("、"):"暂未提供"},
     {label:"运营地区",value:g.region||"暂未提供"},
-    {label:"游戏语言",value:g.language||"暂未提供"},
+    {label:"游戏语言",value:(Array.isArray(g.language)?g.language.filter(Boolean).join("、"):g.language)||"暂未提供"},
     {label:"游戏状态",value:g.statusLabel||g.status||"暂未提供"}
   ];
   const infoHtml=`<div class="game-info-grid">${facts.map(f=>`<div class="game-info-item"><small>${safe(f.label)}</small><strong>${safe(f.value)}</strong></div>`).join("")}</div>${validGameExternalUrl(g.pcDownloadUrl)?`<a class="game-pc-download" href="${safe(validGameExternalUrl(g.pcDownloadUrl))}" target="_blank" rel="noopener noreferrer">PC 版本下载 ↗</a>`:""}`;
@@ -783,7 +783,7 @@ async function profileDashboardPage(){
       supabase.from("qy_profiles").select("id,display_name,role,is_banned,created_at,avatar_url").eq("id",uid).single(),
       supabase.from("qy_player_stats").select("level,experience,points,lifetime_points_earned").eq("user_id",uid).single(),
       supabase.rpc("qy_get_public_player_profile",{p_user_id:uid}),
-      supabase.from("community_posts").select("id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count").eq("author_id",uid).order("created_at",{ascending:false}).limit(2),
+      supabase.from("community_posts").select("id,game_id,target_type,category,title,content,status,is_locked,created_at,view_count,like_count").eq("author_id",uid).order("created_at",{ascending:false}).limit(2),
       supabase.from("game_reviews").select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at").eq("user_id",uid).order("updated_at",{ascending:false}).limit(2),
       supabase.from("community_posts").select("id",{count:"exact",head:true}).eq("author_id",uid),
       supabase.from("game_reviews").select("id",{count:"exact",head:true}).eq("user_id",uid),
@@ -809,7 +809,7 @@ async function profileDashboardPage(){
     const following=Number(followInfo?.following_count)||0;
     const avatar=profileAvatarHtml(profile.avatar_url,profile.display_name||"青衣玩家","profile-dashboard-avatar");
     const gameName=id=>(data.games||[]).find(g=>g.id===id)?.name||"青衣游戏";
-    const postPreview=posts.length?posts.slice(0,2).map(row=>`<a class="profile-mini-activity" href="#community-post/${row.id}"><span class="profile-mini-activity-type">帖子 · ${safe(gameName(row.game_id))}</span><strong>${safe(row.title||"未命名帖子")}</strong><small>${safe(profileFormatDate(row.created_at))} · 浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</small></a>`).join(""):'<div class="profile-mini-empty">还没有发布帖子。<a href="#community/forum">去论坛分享 →</a></div>';
+    const postPreview=posts.length?posts.slice(0,2).map(row=>`<a class="profile-mini-activity" href="#community-post/${row.id}"><span class="profile-mini-activity-type">${safe(communityCategoryLabel(row.category))} · ${safe(communityPostTargetLabel(row))}</span><strong>${safe(row.title||"未命名帖子")}</strong><small>${safe(profileFormatDate(row.created_at))} · 浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</small></a>`).join(""):'<div class="profile-mini-empty">还没有发布帖子。<a href="#community/forum">去论坛分享 →</a></div>';
     const reviewPreview=reviews.length?reviews.slice(0,2).map(row=>{const rating=Math.max(1,Math.min(5,Number(row.rating)||0));return `<a class="profile-mini-activity" href="#profile/content/reviews"><span class="profile-mini-activity-type">游戏测评 · ${safe(gameName(row.game_id))}</span><strong>${"★".repeat(rating)}${"☆".repeat(5-rating)} <small>${rating}/5</small></strong><small>${safe((row.comment||"未填写文字评价").slice(0,68))}${(row.comment||"").length>68?"…":""}</small></a>`}).join(""):'<div class="profile-mini-empty">还没有游戏测评。<a href="#games">去浏览游戏 →</a></div>';
     host.outerHTML=`
       <div class="profile-dashboard-content">
@@ -842,7 +842,7 @@ async function profileDashboardPage(){
           <div class="profile-dashboard-actions">
             <a href="#checkin"><span>日</span><strong>每日签到</strong><small>领取每日奖励</small></a>
             <a href="#achievements"><span>🏅</span><strong>我的成就</strong><small>称号与徽章</small></a>
-            <a href="#messages"><span>✉</span><strong>我的私信</strong><small>玩家一对一交流</small></a>
+            <a href="#messages"><span>✉</span><strong>私信与群聊</strong><small>一对一交流及玩家群聊</small></a>
             <a href="#shop/orders"><span>▣</span><strong>商城订单</strong><small>查看兑换记录</small></a>
             <a href="#profile/ledger/points"><span>◈</span><strong>积分记录</strong><small>查看积分变动</small></a>
             <a href="#community"><span>◎</span><strong>玩家服务</strong><small>客服、群组与论坛</small></a>
@@ -891,10 +891,17 @@ async function profileEditPage(){
     });
   }catch(err){panel.innerHTML=`<div class="empty"><h3>无法读取个人资料</h3><p>${safe(err.message||"请稍后重试")}</p></div>`;}
 }
+function communityCategoryLabel(category){
+  return ({bug:"Bug 反馈",suggestion:"反馈建议",discussion:"综合讨论",game_bug:"Bug 反馈",game_suggestion:"反馈建议",guide:"综合讨论",news:"综合讨论"})[category]||category||"综合讨论";
+}
+function communityPostTargetLabel(row){
+  if(row?.target_type==="site")return "青衣游戏网站";
+  if(row?.target_type==="game"||row?.game_id){const game=(data.games||[]).find(item=>item.id===row.game_id);return game?.name||"指定游戏";}
+  return "未指定游戏";
+}
 function renderProfilePostRow(row){
-  const game=(data.games||[]).find(g=>g.id===row.game_id);
-  const category=({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[row.category]||row.category||"社区帖子");
-  return `<article class="profile-post-card"><div class="profile-post-meta"><span>${safe(category)}</span><small>${safe(profileFormatDate(row.created_at))}</small></div><a class="profile-post-title" href="#community-post/${row.id}">${safe(row.title||"未命名帖子")}</a><p>${safe((row.content||"").slice(0,180))}${(row.content||"").length>180?"…":""}</p><div class="profile-post-footer"><span>${safe(game?.name||"青衣游戏社区")}</span><span>浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</span><a href="#community-post/${row.id}">查看帖子 →</a></div></article>`;
+  const category=communityCategoryLabel(row.category),target=communityPostTargetLabel(row);
+  return `<article class="profile-post-card"><div class="profile-post-meta"><span>${safe(category)}</span><small>${safe(profileFormatDate(row.created_at))}</small></div><a class="profile-post-title" href="#community-post/${row.id}">${safe(row.title||"未命名帖子")}</a><p>${safe((row.content||"").slice(0,180))}${(row.content||"").length>180?"…":""}</p><div class="profile-post-footer"><span>投递至：${safe(target)}</span><span>浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</span><a href="#community-post/${row.id}">查看帖子 →</a></div></article>`;
 }
 function renderProfileReviewRow(row){
   const game=(data.games||[]).find(g=>g.id===row.game_id);
@@ -907,7 +914,7 @@ async function profileContentPage(kind="posts"){
   app.innerHTML=`<section class="profile-page profile-subpage"><a class="profile-subpage-back" href="#profile">← 返回个人中心</a><header class="profile-subpage-heading"><span class="profile-kicker">MY ACTIVITY</span><h1>${title}</h1><p>${isReviews?"查看你发布的游戏评分与体验评价。":"查看你发布的社区帖子及互动数据。"}</p></header><div class="profile-content-switch"><a class="${isReviews?"":"active"}" href="#profile/content/posts">我的帖子</a><a class="${isReviews?"active":""}" href="#profile/content/reviews">游戏测评</a></div><div class="profile-content-page-list panel"><div class="profile-loading">正在加载…</div></div></section>`;
   const host=$(".profile-content-page-list"),pageSize=10;
   let offset=0,hasMore=true,loading=false;
-  const fields=isReviews?"id,game_id,user_id,display_name,rating,comment,created_at,updated_at":"id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count";
+  const fields=isReviews?"id,game_id,user_id,display_name,rating,comment,created_at,updated_at":"id,game_id,target_type,category,title,content,status,is_locked,created_at,view_count,like_count";
   async function loadMore(){
     if(loading||!hasMore)return;
     loading=true;
@@ -974,6 +981,15 @@ function renderDmInboxRows(rows){
 function renderDmMessageRows(items){
   return items.map(m=>`<div class="dm-message ${m.sender_id===activeSession?.user?.id?"mine":"theirs"}" data-message-id="${safe(m.id)}"><div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession?.user?.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${safe(m.id)}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
 }
+function renderDmGroupRows(rows){
+  return rows.length?rows.map(x=>`<a class="dm-thread dm-group-thread" href="#messages/group/${encodeURIComponent(x.group_id)}"><div class="dm-avatar dm-group-avatar">群</div><div class="dm-thread-main"><div class="dm-thread-top"><strong>${safe(x.group_name||"青衣群聊")}</strong><small>${safe(dmDate(x.last_message_at))}</small></div><p>${safe(x.last_message||"群聊已创建")}</p><small class="dm-group-members">${Number(x.member_count)||0} 位成员</small></div>${Number(x.unread_count)>0?`<span class="dm-unread">${Number(x.unread_count)}</span>`:""}</a>`).join(""):'<div class="empty">你还没有群聊。与互相关注的玩家建立群聊后，会显示在这里。</div>';
+}
+function renderDmGroupMessageRows(items){
+  return items.map(m=>{
+    const mine=m.sender_id===activeSession?.user?.id;
+    return `<div class="dm-message ${mine?"mine":"theirs"}" data-message-id="${safe(m.id)}">${mine?"":`<small class="dm-group-sender">${safe(m.display_name||"青衣玩家")}</small>`}<div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${mine?" · 我":""}</small></div>`;
+  }).join("")||'<div class="empty">群聊还没有消息，发送第一条消息吧。</div>';
+}
 function bindDmDeleteActions(container,otherUserId){
   container?.querySelectorAll("[data-dm-delete]").forEach(btn=>btn.addEventListener("click",async()=>{
     if(!confirm("确定从自己的会话中删除这条消息吗？"))return;
@@ -985,11 +1001,56 @@ function bindDmDeleteActions(container,otherUserId){
   }));
 }
 function currentDmRoute(){
-  const route=String(location.hash||"").replace(/^#/,"");
+  const route=String(location.hash||"").replace(/^#/ ,"");
   if(route==="messages")return {type:"inbox",otherUserId:null};
+  const groupMatch=route.match(/^messages\/group\/([^/?#]+)$/);
+  if(groupMatch){try{return {type:"group",groupId:decodeURIComponent(groupMatch[1])};}catch{return null;}}
   const match=route.match(/^messages\/([^/?#]+)$/);
   if(!match)return null;
   try{return {type:"conversation",otherUserId:decodeURIComponent(match[1])};}catch{return null;}
+}
+async function loadDmGroupList(container,showLoading=true){
+  if(!container)return;
+  if(showLoading)container.innerHTML='<div class="profile-loading">正在读取群聊…</div>';
+  try{
+    const {data,error}=await supabase.rpc("qy_dm_group_list");
+    if(error)throw error;
+    container.innerHTML=renderDmGroupRows(Array.isArray(data)?data:[]);
+  }catch(error){
+    container.innerHTML=`<div class="empty">群聊暂不可用：${safe(error.message||"请确认已执行群聊数据库迁移")}</div>`;
+  }
+}
+async function openDmGroupCreateDialog(){
+  const overlay=document.createElement("div");
+  overlay.className="dm-group-create-backdrop";
+  overlay.innerHTML='<section class="dm-group-create-dialog" role="dialog" aria-modal="true" aria-labelledby="dmGroupCreateTitle"><div class="dm-group-create-head"><div><span class="profile-kicker">NEW GROUP CHAT</span><h2 id="dmGroupCreateTitle">建立群聊</h2><p>至少邀请一位与你互相关注的玩家；群聊最多 100 人（包括你自己）。</p></div><button type="button" class="ghost" data-dm-group-close aria-label="关闭">关闭</button></div><form id="dmGroupCreateForm"><label class="admin-form-field"><span>群聊名称</span><input name="group_name" type="text" maxlength="40" minlength="2" required placeholder="例如：周末开黑小队"></label><div class="dm-group-choice-head"><strong>选择互相关注的玩家</strong><small id="dmGroupSelectedCount">已选择 0 / 99</small></div><div class="dm-group-candidates" id="dmGroupCandidates"><div class="profile-loading">正在读取互相关注列表…</div></div><p class="dm-group-form-status" id="dmGroupCreateStatus" role="status"></p><div class="form-actions"><button class="primary" type="submit">创建群聊</button><button class="ghost" type="button" data-dm-group-close>取消</button></div></form></section>';
+  document.body.append(overlay);
+  const close=()=>overlay.remove();
+  overlay.querySelectorAll('[data-dm-group-close]').forEach(button=>button.addEventListener('click',close));
+  overlay.addEventListener('click',event=>{if(event.target===overlay)close();});
+  const candidates=overlay.querySelector("#dmGroupCandidates"),form=overlay.querySelector("#dmGroupCreateForm"),count=overlay.querySelector("#dmGroupSelectedCount"),status=overlay.querySelector("#dmGroupCreateStatus");
+  try{
+    const {data,error}=await supabase.rpc("qy_dm_group_get_mutual_follows");
+    if(error)throw error;
+    const rows=Array.isArray(data)?data:[];
+    candidates.innerHTML=rows.length?rows.map(player=>`<label class="dm-group-candidate"><input class="dm-group-member-check" type="checkbox" value="${safe(player.user_id)}"><span class="dm-avatar">${player.avatar_url?`<img src="${safe(player.avatar_url)}" alt="">`:"♙"}</span><strong>${safe(player.display_name||"青衣玩家")}</strong></label>`).join(""):'<div class="empty">暂时没有互相关注的玩家。你和其他玩家互相关注后，便可以建立群聊。</div>';
+    const updateCount=()=>{const checks=[...form.querySelectorAll(".dm-group-member-check")],selected=checks.filter(input=>input.checked).length;count.textContent=`已选择 ${selected} / 99`;checks.forEach(input=>{input.disabled=!input.checked&&selected>=99;});};
+    candidates.addEventListener("change",updateCount);
+  }catch(error){candidates.innerHTML=`<div class="empty">无法读取互相关注列表：${safe(error.message||"请稍后重试")}</div>`;}
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const button=form.querySelector('[type="submit"]');
+    const memberIds=[...form.querySelectorAll(".dm-group-member-check:checked")].map(input=>input.value);
+    if(!memberIds.length){status.textContent="至少选择一位互相关注的玩家。";return;}
+    if(memberIds.length>99){status.textContent="一个群聊最多 100 人（包括你自己）。";return;}
+    button.disabled=true;status.textContent="正在创建群聊…";
+    try{
+      const {data,error}=await supabase.rpc("qy_dm_group_create",{p_name:form.elements.group_name.value.trim(),p_member_ids:memberIds});
+      if(error)throw error;
+      if(!data)throw new Error("服务器没有返回群聊编号。");
+      close();location.hash=`messages/group/${encodeURIComponent(data)}`;
+    }catch(error){status.textContent=error.message||"创建群聊失败";button.disabled=false;}
+  });
 }
 async function refreshLiveDmSurface(userId,expectedSenderId=null){
   if(!supabase||!userId||activeSession?.user?.id!==userId)return false;
@@ -998,53 +1059,76 @@ async function refreshLiveDmSurface(userId,expectedSenderId=null){
   if(route.type==="inbox"){
     const host=$(".dm-inbox");
     if(!host)return false;
+    const activeTab=host.dataset.activeTab||"private";
+    if(activeTab==="groups"){
+      await loadDmGroupList($("#dmGroupList"),false);
+      return true;
+    }
     const {data,error}=await supabase.rpc("qy_dm_get_inbox");
     if(error)throw error;
     const routeAfterLoad=currentDmRoute();
     if(activeSession?.user?.id!==userId||routeAfterLoad?.type!=="inbox"||!$(".dm-inbox"))return false;
-    host.innerHTML=renderDmInboxRows(Array.isArray(data)?data:[]);
+    const list=$("#dmPrivatePanel");if(list)list.innerHTML=renderDmInboxRows(Array.isArray(data)?data:[]);
+    return true;
+  }
+  if(route.type==="group"){
+    const messageHost=$("#dmMessages");if(!messageHost)return false;
+    const wasAtBottom=messageHost.scrollHeight-messageHost.scrollTop-messageHost.clientHeight<90;
+    const {data,error}=await supabase.rpc("qy_dm_group_get_messages",{p_group_id:route.groupId});
+    if(error)throw error;
+    const routeAfterLoad=currentDmRoute();
+    if(activeSession?.user?.id!==userId||routeAfterLoad?.type!=="group"||routeAfterLoad.groupId!==route.groupId||!$("#dmMessages"))return false;
+    messageHost.innerHTML=renderDmGroupMessageRows(Array.isArray(data)?data:[]);
+    if(wasAtBottom)messageHost.scrollTop=messageHost.scrollHeight;
     return true;
   }
   if(expectedSenderId&&String(route.otherUserId)!==String(expectedSenderId))return false;
   const messageHost=$("#dmMessages");
   if(!messageHost)return false;
   const wasAtBottom=messageHost.scrollHeight-messageHost.scrollTop-messageHost.clientHeight<90;
-  const previousLastId=messageHost.dataset.lastMessageId||"";
   const {data,error}=await supabase.rpc("qy_dm_get_messages",{p_other_user_id:route.otherUserId});
   if(error)throw error;
   const routeAfterLoad=currentDmRoute();
   if(activeSession?.user?.id!==userId||routeAfterLoad?.type!=="conversation"||String(routeAfterLoad.otherUserId)!==String(route.otherUserId)||!$("#dmMessages"))return false;
   const rows=Array.isArray(data)?data:[];
-  const lastId=rows.length?String(rows[rows.length-1].id):"";
   messageHost.innerHTML=renderDmMessageRows(rows);
-  messageHost.dataset.lastMessageId=lastId;
+  messageHost.dataset.lastMessageId=rows.length?String(rows[rows.length-1].id):"";
   bindDmDeleteActions(messageHost,route.otherUserId);
   if(wasAtBottom)messageHost.scrollTop=messageHost.scrollHeight;
   refreshNotificationBadge();
   return true;
 }
 
-async function messagesPage(otherUserId=null){
+async function messagesPage(otherUserId=null,groupId=null){
   if(!activeSession){
-    app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后才能使用玩家私信。</p><button class="primary" id="messagesLogin">登录 / 注册</button></div>`;
+    app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后才能使用玩家私信和群聊。</p><button class="primary" id="messagesLogin">登录 / 注册</button></div>`;
     $("#messagesLogin").onclick=openAuth;return;
   }
   try{await refreshViewerBanStatus()}catch(error){
     app.innerHTML=`<section class="panel empty"><h2>无法读取账号状态</h2><p>${safe(error.message||"请稍后重试")}</p></section>`;return;
   }
+  if(groupId){await dmGroupChatPage(groupId);return;}
   if(!otherUserId){
-    app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>我的私信</h2><p>与其他青衣玩家进行一对一交流</p></div></div>${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，你仍可查看历史私信，但不能发送新消息。</div>':""}<div class="panel dm-inbox"><div class="profile-loading">正在加载会话…</div></div></section>`;
+    app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>我的私信</h2><p>一对一私信与玩家群聊统一在这里管理</p></div></div>${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，你仍可查看历史消息，但不能发送新消息或创建群聊。</div>':""}<div class="panel dm-inbox" data-active-tab="private"><div class="dm-inbox-tabs" role="tablist"><button type="button" class="is-active" data-dm-inbox-tab="private">一对一私信</button><button type="button" data-dm-inbox-tab="groups">群聊</button></div><div class="dm-inbox-panel" id="dmPrivatePanel"><div class="profile-loading">正在加载会话…</div></div><div class="dm-inbox-panel" id="dmGroupPanel" hidden><div class="dm-group-toolbar"><div><strong>我的群聊</strong><small>至少两位互相关注的玩家，最多 100 位成员</small></div>${!currentViewerIsBanned?'<button type="button" class="primary" id="dmCreateGroupBtn">＋ 建立群聊</button>':""}</div><div id="dmGroupList"><div class="profile-loading">正在加载群聊…</div></div></div></div></section>`;
     const box=$(".dm-inbox");
+    const privatePanel=$("#dmPrivatePanel"),groupPanel=$("#dmGroupPanel");
     try{
       const {data,error}=await supabase.rpc("qy_dm_get_inbox");
       if(error)throw error;
-      const rows=Array.isArray(data)?data:[];
-      box.innerHTML=renderDmInboxRows(rows);
-    }catch(err){box.innerHTML=`<div class="empty">私信列表加载失败：${safe(err.message||"请稍后重试")}</div>`}
+      privatePanel.innerHTML=renderDmInboxRows(Array.isArray(data)?data:[]);
+    }catch(err){privatePanel.innerHTML=`<div class="empty">私信列表加载失败：${safe(err.message||"请稍后重试")}</div>`}
+    const tabs=[...box.querySelectorAll("[data-dm-inbox-tab]")];
+    tabs.forEach(tab=>tab.addEventListener("click",async()=>{
+      const next=tab.dataset.dmInboxTab;box.dataset.activeTab=next;
+      tabs.forEach(button=>button.classList.toggle("is-active",button===tab));
+      privatePanel.hidden=next!=="private";groupPanel.hidden=next!=="groups";
+      if(next==="groups")await loadDmGroupList($("#dmGroupList"));
+    }));
+    $("#dmCreateGroupBtn")?.addEventListener("click",openDmGroupCreateDialog);
     return;
   }
   if(otherUserId===activeSession.user.id){location.hash="messages";return}
-  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>玩家私信</h2><p><a href="#messages">← 返回收件箱</a></p></div></div><div class="panel dm-chat"><div class="profile-loading">正在打开会话…</div></div></section>`;
+  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>玩家私信</h2><p><a href="#messages">← 返回私信与群聊</a></p></div></div><div class="panel dm-chat"><div class="profile-loading">正在打开会话…</div></div></section>`;
   const box=$(".dm-chat");
   try{
     const [{data:profile,error:profileError},{data:messages,error:messagesError},{data:blockInfo,error:blockError}]=await Promise.all([
@@ -1064,7 +1148,7 @@ async function messagesPage(otherUserId=null){
     if(msgBox){msgBox.scrollTop=msgBox.scrollHeight;msgBox.dataset.lastMessageId=rows.length?String(rows[rows.length-1].id):"";}
     bindDmDeleteActions(msgBox,otherUserId);
     $("#dmBlockBtn")?.addEventListener("click",async()=>{
-      try{const {error}=await supabase.rpc(blocked?"qy_dm_unblock_user":"qy_dm_block_user",{p_other_user_id:otherUserId});if(error)throw error;toast(blocked?"已取消屏蔽":"已屏蔽该玩家");await messagesPage(otherUserId)}catch(err){toast(err.message||"操作失败")}
+      try{const {error}=await supabase.rpc(blocked?"qy_dm_unblock_user":"qy_dm_block_user",{p_other_user_id:otherUserId});if(error)throw error;toast(blocked?"已取消屏蔽":"已屏蔽玩家");await messagesPage(otherUserId)}catch(err){toast(err.message||"操作失败")}
     });
     $("#dmSendForm")?.addEventListener("submit",async e=>{
       e.preventDefault();const button=e.currentTarget.querySelector("button"),input=$("#dmMessageText"),status=$("#dmSendStatus"),content=input.value.trim();
@@ -1074,6 +1158,34 @@ async function messagesPage(otherUserId=null){
     });
   }catch(err){box.innerHTML=`<div class="empty">无法打开私信：${safe(err.message||"请稍后重试")}</div>`}
 }
+async function dmGroupChatPage(groupId){
+  app.innerHTML=`<section class="profile-page"><div class="section-head"><div><h2>群聊</h2><p><a href="#messages">← 返回私信与群聊</a></p></div></div><div class="panel dm-chat"><div class="profile-loading">正在打开群聊…</div></div></section>`;
+  const box=$(".dm-chat");
+  try{
+    const [{data:details,error:detailsError},{data:messages,error:messagesError}]=await Promise.all([
+      supabase.rpc("qy_dm_group_get_details",{p_group_id:groupId}),
+      supabase.rpc("qy_dm_group_get_messages",{p_group_id:groupId})
+    ]);
+    if(detailsError)throw detailsError;if(messagesError)throw messagesError;
+    if(!details)throw new Error("找不到该群聊，或你已不属于该群聊。");
+    const rows=Array.isArray(messages)?messages:[];
+    const memberNames=(Array.isArray(details.members)?details.members:[]).map(item=>item.display_name||"青衣玩家");
+    const memberSummary=memberNames.slice(0,8).join("、")+(memberNames.length>8?` 等 ${memberNames.length} 人`:"");
+    box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar dm-group-avatar">群</div><div class="dm-group-title"><strong>${safe(details.group_name||"青衣群聊")}</strong><small>${Number(details.member_count)||0} 位成员 · ${safe(memberSummary)}</small></div><a class="ghost dm-back-link" href="#messages">返回</a></div>
+      <div class="dm-messages" id="dmMessages">${renderDmGroupMessageRows(rows)}</div>
+      ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史群聊，但不能发送新消息。</div>':`<form id="dmGroupSendForm" class="dm-send-form"><textarea id="dmGroupMessageText" maxlength="4000" rows="3" required placeholder="发送群聊消息…"></textarea><div><small>请尊重群内成员，禁止骚扰和发送敏感信息。</small><button class="primary" type="submit">发送</button></div><p id="dmGroupSendStatus" class="profile-message" role="status"></p></form>`}`;
+    const messageHost=$("#dmMessages");if(messageHost)messageHost.scrollTop=messageHost.scrollHeight;
+    $("#dmGroupSendForm")?.addEventListener("submit",async event=>{
+      event.preventDefault();const button=event.currentTarget.querySelector('[type="submit"]'),input=$("#dmGroupMessageText"),status=$("#dmGroupSendStatus"),content=input.value.trim();
+      if(!content)return;button.disabled=true;status.textContent="正在发送…";
+      try{
+        const {error}=await supabase.rpc("qy_dm_group_send_message",{p_group_id:groupId,p_content:content});if(error)throw error;
+        input.value="";await refreshLiveDmSurface(activeSession.user.id);button.disabled=false;status.textContent="";
+      }catch(error){status.textContent=error.message||"发送失败";status.classList.add("error");button.disabled=false;}
+    });
+  }catch(error){box.innerHTML=`<div class="empty">无法打开群聊：${safe(error.message||"请稍后重试")}</div>`;}
+}
+
 function dmDate(value){return value?new Date(value).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):""}
 
 async function achievementsPage(){
@@ -1178,7 +1290,7 @@ async function publicPlayerPage(userId){
     if(!followError&&followData){followInfo={follower_count:Number(followData.follower_count)||0,following_count:Number(followData.following_count)||0,is_following:followData.is_following===true};}
     else if(followError)console.warn("Player follow info unavailable:",followError.message);
     const [postsResult,reviewsResult]=await Promise.all([
-      supabase.from("community_posts").select("id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count").eq("author_id",userId).order("created_at",{ascending:false}).limit(5),
+      supabase.from("community_posts").select("id,game_id,target_type,category,title,content,status,is_locked,created_at,view_count,like_count").eq("author_id",userId).order("created_at",{ascending:false}).limit(5),
       supabase.from("game_reviews").select("id,game_id,rating,comment,created_at,updated_at").eq("user_id",userId).order("updated_at",{ascending:false}).limit(5)
     ]);
     const publicPosts=postsResult.error?[]:(postsResult.data||[]);
@@ -1186,8 +1298,7 @@ async function publicPlayerPage(userId){
     const isSelf=!!activeSession&&activeSession.user.id===userId;
     const avatar=typeof playerData.avatar_url==="string"&&/^https?:\/\//i.test(playerData.avatar_url)?playerData.avatar_url:"";
     const postHtml=publicPosts.length?publicPosts.map(row=>{
-      const game=(data.games||[]).find(g=>g.id===row.game_id);
-      return `<article class="profile-post-card"><div class="profile-post-meta"><span>${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[row.category]||row.category||"社区帖子"))}</span><small>${safe(row.created_at?new Date(row.created_at).toLocaleDateString("zh-CN"):"")}</small></div><a class="profile-post-title" href="#community-post/${row.id}">${safe(row.title||"未命名帖子")}</a><p>${safe((row.content||"").slice(0,150))}${(row.content||"").length>150?"…":""}</p><div class="profile-post-footer"><span>${safe(game?.name||"青衣游戏社区")}</span><span>浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</span><a href="#community-post/${row.id}">查看 →</a></div></article>`;
+      return `<article class="profile-post-card"><div class="profile-post-meta"><span>${safe(communityCategoryLabel(row.category))}</span><small>${safe(row.created_at?new Date(row.created_at).toLocaleDateString("zh-CN"):"")}</small></div><a class="profile-post-title" href="#community-post/${row.id}">${safe(row.title||"未命名帖子")}</a><p>${safe((row.content||"").slice(0,150))}${(row.content||"").length>150?"…":""}</p><div class="profile-post-footer"><span>投递至：${safe(communityPostTargetLabel(row))}</span><span>浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</span><a href="#community-post/${row.id}">查看 →</a></div></article>`;
     }).join(""):'<div class="profile-empty-state"><span>✎</span><strong>暂时没有公开帖子</strong><p>该玩家发布的社区帖子会展示在这里。</p></div>';
     const reviewHtml=publicReviews.length?publicReviews.map(row=>{
       const game=(data.games||[]).find(g=>g.id===row.game_id);
@@ -1245,6 +1356,58 @@ function adminHtmlField(label,name,value="",type="text",attrs=""){
 }
 function adminHtmlTextarea(label,name,value="",attrs=""){
   return `<label class="admin-form-field admin-form-field-wide"><span>${safe(label)}</span><textarea name="${safe(name)}" ${attrs}>${safe(value??"")}</textarea></label>`;
+}
+function adminChoiceField(label,name,options,selected=[],multiple=false,required=false){
+  const values=new Set((Array.isArray(selected)?selected:[selected]).map(value=>String(value)));
+  const type=multiple?"checkbox":"radio";
+  return `<fieldset class="admin-choice-field"><legend>${safe(label)}</legend><div class="admin-choice-options">${options.map(option=>`<label class="admin-option-chip"><input type="${type}" name="${safe(name)}" value="${safe(option.value)}" ${values.has(String(option.value))?"checked":""} ${required&&!multiple?"required":""}><span>${safe(option.label)}${option.hint?`<small>${safe(option.hint)}</small>`:""}</span></label>`).join("")}</div></fieldset>`;
+}
+function adminNextGameId(){
+  const max=(adminCache.games||[]).reduce((highest,row)=>{const match=String(row.id||"").match(/^games(\d+)$/i);return match?Math.max(highest,Number(match[1])||0):highest;},0);
+  return `games${String(max+1).padStart(2,"0")}`;
+}
+const ADMIN_GAME_STATUS_OPTIONS=[
+  {value:"beta",label:"内测中",hint:"代码 beta"},
+  {value:"public",label:"已公测",hint:"代码 public"},
+  {value:"preparing",label:"准备中",hint:"代码 preparing"},
+  {value:"stopped",label:"已停服",hint:"代码 stopped"}
+];
+const ADMIN_GAME_STATUS_LABELS={beta:"内测中",public:"已公测",preparing:"准备中",stopped:"已停服"};
+function adminNormalizeGameStatus(row){
+  const value=String(row?.status||"").toLowerCase();
+  if(["beta","testing","internal_test"].includes(value)||/内测/.test(String(row?.status_label||"")))return "beta";
+  if(["public","open","launched"].includes(value)||/公测/.test(String(row?.status_label||"")))return "public";
+  if(["stopped","stopping","closed","shutdown","offline","maintenance"].includes(value)||/停服|下架|关闭/.test(String(row?.status_label||"")))return "stopped";
+  return "preparing";
+}
+function adminNormalizeGameRegion(value){
+  const text=String(value||"");
+  if(/全世界|全球|global|world/i.test(text))return "全世界";
+  if(/中国/.test(text))return "中国";
+  return text&&text!=="待补充"?"中国":"";
+}
+function adminNormalizeGamePlatforms(value){
+  const values=Array.isArray(value)?value:String(value||"").split(/[,，、]/).map(item=>item.trim()).filter(Boolean);
+  const result=new Set();
+  values.forEach(item=>{
+    const text=String(item).toLowerCase();
+    if(/android|安卓/.test(text))result.add("Android");
+    if(/ios|iphone|ipad|苹果/.test(text))result.add("iOS");
+    if(/\bpc\b|网页端|电脑|windows|端游/.test(text))result.add("PC");
+    if(/\bh5\b|h5|网页游戏/.test(text))result.add("H5");
+  });
+  return [...result];
+}
+function adminNormalizeGameLanguages(value){
+  const values=Array.isArray(value)?value:[value];
+  const result=new Set();
+  values.forEach(item=>{
+    const text=String(item||"").toLowerCase();
+    if(/多国语言|多语言|multilingual/.test(text)){result.add("中文");result.add("英文");}
+    if(/中文|汉语|简体|繁体|chinese/.test(text))result.add("中文");
+    if(/英文|英语|english/.test(text))result.add("英文");
+  });
+  return [...result];
 }
 function adminCheck(label,name,checked){return `<label class="admin-check-field"><input name="${safe(name)}" type="checkbox" ${checked?"checked":""}><span>${safe(label)}</span></label>`}
 function adminUniqueToken(){return globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2,10)}`}
@@ -1564,15 +1727,21 @@ function adminGameEditor(gameId){
   const original=row?.content_data&&typeof row.content_data==="object"?row.content_data:{};
   const extra=adminExtraData(original,ADMIN_GAME_FORM_KEYS);
   const formHost=$("#adminGameFormHost");if(!formHost)return;
-  formHost.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑游戏资料":"新增游戏"}</h2><p>常用资料直接填写；版本设定、玩家礼包和冠名规则使用下方简单表单，不需要手动编辑 JSON。运营后台账号请使用独立的“游戏运营后台模板”。</p></div><button type="button" class="admin-small-btn" id="adminCloseGameEditor">关闭</button></div><form id="adminGameForm" class="admin-data-form">
-    <div class="admin-form-grid">${adminHtmlField("游戏 ID（创建后不可修改）","id",row?.id||"","text",row?'readonly':'required pattern="[A-Za-z0-9_-]{2,60}" placeholder="例如 games16"')}${adminHtmlField("游戏名称","name",row?.name||"","text",'required maxlength="100"')}${adminHtmlField("游戏类型","type",original.type||"","text",'maxlength="100"')}${adminHtmlField("游戏状态代码","status",row?.status||"preparing","text",'maxlength="40" placeholder="public / beta / preparing / stopped"')}${adminHtmlField("状态显示名称","statusLabel",row?.status_label||"准备中","text",'maxlength="40"')}${adminHtmlField("游戏评分","score",original.score??"","number",'min="0" max="10" step="0.1"')}${adminHtmlField("游戏地区","region",original.region||"","text",'maxlength="80"')}${adminHtmlField("游戏平台（逗号分隔）","platforms",Array.isArray(original.platforms)?original.platforms.join(", "):"","text",'placeholder="Android, iOS, PC"')}${adminHtmlField("语言","language",original.language||"","text",'maxlength="60"')}${adminHtmlField("封面图片地址","avatar",original.avatar||"","text",'placeholder="images/cover.jpg 或 https://…"')}${adminHtmlField("注册链接","registerUrl",original.registerUrl||"","url")}${adminHtmlField("下载链接","downloadUrl",original.downloadUrl||"","url")}${adminHtmlField("商城链接","shopUrl",original.shopUrl||"","url")}${adminHtmlField("更新时间","updatedAt",original.updatedAt||dateKey(),"date")}${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}</div>
+  const selectedStatus=row?adminNormalizeGameStatus(row):"preparing";
+  const selectedRegion=row?adminNormalizeGameRegion(original.region):"中国";
+  const selectedPlatforms=adminNormalizeGamePlatforms(original.platforms);
+  const selectedLanguages=row?adminNormalizeGameLanguages(original.language):["中文"];
+  formHost.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑游戏资料":"新增游戏"}</h2><p>常用资料使用选项卡维护；版本设定、玩家礼包和冠名规则继续使用结构化表单。新增游戏会自动生成游戏 ID，并同步创建一条全站「新游上架」公告。</p></div><button type="button" class="admin-small-btn" id="adminCloseGameEditor">关闭</button></div><form id="adminGameForm" class="admin-data-form">
+    <div class="admin-form-grid">${adminHtmlField("游戏 ID（系统自动分配，创建后不可修改）","id",row?.id||adminNextGameId(),"text",'readonly required')}${adminHtmlField("游戏名称","name",row?.name||"","text",'required maxlength="100"')}${adminHtmlField("游戏类型","type",original.type||"","text",'maxlength="100"')}${adminChoiceField("游戏状态（代码与显示名称自动对应）","status",ADMIN_GAME_STATUS_OPTIONS,selectedStatus,false,true)}${adminHtmlField("游戏评分","score",original.score??"","number",'min="0" max="10" step="0.1"')}${adminChoiceField("游戏地区","region",[{value:"中国",label:"中国"},{value:"全世界",label:"全世界"}],selectedRegion||"中国",false,true)}${adminChoiceField("游戏平台（可多选）","platforms",[{value:"Android",label:"Android"},{value:"iOS",label:"iOS"},{value:"PC",label:"PC"},{value:"H5",label:"H5"}],selectedPlatforms,true)}${adminChoiceField("支持语言（可多选）","language",[{value:"中文",label:"中文"},{value:"英文",label:"英文"}],selectedLanguages,true)}${adminHtmlField("封面图片地址","avatar",original.avatar||"","text",'placeholder="images/cover.jpg 或 https://…"')}${adminHtmlField("注册链接","registerUrl",original.registerUrl||"","url")}${adminHtmlField("下载链接","downloadUrl",original.downloadUrl||"","url")}${adminHtmlField("商城链接","shopUrl",original.shopUrl||"","url")}${adminHtmlField("更新时间","updatedAt",original.updatedAt||dateKey(),"date")}${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}</div>
+    <p class="admin-inline-note">游戏状态代码自动对应：内测中 beta、已公测 public、准备中 preparing、已停服 stopped。地区仅支持中国 / 全世界；平台和语言支持多选。旧资料已自动归类到最接近的选项。</p>
     <label class="admin-form-field admin-file-field"><span>上传游戏封面（JPG / PNG / WEBP / GIF，最大 10 MB）</span><input name="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
     ${adminHtmlTextarea("一句话简介","description",original.description||"",'rows="2" maxlength="240"')}
     <section class="admin-game-content-editor"><div class="admin-section-heading"><div><h3>版本设定</h3><p>每个版本/阶段添加一个章节，标题、说明、要点和备注分开填写。</p></div><button class="admin-small-btn" type="button" id="adminAddVersion">＋ 添加版本章节</button></div><div class="admin-structured-list" id="adminVersionRows"></div><p class="admin-inline-note">没有版本资料时可以留空；保存后会按玩家详情页现有格式展示。</p></section>
     <section class="admin-game-content-editor"><div class="admin-section-heading"><div><h3>玩家礼包与冠名规则</h3><p>用区块管理，每个区块可以添加多项奖励/规则，不再需要写 rechargePackages JSON。</p></div></div>${adminHtmlTextarea("礼包 / 冠名通用说明（选填）","package_intro",original.rechargePackages?.intro||"",'rows="2" placeholder="例如：以下礼包内容以游戏内实际显示为准。"')}<div class="admin-structured-list" id="adminPackageSections"></div><div class="admin-inline-actions"><button class="admin-small-btn" type="button" data-admin-add-package-section="gift">＋ 添加玩家礼包区块</button><button class="admin-small-btn" type="button" data-admin-add-package-section="crown">＋ 添加冠名规则区块</button></div></section>
     <section class="admin-game-content-editor"><div class="admin-section-heading"><div><h3>每日福利</h3><p>有每日签到码、每日奖励等简短说明时填写；没有可留空。</p></div></div>${adminHtmlTextarea("每日福利说明","dailyBenefits",original.dailyBenefits||"",'rows="3" placeholder="填写每日可领取的福利说明…"')}</section>
     <details class="admin-advanced-json"><summary>高级扩展资料（JSON，可选）</summary><p>一般不需要修改。这里仅保留开服时间表、长介绍等其他扩展字段；版本设定、玩家礼包、冠名规则已由上方表单管理。</p>${adminHtmlTextarea("其他扩展资料 JSON","extra",JSON.stringify(extra,null,2),'rows="10" spellcheck="false"')}</details>
-    <div class="admin-form-checks">${adminCheck("加入首页编辑精选","is_best",!!row?.is_best)}${adminCheck("发布到网站前台","is_published",!!row?.is_published)}</div>
+    <div class="admin-form-checks">${adminCheck("加入首页编辑精选","is_best",!!row?.is_best)}${adminCheck("发布到网站前台","is_published",row?!!row.is_published:true)}</div>
+    ${!row?'<p class="admin-inline-note">保存新增游戏时，会自动创建「新游上架｜游戏名称」全站公告。若游戏选择草稿，公告也会保持草稿；游戏发布后再发布公告。</p>':""}
     <div class="admin-form-actions"><button class="primary" type="submit">保存游戏资料</button><button class="admin-small-btn" type="button" id="adminCancelGameEditor">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p>
   </form></section>`;
   const close=adminMountEditorModal(formHost);
@@ -1584,24 +1753,35 @@ function adminGameEditor(gameId){
     try{
       const id=form.elements.id.value.trim(),name=form.elements.name.value.trim();
       if(!id||!name)throw new Error("请填写游戏 ID 和游戏名称。");
-      if(!/^[A-Za-z0-9_-]{2,60}$/.test(id))throw new Error("游戏 ID 仅允许字母、数字、下划线和连字符，长度2–60位。");
-      if(!row&&adminCache.games.some(item=>item.id===id))throw new Error("这个游戏 ID 已经存在。");
+      if(!/^[A-Za-z0-9_-]{2,60}$/.test(id))throw new Error("游戏 ID 格式不正确。");
+      if(!row&&adminCache.games.some(item=>item.id===id))throw new Error("自动分配的游戏 ID 已存在，请关闭表单并刷新游戏列表后重试。");
+      const status=form.querySelector('input[name="status"]:checked')?.value;
+      const region=form.querySelector('input[name="region"]:checked')?.value;
+      const platforms=[...form.querySelectorAll('input[name="platforms"]:checked')].map(input=>input.value);
+      const languages=[...form.querySelectorAll('input[name="language"]:checked')].map(input=>input.value);
+      if(!status||!region)throw new Error("请选择游戏状态和游戏地区。");
+      if(!platforms.length)throw new Error("请至少选择一个游戏平台。");
+      const statusLabel=ADMIN_GAME_STATUS_LABELS[status];
       let avatar=form.elements.avatar.value.trim();
       if(form.elements.coverFile.files[0])avatar=await adminUploadImage(form.elements.coverFile.files[0],`games/${id}`);
       if(avatar&&!contentImageUrl(avatar))throw new Error("封面地址必须是 images/ 下的项目图片路径或有效 HTTP(S) 地址。");
       const extras=adminJsonObject(form.elements.extra.value,"其他扩展资料");
       const structured=adminCollectStructuredGameContent(form);
-      const status=form.elements.status.value.trim(),statusLabel=form.elements.statusLabel.value.trim();
-      const platforms=form.elements.platforms.value.split(",").map(x=>x.trim()).filter(Boolean);
       const score=form.elements.score.value.trim();
-      const contentData={...extras,id,name,avatar,type:form.elements.type.value.trim(),score:score===""?null:Number(score),status,statusLabel,description:form.elements.description.value.trim(),region:form.elements.region.value.trim(),platforms,language:form.elements.language.value.trim(),registerUrl:form.elements.registerUrl.value.trim(),downloadUrl:form.elements.downloadUrl.value.trim(),shopUrl:form.elements.shopUrl.value.trim(),updatedAt:form.elements.updatedAt.value||dateKey(),isBest:form.elements.is_best.checked,versionSettings:structured.versionSettings,dailyBenefits:structured.dailyBenefits};
+      const contentData={...extras,id,name,avatar,type:form.elements.type.value.trim(),score:score===""?null:Number(score),status,statusLabel,description:form.elements.description.value.trim(),region,platforms,language:languages,registerUrl:form.elements.registerUrl.value.trim(),downloadUrl:form.elements.downloadUrl.value.trim(),shopUrl:form.elements.shopUrl.value.trim(),updatedAt:form.elements.updatedAt.value||dateKey(),isBest:form.elements.is_best.checked,versionSettings:structured.versionSettings,dailyBenefits:structured.dailyBenefits};
       if(structured.rechargePackages)contentData.rechargePackages=structured.rechargePackages;else delete contentData.rechargePackages;
       delete contentData.adminUrl;delete contentData.announcements;delete contentData.redeemCodes;delete contentData.__seed_sort_order;
       const payload={id,name,status,status_label:statusLabel,is_best:form.elements.is_best.checked,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData};
-      const result=row?await supabase.from("qy_games").update(payload).eq("id",row.id):await supabase.from("qy_games").insert(payload);
-      if(result.error)throw result.error;
+      if(row){
+        const result=await supabase.from("qy_games").update(payload).eq("id",row.id);
+        if(result.error)throw result.error;
+      }else{
+        const {data:created,error}=await supabase.rpc("qy_admin_create_game_with_launch_announcement",{p_game:payload});
+        if(error)throw error;
+        if(!created?.saved||created.game_id!==id)throw new Error("服务器未确认游戏和全站新游公告均已保存，请刷新列表核实后再重试。");
+      }
       close();
-      toast(row?"游戏资料已更新。":"游戏已新增。");await adminRefreshContent();await adminGamesPage();
+      toast(row?"游戏资料已更新。":"游戏已新增，全站新游上架公告已同步创建。");await adminRefreshContent();await adminGamesPage();
     }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;return}
     submit.disabled=false;
   });
@@ -2470,7 +2650,7 @@ function adminShopCategoryEditor(categoryId){
 }
 
 function adminPlayerRoleName(role){return role==="admin"?"管理员":"普通玩家"}
-function adminCommunityCategoryName(category){return ({bug:"论坛 Bug 反馈",suggestion:"论坛建议",game_bug:"游戏 Bug 反馈",game_suggestion:"游戏建议",discussion:"游戏讨论",guide:"攻略分享"})[category]||category||"综合讨论"}
+function adminCommunityCategoryName(category){return communityCategoryLabel(category)}
 function adminCommunityStatusName(status){return ({normal:"待处理",in_progress:"处理中",fixed:"已修复",adopted:"已采纳",not_adopted:"暂不采纳"})[status]||status||"未设置"}
 async function adminLoadPlayerCards(ids){
   const unique=[...new Set((ids||[]).filter(Boolean))];
@@ -2518,11 +2698,11 @@ async function adminCommunityLoadTab(tab){
   const host=$("#adminCommunityContent");if(!host)return;host.innerHTML='<div class="admin-crud-card">正在读取资料…</div>';
   try{
     if(tab==="posts"){
-      const {data:rows,error}=await supabase.from("community_posts").select("id,author_id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count").order("created_at",{ascending:false}).limit(300);if(error)throw error;
+      const {data:rows,error}=await supabase.from("community_posts").select("id,author_id,game_id,target_type,category,title,content,status,is_locked,created_at,view_count,like_count").order("created_at",{ascending:false}).limit(300);if(error)throw error;
       const players=await adminLoadPlayerCards((rows||[]).map(x=>x.author_id));
       const categories=[...new Set((rows||[]).map(x=>x.category).filter(Boolean))];
       host.innerHTML=`<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索帖子</span><input id="adminPostSearch" type="search" placeholder="标题、正文或玩家昵称"></label><select id="adminPostCategoryFilter" class="admin-toolbar-select"><option value="">全部分类</option>${categories.map(x=>`<option value="${safe(x)}">${safe(adminCommunityCategoryName(x))}</option>`).join("")}</select><select id="adminPostStatusFilter" class="admin-toolbar-select"><option value="">全部状态</option>${[["normal","待处理"],["in_progress","处理中"],["fixed","已修复"],["adopted","已采纳"],["not_adopted","暂不采纳"]].map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>帖子</th><th>作者</th><th>分类 / 状态</th><th>互动数据</th><th>发布时间</th><th>管理操作</th></tr></thead><tbody id="adminPostRows"></tbody></table></div><p class="admin-inline-note">当前载入最新 ${rows?.length||0} 条帖子；锁定会阻止继续评论和互动，删除会永久移除帖子及其关联内容。</p></div>`;
-      const tbody=$("#adminPostRows");const paint=()=>{const q=$("#adminPostSearch").value.trim().toLowerCase(),cat=$("#adminPostCategoryFilter").value,status=$("#adminPostStatusFilter").value;const filtered=(rows||[]).filter(r=>{const author=players.get(r.author_id)?.display_name||"";return (!q||`${r.title} ${r.content} ${author} ${r.author_id}`.toLowerCase().includes(q))&&(!cat||r.category===cat)&&(!status||r.status===status)});tbody.innerHTML=filtered.map(r=>{const author=players.get(r.author_id);return `<tr><td><div class="admin-primary-cell"><strong><a href="#community-post/${Number(r.id)}">${safe(r.title||"未命名帖子")}</a></strong><span>${safe(String(r.content||"").slice(0,120))}</span><small>#${Number(r.id)} · ${safe(r.game_id||"未关联游戏")}</small></div></td><td><a href="#player/${encodeURIComponent(r.author_id)}">${safe(author?.display_name||"青衣玩家")}</a></td><td>${safe(adminCommunityCategoryName(r.category))}<br><span class="admin-status-pill ${r.is_locked?"is-off":""}">${r.is_locked?"已锁定":safe(adminCommunityStatusName(r.status))}</span><select class="admin-inline-select" data-admin-post-status="${Number(r.id)}" aria-label="修改帖子处理状态">${[["normal","待处理"],["in_progress","处理中"],["fixed","已修复"],["adopted","已采纳"],["not_adopted","暂不采纳"]].map(([v,l])=>`<option value="${v}" ${r.status===v?"selected":""}>${l}</option>`).join("")}</select></td><td><small>浏览 ${Number(r.view_count)||0}</small><br><small>点赞 ${Number(r.like_count)||0}</small></td><td><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-post-lock="${Number(r.id)}" data-locked="${!!r.is_locked}">${r.is_locked?"解锁":"锁定"}</button><button type="button" class="admin-small-btn is-danger" data-admin-post-delete="${Number(r.id)}">删除</button></div></td></tr>`}).join("")||'<tr><td colspan="6" class="admin-table-empty">没有符合条件的帖子。</td></tr>'};
+      const tbody=$("#adminPostRows");const paint=()=>{const q=$("#adminPostSearch").value.trim().toLowerCase(),cat=$("#adminPostCategoryFilter").value,status=$("#adminPostStatusFilter").value;const filtered=(rows||[]).filter(r=>{const author=players.get(r.author_id)?.display_name||"";return (!q||`${r.title} ${r.content} ${author} ${r.author_id}`.toLowerCase().includes(q))&&(!cat||r.category===cat)&&(!status||r.status===status)});tbody.innerHTML=filtered.map(r=>{const author=players.get(r.author_id);return `<tr><td><div class="admin-primary-cell"><strong><a href="#community-post/${Number(r.id)}">${safe(r.title||"未命名帖子")}</a></strong><span>${safe(String(r.content||"").slice(0,120))}</span><small>#${Number(r.id)} · 投递至：${safe(communityPostTargetLabel(r))}</small></div></td><td><a href="#player/${encodeURIComponent(r.author_id)}">${safe(author?.display_name||"青衣玩家")}</a></td><td>${safe(adminCommunityCategoryName(r.category))}<br><span class="admin-status-pill ${r.is_locked?"is-off":""}">${r.is_locked?"已锁定":safe(adminCommunityStatusName(r.status))}</span><select class="admin-inline-select" data-admin-post-status="${Number(r.id)}" aria-label="修改帖子处理状态">${[["normal","待处理"],["in_progress","处理中"],["fixed","已修复"],["adopted","已采纳"],["not_adopted","暂不采纳"]].map(([v,l])=>`<option value="${v}" ${r.status===v?"selected":""}>${l}</option>`).join("")}</select></td><td><small>浏览 ${Number(r.view_count)||0}</small><br><small>点赞 ${Number(r.like_count)||0}</small></td><td><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-post-lock="${Number(r.id)}" data-locked="${!!r.is_locked}">${r.is_locked?"解锁":"锁定"}</button><button type="button" class="admin-small-btn is-danger" data-admin-post-delete="${Number(r.id)}">删除</button></div></td></tr>`}).join("")||'<tr><td colspan="6" class="admin-table-empty">没有符合条件的帖子。</td></tr>'};
       ["adminPostSearch","adminPostCategoryFilter","adminPostStatusFilter"].forEach(id=>$("#"+id).addEventListener(id==="adminPostSearch"?"input":"change",paint));paint();
       tbody.addEventListener("change",async event=>{const select=event.target.closest("[data-admin-post-status]");if(!select)return;const id=Number(select.dataset.adminPostStatus);select.disabled=true;try{const {error}=await supabase.rpc("qy_admin_set_community_post_status",{p_post_id:id,p_status:select.value});if(error)throw error;const row=(rows||[]).find(x=>Number(x.id)===id);if(row)row.status=select.value;toast("帖子处理状态已更新。");paint()}catch(error){toast(adminErrorText(error));const row=(rows||[]).find(x=>Number(x.id)===id);if(row)select.value=row.status}finally{select.disabled=false}});
       tbody.addEventListener("click",async event=>{const lock=event.target.closest("[data-admin-post-lock]"),del=event.target.closest("[data-admin-post-delete]");if(lock){const id=Number(lock.dataset.adminPostLock),next=lock.dataset.locked!=="true";if(!confirm(next?"确定锁定这篇帖子吗？玩家将无法继续评论和互动。":"确定解除这篇帖子的锁定吗？"))return;lock.disabled=true;try{const {error}=await supabase.rpc("qy_admin_set_post_lock",{p_post_id:id,p_is_locked:next});if(error)throw error;toast(next?"帖子已锁定。":"帖子已解锁。");await adminCommunityPage("posts")}catch(error){toast(adminErrorText(error));lock.disabled=false}}if(del){const id=Number(del.dataset.adminPostDelete);if(!confirm(`确定永久删除帖子 #${id} 吗？该操作会同时处理其关联评论和点赞，无法撤销。`))return;del.disabled=true;try{const {error}=await supabase.rpc("qy_admin_delete_community_post",{p_post_id:id});if(error)throw error;toast("帖子已删除，并记录管理日志。");await adminCommunityPage("posts")}catch(error){toast(adminErrorText(error));del.disabled=false}}});
@@ -2998,7 +3178,7 @@ async function communityPage(){
     ${canInteract?`<form id="communityPostForm" class="panel community-compose">
       <h3>发布新帖子</h3>
       <input id="communityTitle" maxlength="80" required placeholder="帖子标题">
-      <div class="community-compose-row"><select id="communityCategory"><option value="discussion">综合讨论</option><option value="guide">游戏攻略</option><option value="bug">问题反馈</option><option value="suggestion">功能建议</option><option value="news">游戏资讯</option></select></div>
+      <div class="community-compose-row community-compose-target-row"><label><span>帖子分类</span><select id="communityCategory"><option value="discussion">综合讨论</option><option value="bug">Bug 反馈</option><option value="suggestion">反馈建议</option></select></label><label><span>关联对象</span><select id="communityGameTarget"></select></label></div>
       <textarea id="communityContent" maxlength="10000" rows="5" required placeholder="分享你的想法或游戏经验…"></textarea>
       <div class="community-compose-foot"><span class="muted-note">请遵守社区规则，禁止灌水与刷互动。</span><button class="primary" type="submit">发布帖子</button></div>
       <p id="communityPostMessage" class="profile-message" role="status"></p>
@@ -3007,6 +3187,16 @@ async function communityPage(){
     <div id="communityFeed"><div class="profile-loading">正在加载社区内容…</div></div>
   </section>`;
   $("#communityLogin")?.addEventListener("click",openAuth);
+  const categorySelect=$("#communityCategory"),targetSelect=$("#communityGameTarget");
+  const refreshCommunityTargetOptions=()=>{
+    if(!categorySelect||!targetSelect)return;
+    const games=(data.games||[]).filter(game=>game.is_published!==false);
+    const gameOptions=games.map(game=>`<option value="game:${safe(game.id)}">${safe(game.name)}</option>`).join("");
+    if(categorySelect.value==="discussion")targetSelect.innerHTML='<option value="none">不指定游戏</option>'+gameOptions;
+    else targetSelect.innerHTML='<option value="site">青衣游戏网站</option>'+gameOptions;
+  };
+  categorySelect?.addEventListener("change",refreshCommunityTargetOptions);
+  refreshCommunityTargetOptions();
   $("#communityRefresh").onclick=communityPage;
   $("#followingFeedBtn")?.addEventListener("click",()=>loadCommunityFeed(true));
   $("#communityPostForm")?.addEventListener("submit",async e=>{
@@ -3015,8 +3205,14 @@ async function communityPage(){
     try{
       const title=$("#communityTitle").value.trim(),content=$("#communityContent").value.trim();
       if(!title||!content)throw new Error("请填写标题和正文。");
+      const category=$("#communityCategory").value,targetValue=$("#communityGameTarget").value;
+      if(!["bug","suggestion","discussion"].includes(category))throw new Error("请选择有效的帖子分类。");
+      const targetType=targetValue==="site"?"site":targetValue.startsWith("game:")?"game":"none";
+      if(category!=="discussion"&&targetType==="none")throw new Error("Bug 反馈和反馈建议必须选择青衣游戏网站或具体游戏。");
+      if(category==="discussion"&&targetType==="site")throw new Error("综合讨论只能关联具体游戏或选择不指定游戏。");
+      const gameId=targetType==="game"?targetValue.slice(5):null;
       const {error}=await supabase.from("community_posts").insert({
-        author_id:activeSession.user.id,title,content,category:$("#communityCategory").value,status:"normal"
+        author_id:activeSession.user.id,title,content,category,game_id:gameId,target_type:targetType,status:"normal"
       });
       if(error)throw error;
       toast("帖子发布成功");await communityPage();
@@ -3041,7 +3237,7 @@ async function loadCommunityFeed(followOnly=false){
       const b=$("#followingFeedBtn");if(b){b.textContent="关注动态";b.onclick=()=>loadCommunityFeed(true)}
     }
     let query=supabase.from("community_posts")
-      .select("id,author_id,game_id,category,title,content,status,is_locked,created_at,view_count,like_count")
+      .select("id,author_id,game_id,target_type,category,title,content,status,is_locked,created_at,view_count,like_count")
       .order("created_at",{ascending:false}).limit(100);
     if(followOnly){
       if(!followedIds.length){feed.innerHTML='<div class="panel empty">你还没有关注任何玩家。进入玩家主页关注感兴趣的玩家吧。</div>';return}
@@ -3069,7 +3265,7 @@ async function loadCommunityFeed(followOnly=false){
         <div class="community-post-meta"><span><a class="player-name-link" href="#player/${p.author_id}">${safe(author?.display_name||"青衣玩家")}</a>${author?.role==="admin"?' · 管理员':""}${cards.get(p.author_id)?.level?`<span class="mini-player-rank">Lv.${Number(cards.get(p.author_id).level)} ${safe(cards.get(p.author_id).level_title||"")}</span>`:""}${cards.get(p.author_id)?.featured_icon?`<span class="mini-featured-badge">${safe(cards.get(p.author_id).featured_icon)} ${safe(cards.get(p.author_id).featured_title)}</span>`:""}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${p.is_locked?'<span class="pill">已锁定</span>':""}</div>
         <a class="community-post-title" href="#community-post/${p.id}">${safe(p.title)}</a>
         <p>${safe((p.content||"").slice(0,220))}${(p.content||"").length>220?"…":""}</p>
-        <div class="community-post-meta"><span>${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[p.category]||p.category||"综合讨论"))}</span><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCounts.get(p.id)||0}</span><span>评论 ${commentCounts.get(p.id)||0}</span></div>
+        <div class="community-post-meta"><span>${safe(communityCategoryLabel(p.category))}</span><span class="community-post-target">投递至：${safe(communityPostTargetLabel(p))}</span><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCounts.get(p.id)||0}</span><span>评论 ${commentCounts.get(p.id)||0}</span></div>
         <div class="community-post-actions">
           ${activeSession&&!currentViewerIsBanned&&!p.is_locked?`<button class="ghost" data-post-like="${p.id}">${mine.has(p.id)?"取消点赞":"点赞"}</button>`:""}
           <a class="ghost" href="#community-post/${p.id}">查看讨论 →</a>
@@ -3138,7 +3334,7 @@ async function communityPostPage(postId){
     const locked=!!p.is_locked;
     app.innerHTML=`<button class="ghost" onclick="location.hash='community/forum'">← 返回社区</button>
       <article class="panel community-post-detail"><div class="community-post-meta"><span><a class="player-name-link" href="#player/${p.author_id}">${safe(author?.display_name||"青衣玩家")}</a>${postAuthorCard?.level?`<span class="mini-player-rank">Lv.${Number(postAuthorCard.level)} ${safe(postAuthorCard.level_title||"")}</span>`:""}${postAuthorCard?.featured_icon?`<span class="mini-featured-badge">${safe(postAuthorCard.featured_icon)} ${safe(postAuthorCard.featured_title)}</span>`:""}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${locked?'<span class="pill">已锁定</span>':""}</div>
-      <h1>${safe(p.title)}</h1><p class="community-post-category">${safe(({bug:"问题反馈",suggestion:"功能建议",discussion:"综合讨论",guide:"游戏攻略",news:"游戏资讯"}[p.category]||p.category||"综合讨论"))}</p><div class="community-post-content">${safe(p.content).replace(/\n/g,"<br>")}</div>
+      <h1>${safe(p.title)}</h1><p class="community-post-category">${safe(communityCategoryLabel(p.category))} · 投递至：${safe(communityPostTargetLabel(p))}</p><div class="community-post-content">${safe(p.content).replace(/\n/g,"<br>")}</div>
       <div class="community-post-actions"><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCount}</span>${canInteract&&!locked?`<button class="ghost" id="detailLike">${liked?"取消点赞":"点赞"}</button>`:""}${own&&!currentViewerIsBanned&&!locked?`<button class="ghost" id="detailEdit">编辑帖子</button>`:""}${own&&!currentViewerIsBanned?`<button class="ghost danger-text" id="detailDelete">删除帖子</button>`:""}</div></article>
       <section class="community-comments"><h2>评论（${comments?.length||0}）</h2>
       ${canInteract&&!locked?`<form id="commentForm" class="panel community-compose"><textarea id="commentContent" rows="3" maxlength="3000" required placeholder="写下你的评论…"></textarea><button class="primary" type="submit">发表评论</button><p id="commentMessage" class="profile-message"></p></form>`:currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，不能发表评论、回复、点赞或修改社区内容。</div>':locked?'<div class="panel empty">帖子已锁定，暂时不能继续评论或回复。</div>': '<div class="panel empty">登录后即可发表评论。</div>'}
@@ -3186,6 +3382,7 @@ function route(){
   else if(page==="player"&&id)publicPlayerPage(id);
   else if(page==="player-followers"&&id)playerFollowListPage(id,"followers");
   else if(page==="player-following"&&id)playerFollowListPage(id,"following");
+  else if(page==="messages"&&id==="group"&&subId)messagesPage(null,decodeURIComponent(subId));
   else if(page==="messages")messagesPage(id||null);
   else if(page==="checkin")checkinPage();
   else if(page==="games")gamesPage();

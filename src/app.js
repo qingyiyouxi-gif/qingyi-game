@@ -30,54 +30,68 @@ let notificationPreferencesUserId = null;
 let notificationPreferencesLoadPromise = null;
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+function announcementPublishedTimestamp(row){
+  const date=String(row?.date||"").trim(),time=String(row?.publish_time||row?.publishTime||"").trim();
+  if(/^\d{4}-\d{2}-\d{2}$/.test(date)){
+    const hhmm=/^\d{1,2}:\d{2}(?::\d{2})?$/.test(time)?time:"00:00";
+    const stamp=Date.parse(`${date}T${hhmm.length===5?hhmm+":00":hhmm}+08:00`);
+    if(Number.isFinite(stamp))return stamp;
+  }
+  const created=Date.parse(String(row?.created_at||row?.createdAt||""));
+  return Number.isFinite(created)?created:0;
+}
 function normalizeServerName(value){
   return String(value||"").trim().replace(/\s+/g,"").replace(/^第(?=\d+区)/,"").toLocaleLowerCase("zh-CN");
 }
 function parseAnnouncementPublishedAt(item){
-  const date=String(item?.date||"").trim(),time=String(item?.publishTime||"").trim();
-  if(!date)return 0;
-  const raw=`${date}T${/^\d{1,2}:\d{2}$/.test(time)?time:"00:00"}:00+08:00`;
-  const stamp=Date.parse(raw);
+  const stamp=announcementPublishedTimestamp(item);
   return Number.isFinite(stamp)?stamp:0;
 }
+function stripAnnouncementMarkup(value){
+  return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/[０-９]/g,char=>String.fromCharCode(char.charCodeAt(0)-0xFEE0)).replace(/\s+/g," ").trim();
+}
 function extractServerNameFromAnnouncement(item){
-  const structured=String(item?.serverName||item?.serverScheduleEntry?.server||"").trim();
+  const structured=String(item?.serverName||item?.serverScheduleEntry?.server||item?.server_schedule_entry?.server||"").trim();
   if(structured)return structured;
-  const title=String(item?.title||"").replace(/[０-９]/g,char=>String.fromCharCode(char.charCodeAt(0)-0xFEE0));
-  const content=String(item?.content||"").replace(/[０-９]/g,char=>String.fromCharCode(char.charCodeAt(0)-0xFEE0));
+  const title=stripAnnouncementMarkup(item?.title);
+  const content=stripAnnouncementMarkup(item?.content);
   const pattern=/(?:第\s*)?([0-9]{1,4}\s*区|[0-9]{1,4}\s*服|S\s*[0-9]{1,4}(?:区|服)?)/i;
   const match=title.match(pattern)||content.match(pattern);
   return match?match[1].replace(/\s+/g,"").toUpperCase():"";
 }
 function extractAnnouncementOpenAt(item){
-  const structured=item?.serverScheduleEntry?.opensAt||item?.serverOpenAt||item?.opensAt||item?.openAt;
+  const structured=item?.serverScheduleEntry?.opensAt||item?.server_schedule_entry?.opens_at||item?.serverOpenAt||item?.server_open_at||item?.opensAt||item?.openAt||item?.open_at;
   if(structured){
     const raw=String(structured).trim();
     const normalized=/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(raw)?`${raw.replace(" ","T")}${raw.length===16?":00":""}+08:00`:raw;
     const stamp=Date.parse(normalized);
     if(Number.isFinite(stamp))return {opensAt:normalized,time:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(stamp)).replace(", "," ")};
   }
-  const text=`${String(item?.title||"")}\n${String(item?.content||"")}`.replace(/[０-９]/g,char=>String.fromCharCode(char.charCodeAt(0)-0xFEE0));
+  const text=stripAnnouncementMarkup(`${item?.title||""}\n${item?.content||""}`);
   const patterns=[
-    /(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*(\d{1,2}):(\d{2})/,
-    /(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\s*(?:T|\s|，|,)*\s*(\d{1,2}):(\d{2})/,
-    /(?:于|开服时间|开放时间|开启时间|开服|开放)\s*[:：]?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2}):(\d{2})/,
-    /(\d{1,2})\s*月\s*(\d{1,2})\s*日[^\d]{0,20}(\d{1,2}):(\d{2})/
+    /(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)?\s*(?:上午|中午|下午|晚上)?\s*(\d{1,2})\s*[:：点时]\s*(\d{2})?/, 
+    /(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\s*(?:T|\s|，|,)*\s*(\d{1,2})[:：](\d{2})/,
+    /(?:于|将于|开服时间|开放时间|开启时间|开服|开放)\s*[:：]?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)\s*(上午|中午|下午|晚上)?\s*(\d{1,2})\s*[:：点时]\s*(\d{2})?/,
+    /(\d{1,2})\s*月\s*(\d{1,2})\s*(?:日|号)[^\d]{0,24}(上午|中午|下午|晚上)?\s*(\d{1,2})\s*[:：点时]\s*(\d{2})?/
   ];
   let parts=null;
   for(let i=0;i<patterns.length&&!parts;i++){
-    const match=text.match(patterns[i]);
-    if(!match)continue;
-    if(i<2)parts={year:Number(match[1]),month:Number(match[2]),day:Number(match[3]),hour:Number(match[4]),minute:Number(match[5])};
-    else parts={year:0,month:Number(match[1]),day:Number(match[2]),hour:Number(match[3]),minute:Number(match[4])};
+    const match=text.match(patterns[i]);if(!match)continue;
+    if(i<2)parts={year:Number(match[1]),month:Number(match[2]),day:Number(match[3]),hour:Number(match[4]),minute:Number(match[5]||0),period:""};
+    else parts={year:0,month:Number(match[1]),day:Number(match[2]),period:match[3]||"",hour:Number(match[4]),minute:Number(match[5]||0)};
   }
   if(!parts)return null;
-  if(!parts.year){const yearMatch=String(item?.date||"").match(/(20\d{2})/);parts.year=yearMatch?Number(yearMatch[1]):new Date().getFullYear();}
+  if(!parts.year){
+    const publicationDate=String(item?.date||"").match(/(20\d{2})[-/.年](\d{1,2})/);
+    parts.year=publicationDate?Number(publicationDate[1]):new Date().getFullYear();
+    if(publicationDate&&parts.month<Number(publicationDate[2])&&Number(publicationDate[2])-parts.month>6)parts.year+=1;
+  }
+  if(parts.period==="下午"||parts.period==="晚上")parts.hour=parts.hour%12+12;
+  if(parts.period==="中午"&&parts.hour<11)parts.hour+=12;
   const {year,month,day,hour,minute}=parts;
-  if(month<1||month>12||day<1||day>31||hour>23||minute>59)return null;
+  if(month<1||month>12||day<1||day>31||hour<0||hour>23||minute<0||minute>59)return null;
   const iso=`${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}T${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}:00+08:00`;
-  const stamp=Date.parse(iso);
-  if(!Number.isFinite(stamp))return null;
+  const stamp=Date.parse(iso);if(!Number.isFinite(stamp))return null;
   const check=new Date(stamp+8*60*60*1000);
   if(check.getUTCFullYear()!==year||check.getUTCMonth()+1!==month||check.getUTCDate()!==day||check.getUTCHours()!==hour||check.getUTCMinutes()!==minute)return null;
   return {opensAt:iso,time:`${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")} ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`};
@@ -85,8 +99,8 @@ function extractAnnouncementOpenAt(item){
 function getLatestGameServerSchedule(game){
   const candidates=(Array.isArray(game?.serverSchedule)?game.serverSchedule:[]).map((entry,index)=>({entry,source:0,publishedAt:0,index}));
   (Array.isArray(game?.announcements)?game.announcements:[]).forEach((item,index)=>{
-    const category=String(item?.category||"").trim();
-    if(!/(?:新区|新服)/.test(category))return;
+    const semanticText=`${item?.category||""} ${item?.title||""} ${item?.content||""}`;
+    if(!/(?:新区|新服|区服|开服|开放)/.test(semanticText))return;
     const server=extractServerNameFromAnnouncement(item);
     const opened=extractAnnouncementOpenAt(item);
     if(!server||!opened)return;
@@ -139,8 +153,8 @@ async function loadContentFromSupabase(fallback){
   if(!supabase)return fallback;
   try{
     const [gamesResult,announcementsResult,codesResult,settingsResult]=await Promise.all([
-      supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,created_at").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
-      supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}),
+      supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,created_at,published_at").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
+      supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,created_at").eq("is_published",true).order("sort_order",{ascending:true}),
       supabase.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,is_published,content_data").eq("is_published",true).order("published_at",{ascending:true}).order("id",{ascending:true}),
       supabase.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle()
     ]);
@@ -152,7 +166,7 @@ async function loadContentFromSupabase(fallback){
     const siteAnnouncements=[];
     rows.forEach(row=>{
       const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
-      const item={...original,category:row.category,title:row.title,date:row.date,publishTime:row.publish_time,content:row.content,pinned:!!row.pinned,bannerImages:Array.isArray(row.banner_images)?row.banner_images:[]};
+      const item={...original,category:row.category,title:row.title,date:row.date,publishTime:row.publish_time,createdAt:row.created_at||original.createdAt||"",content:row.content,pinned:!!row.pinned,bannerImages:Array.isArray(row.banner_images)?row.banner_images:[]};
       if(row.scope==="site")siteAnnouncements.push(item);
       else if(row.game_id){if(!byGame.has(row.game_id))byGame.set(row.game_id,[]);byGame.get(row.game_id).push({order:Number(row.sort_order)||0,item});}
     });
@@ -166,7 +180,7 @@ async function loadContentFromSupabase(fallback){
       const source=row.content_data&&typeof row.content_data==="object"?{...row.content_data}:{};
       // 游戏运营后台 URL 与账号密码只存放在管理员专用模板，不进入公开游戏资料。
       delete source.adminUrl;
-      return {...source,id:row.id,name:row.name,status:row.status,statusLabel:row.status_label,isBest:!!row.is_best,createdAt:row.created_at||source.createdAt||"",
+      return {...source,id:row.id,name:row.name,status:row.status,statusLabel:row.status_label,isBest:!!row.is_best,createdAt:row.created_at||source.createdAt||"",publishedAt:row.published_at||source.publishedAt||"",
         announcements:(byGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item),
         redeemCodes:(codesByGame.get(row.id)||[]).map(x=>x.item).sort(compareRedeemCodePublishOrder)};
     }));
@@ -197,7 +211,7 @@ function card(g){return `<article class="game-card" data-game="${safe(g.id)}"><d
 function section(title,sub,body,more=""){return `<section class="section"><div class="section-head"><div><h2>${title}</h2><p>${sub}</p></div>${more}</div>${body}</section>`}
 function localGameImage(g){return contentImageUrl(g?.avatar)}
 function gameAddedTimestamp(game){
-  const values=[game?.createdAt,game?.created_at,game?.newGameDate,game?.createdDate,game?.publishedAt];
+  const values=[game?.publishedAt,game?.published_at,game?.createdAt,game?.created_at,game?.newGameDate,game?.createdDate];
   for(const value of values){
     if(!value)continue;
     const stamp=Date.parse(String(value));
@@ -411,9 +425,10 @@ function home(){
   const grid=$("#homeGameGrid"),expandBtn=$("#homeHallExpand"),note=$("#homeFilterNote");
   const gameCard=g=>{
     const src=localGameImage(g),label=g.statusLabel||g.status||"遊戲";
+    const publishedAt=gameAddedTimestamp(g),age=Date.now()-publishedAt,isRecent=publishedAt>0&&age>=0&&age<=3*24*60*60*1000;
     return `<article class="home-game-card" data-game="${safe(g.id)}" tabindex="0" role="link" aria-label="查看${safe(g.name)}详情">
       ${src?`<img class="home-game-icon cover" src="${src}" alt="${safe(g.name)}" loading="lazy" data-fallback="${safe((g.name||"青")[0])}">`:`<div class="home-game-icon cover cover-fallback">${safe((g.name||"青")[0])}</div>`}
-      <div class="home-game-copy"><div class="home-game-title-row"><h3>${safe(g.name)}</h3>${g.newGameDate?'<span class="home-new-badge">新</span>':""}</div><p>${safe(g.description||"暂无游戏简介")}</p><span class="home-game-status">${safe(label)}</span></div>
+      <div class="home-game-copy"><div class="home-game-title-row"><h3>${safe(g.name)}</h3>${isRecent?'<span class="home-new-badge">新</span>':""}</div><p>${safe(g.description||"暂无游戏简介")}</p><span class="home-game-status">${safe(label)}</span></div>
     </article>`;
   };
   const filteredGames=()=>games.filter(g=>activeFilter==="all"||statusGroup(g)===activeFilter);
@@ -2276,21 +2291,23 @@ async function adminDeleteGame(id){
 }
 async function adminLoadAnnouncements(){
   const [{data:rows,error},{data:games, error:gameError}]=await Promise.all([
-    supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,updated_at").order("date",{ascending:false}).order("sort_order",{ascending:true}),
+    supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,created_at,updated_at"),
     supabase.from("qy_games").select("id,name,sort_order").order("sort_order",{ascending:true}).order("id",{ascending:true})
   ]);
-  if(error)throw error;if(gameError)throw gameError;adminCache.announcements=rows||[];adminCache.games=sortGameRows(games||adminCache.games);return rows||[];
+  if(error)throw error;if(gameError)throw gameError;
+  adminCache.announcements=(rows||[]).sort((a,b)=>announcementPublishedTimestamp(b)-announcementPublishedTimestamp(a)||String(b.created_at||"").localeCompare(String(a.created_at||"")));
+  adminCache.games=sortGameRows(games||adminCache.games);return adminCache.announcements;
 }
 function adminAnnouncementLabel(row){return row.scope==="site"?(isNewGameAnnouncement(row) ? "新游上架" : "青衣游戏网站公告"):(row.category||"游戏公告")}
 async function adminAnnouncementsPage(){
-  app.innerHTML=`<section class="admin-shell">${adminPageHeader("公告管理","管理青衣游戏网站公告及各款游戏专属公告。新游上架公告会进入全站公告列表。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索公告</span><input id="adminAnnouncementSearch" type="search" placeholder="输入公告标题或分类"></label><select id="adminAnnouncementScope" class="admin-toolbar-select"><option value="all">全部公告</option><option value="site">全站公告</option><option value="game">游戏公告</option></select><button class="primary" id="adminNewAnnouncement" type="button">＋ 发布公告</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>公告</th><th>归属</th><th>发布时间</th><th>状态</th><th>操作</th></tr></thead><tbody id="adminAnnouncementRows"><tr><td colspan="5">正在读取公告…</td></tr></tbody></table></div></div><div class="admin-crud-form-host" id="adminAnnouncementFormHost"></div></section>`;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("公告管理","管理青衣游戏网站公告及各款游戏专属公告。新游上架公告会进入全站公告列表。列表按发布时间从新到旧排列。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索公告</span><input id="adminAnnouncementSearch" type="search" placeholder="输入公告标题或分类"></label><select id="adminAnnouncementScope" class="admin-toolbar-select"><option value="all">全部公告</option><option value="site">全站公告</option><option value="game">游戏公告</option></select><select id="adminAnnouncementGameFilter" class="admin-toolbar-select"><option value="">全部游戏公告</option>${adminCache.games.map(game=>`<option value="${safe(game.id)}">${safe(game.name)}</option>`).join("")}</select><button class="primary" id="adminNewAnnouncement" type="button">＋ 发布公告</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>公告</th><th>归属</th><th>发布时间</th><th>状态</th><th>操作</th></tr></thead><tbody id="adminAnnouncementRows"><tr><td colspan="5">正在读取公告…</td></tr></tbody></table></div></div><div class="admin-crud-form-host" id="adminAnnouncementFormHost"></div></section>`;
   try{
     const rows=await adminLoadAnnouncements(),tbody=$("#adminAnnouncementRows");
     const gameNames=new Map(adminCache.games.map(g=>[g.id,g.name]));
-    const paint=()=>{const q=$("#adminAnnouncementSearch").value.trim().toLowerCase(),scope=$("#adminAnnouncementScope").value;const filtered=rows.filter(row=>(scope==="all"||row.scope===scope)&&`${row.title} ${row.category} ${row.source_key}`.toLowerCase().includes(q));
+    const paint=()=>{const q=$("#adminAnnouncementSearch").value.trim().toLowerCase(),scope=$("#adminAnnouncementScope").value,gameId=$("#adminAnnouncementGameFilter").value;const filtered=rows.filter(row=>(scope==="all"||row.scope===scope)&&(!gameId||(row.scope==="game"&&String(row.game_id)===gameId))&&`${row.title} ${row.category} ${row.source_key}`.toLowerCase().includes(q));
       tbody.innerHTML=filtered.map(row=>`<tr><td><div class="admin-primary-cell"><strong>${safe(row.title)}</strong><small>${safe(adminAnnouncementLabel(row))}${row.pinned?" · 置顶":""}</small></div></td><td>${row.scope==="site"?"全站公告":safe(gameNames.get(row.game_id)||row.game_id||"游戏公告")}</td><td>${safe(row.date||"")}${row.publish_time?` ${safe(row.publish_time)}`:""}</td><td><span class="admin-status-pill ${row.is_published?"is-live":"is-off"}">${row.is_published?"已发布":"草稿"}</span></td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-edit-announcement="${safe(row.source_key)}">编辑</button><button type="button" class="admin-small-btn" data-admin-toggle-announcement="${safe(row.source_key)}">${row.is_published?"撤下":"发布"}</button><button type="button" class="admin-small-btn" data-admin-pin-announcement="${safe(row.source_key)}">${row.pinned?"取消置顶":"置顶"}</button><button type="button" class="admin-small-btn is-danger" data-admin-delete-announcement="${safe(row.source_key)}">删除</button></div></td></tr>`).join("")||'<tr><td colspan="5" class="admin-table-empty">没有找到公告。</td></tr>';
     };
-    paint();$("#adminAnnouncementSearch")?.addEventListener("input",paint);$("#adminAnnouncementScope")?.addEventListener("change",paint);
+    paint();$("#adminAnnouncementSearch")?.addEventListener("input",paint);$("#adminAnnouncementScope")?.addEventListener("change",paint);$("#adminAnnouncementGameFilter")?.addEventListener("change",paint);
     $("#adminNewAnnouncement")?.addEventListener("click",()=>adminAnnouncementEditor(null));
     tbody.addEventListener("click",event=>{
       const edit=event.target.closest("[data-admin-edit-announcement]"),toggle=event.target.closest("[data-admin-toggle-announcement]"),pin=event.target.closest("[data-admin-pin-announcement]"),remove=event.target.closest("[data-admin-delete-announcement]");
@@ -3173,21 +3190,21 @@ async function adminLoadPlayerCards(ids){
 }
 async function adminPlayersPage(){
   let offset=0,search="",rows=[];
-  app.innerHTML=`<section class="admin-shell">${adminPageHeader("玩家管理","搜索玩家账号，查看成长资料，并管理网站角色与封禁状态。封禁为平台互动限制，不会删除玩家账号及历史数据。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索玩家</span><input id="adminPlayerSearch" type="search" placeholder="昵称、邮箱或玩家 UID"></label><button class="primary" id="adminPlayerSearchBtn" type="button">搜索</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>玩家</th><th>角色 / 状态</th><th>成长资料</th><th>社区数据</th><th>注册时间</th><th>管理操作</th></tr></thead><tbody id="adminPlayerRows"><tr><td colspan="6">正在读取玩家资料…</td></tr></tbody></table></div><div class="admin-pagination"><button class="admin-small-btn" id="adminPlayersPrev" type="button" disabled>上一页</button><span id="adminPlayersPageLabel">第 1 页</span><button class="admin-small-btn" id="adminPlayersNext" type="button" disabled>下一页</button></div></div><p class="admin-inline-note">安全说明：不能封禁其他管理员或当前管理员本人；不能修改自己的管理员角色。授予管理员权限属于敏感操作，需要二次确认。</p></section>`;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("玩家管理","搜索玩家账号，查看成长资料，并管理网站角色与封禁状态。封禁为平台互动限制，不会删除玩家账号及历史数据。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索玩家</span><input id="adminPlayerSearch" type="search" placeholder="昵称、邮箱或玩家 UID"></label><button class="primary" id="adminPlayerSearchBtn" type="button">搜索</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>玩家</th><th>角色 / 状态</th><th>成长资料</th><th>社区数据</th><th>注册时间</th><th>最后登录</th><th>管理操作</th></tr></thead><tbody id="adminPlayerRows"><tr><td colspan="7">正在读取玩家资料…</td></tr></tbody></table></div><div class="admin-pagination"><button class="admin-small-btn" id="adminPlayersPrev" type="button" disabled>上一页</button><span id="adminPlayersPageLabel">第 1 页</span><button class="admin-small-btn" id="adminPlayersNext" type="button" disabled>下一页</button></div></div><p class="admin-inline-note">安全说明：不能封禁其他管理员或当前管理员本人；不能修改自己的管理员角色。授予管理员权限属于敏感操作，需要二次确认。</p></section>`;
   const body=$("#adminPlayerRows"),prev=$("#adminPlayersPrev"),next=$("#adminPlayersNext"),pageLabel=$("#adminPlayersPageLabel");
   const load=async()=>{
-    body.innerHTML='<tr><td colspan="6">正在读取玩家资料…</td></tr>';
+    body.innerHTML='<tr><td colspan="7">正在读取玩家资料…</td></tr>';
     try{
-      const {data,error}=await supabase.rpc("qy_admin_list_players",{p_search:search,p_limit:50,p_offset:offset});
+      const {data,error}=await supabase.rpc("qy_admin_list_players_with_last_login",{p_search:search,p_limit:50,p_offset:offset});
       if(error)throw error;rows=Array.isArray(data)?data:[];
       body.innerHTML=rows.map(player=>{
         const isSelf=player.user_id===activeSession?.user?.id;
         const banned=!!player.is_banned,admin=player.role==="admin";
-        return `<tr><td><div class="admin-player-cell"><span class="admin-player-avatar">${player.avatar_url?`<img src="${safe(player.avatar_url)}" alt="" loading="lazy">`:`${safe((player.display_name||"玩").slice(0,1))}`}</span><span><strong>${safe(player.display_name||"青衣玩家")}</strong><small>${safe(player.email||"无邮箱资料")}</small><small class="admin-uuid">${safe(player.user_id)}</small><a href="#player/${encodeURIComponent(player.user_id)}">查看公开主页 →</a></span></div></td><td><span class="admin-status-pill ${admin?"is-featured":""}">${admin?"管理员":"普通玩家"}</span><br><span class="admin-status-pill ${banned?"is-off":""}">${banned?"已封禁":"正常"}</span></td><td><strong>Lv.${Number(player.level)||1}</strong><small class="admin-cell-sub">经验 ${Number(player.experience)||0}</small><small class="admin-cell-sub">积分 ${Number(player.points)||0}</small></td><td><small>帖子 ${Number(player.post_count)||0}</small><br><small>测评 ${Number(player.review_count)||0}</small></td><td><small>${player.created_at?safe(new Date(player.created_at).toLocaleDateString("zh-CN")):"—"}</small></td><td><div class="admin-row-actions admin-player-actions">${!isSelf?`<button class="admin-small-btn ${banned?"":"is-danger"}" type="button" data-admin-player-ban="${safe(player.user_id)}" data-banned="${banned}">${banned?"解除封禁":"封禁玩家"}</button><button class="admin-small-btn" type="button" data-admin-player-role="${safe(player.user_id)}" data-role="${admin?"admin":"user"}">${admin?"降为普通玩家":"设为管理员"}</button>`:'<span class="admin-inline-muted">当前登录账号</span>'}</div></td></tr>`;
-      }).join("")||'<tr><td colspan="6" class="admin-table-empty">没有找到符合条件的玩家。</td></tr>';
+        return `<tr><td><div class="admin-player-cell"><span class="admin-player-avatar">${player.avatar_url?`<img src="${safe(player.avatar_url)}" alt="" loading="lazy">`:`${safe((player.display_name||"玩").slice(0,1))}`}</span><span><strong>${safe(player.display_name||"青衣玩家")}</strong><small>${safe(player.email||"无邮箱资料")}</small><small class="admin-uuid">${safe(player.user_id)}</small><a href="#player/${encodeURIComponent(player.user_id)}">查看公开主页 →</a></span></div></td><td><span class="admin-status-pill ${admin?"is-featured":""}">${admin?"管理员":"普通玩家"}</span><br><span class="admin-status-pill ${banned?"is-off":""}">${banned?"已封禁":"正常"}</span></td><td><strong>Lv.${Number(player.level)||1}</strong><small class="admin-cell-sub">经验 ${Number(player.experience)||0}</small><small class="admin-cell-sub">积分 ${Number(player.points)||0}</small></td><td><small>帖子 ${Number(player.post_count)||0}</small><br><small>测评 ${Number(player.review_count)||0}</small></td><td><small>${player.created_at?safe(new Date(player.created_at).toLocaleDateString("zh-CN")):"—"}</small></td><td><small>${player.last_sign_in_at?safe(new Date(player.last_sign_in_at).toLocaleString("zh-CN",{timeZone:"Asia/Kuala_Lumpur"})):"尚无登录记录"}</small></td><td><div class="admin-row-actions admin-player-actions">${!isSelf?`<button class="admin-small-btn ${banned?"":"is-danger"}" type="button" data-admin-player-ban="${safe(player.user_id)}" data-banned="${banned}">${banned?"解除封禁":"封禁玩家"}</button><button class="admin-small-btn" type="button" data-admin-player-role="${safe(player.user_id)}" data-role="${admin?"admin":"user"}">${admin?"降为普通玩家":"设为管理员"}</button>`:'<span class="admin-inline-muted">当前登录账号</span>'}</div></td></tr>`;
+      }).join("")||'<tr><td colspan="7" class="admin-table-empty">没有找到符合条件的玩家。</td></tr>';
       pageLabel.textContent=`第 ${Math.floor(offset/50)+1} 页 · 本页 ${rows.length} 位玩家`;
       prev.disabled=offset===0;next.disabled=rows.length<50;
-    }catch(error){body.innerHTML=`<tr><td colspan="6" class="admin-table-error">${safe(adminErrorText(error))}</td></tr>`;prev.disabled=true;next.disabled=true;}
+    }catch(error){body.innerHTML=`<tr><td colspan="7" class="admin-table-error">${safe(adminErrorText(error))}</td></tr>`;prev.disabled=true;next.disabled=true;}
   };
   const runSearch=()=>{search=$("#adminPlayerSearch").value.trim();offset=0;load()};
   $("#adminPlayerSearchBtn").onclick=runSearch;$("#adminPlayerSearch").addEventListener("keydown",event=>{if(event.key==="Enter")runSearch()});
@@ -3307,7 +3324,7 @@ async function adminStatsPage(days=30){
       <section class="admin-analytics-panel admin-analytics-footnote"><strong>统计口径说明</strong><p>活跃玩家：统计期内至少发布帖子、评论、点赞、签到、提交测评、关注玩家或发送私信一次的未封禁普通玩家。积分流通余额与经验余额为当前玩家账户合计。帖子累计浏览量来自 community_posts.view_count。</p><p>目前没有独立的游戏详情页浏览量历史记录，因此不会显示“游戏详情浏览量”或以帖子浏览量冒充游戏浏览量。游戏参与度只反映社区帖子和测评互动。</p><p>历史数据从原表已有 created_at / checkin_date 记录汇总；部署 5D 前没有被采集的历史行为不会被补造。</p></section></section>`;
     $("#adminAnalyticsRange")?.addEventListener("change",event=>adminStatsPage(Number(event.target.value)));
   }catch(error){
-    app.innerHTML=`<section class="admin-shell">${adminPageHeader("数据统计与分析","读取管理员统计 RPC。") }<div class="admin-notice"><strong>统计数据暂时无法读取</strong><p>${safe(adminErrorText(error))}</p><p>请确认已执行 202611300024_qy_admin_analytics.sql，并使用管理员账号访问。</p><button class="admin-small-btn" id="adminStatsRetry" type="button">重试</button></div></section>`;
+    app.innerHTML=`<section class="admin-shell">${adminPageHeader("数据统计与分析","读取管理员统计 RPC。") }<div class="admin-notice"><strong>统计数据暂时无法读取</strong><p>${safe(adminErrorText(error))}</p><p>请确认已执行新增迁移 202611300044_qy_admin_analytics_runtime_fix.sql，并使用管理员账号访问。</p><button class="admin-small-btn" id="adminStatsRetry" type="button">重试</button></div></section>`;
     $("#adminStatsRetry")?.addEventListener("click",()=>adminStatsPage(range));
   }
 }

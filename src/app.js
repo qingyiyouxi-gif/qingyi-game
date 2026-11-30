@@ -30,11 +30,21 @@ let notificationPreferencesUserId = null;
 let notificationPreferencesLoadPromise = null;
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+function compareGameRows(a,b){
+  const aOrder=Number(a?.sort_order),bOrder=Number(b?.sort_order);
+  const orderDiff=(Number.isFinite(aOrder)?aOrder:0)-(Number.isFinite(bOrder)?bOrder:0);
+  if(orderDiff)return orderDiff;
+  const aId=String(a?.id||""),bId=String(b?.id||"");
+  const aMatch=aId.match(/^games(\d+)$/i),bMatch=bId.match(/^games(\d+)$/i);
+  if(aMatch&&bMatch)return Number(aMatch[1])-Number(bMatch[1]);
+  return aId.localeCompare(bId,"en",{numeric:true,sensitivity:"base"})||String(a?.name||"").localeCompare(String(b?.name||""),"zh-CN");
+}
+function sortGameRows(rows){return [...(Array.isArray(rows)?rows:[])].sort(compareGameRows)}
 async function loadContentFromSupabase(fallback){
   if(!supabase)return fallback;
   try{
     const [gamesResult,announcementsResult,codesResult,settingsResult]=await Promise.all([
-      supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}),
+      supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
       supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}),
       supabase.from("qy_redeem_codes").select("game_id,code,reward,expires_at,source,sort_order,is_published,content_data").eq("is_published",true).order("sort_order",{ascending:true}),
       supabase.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle()
@@ -57,14 +67,14 @@ async function loadContentFromSupabase(fallback){
       const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
       codesByGame.get(row.game_id).push({order:Number(row.sort_order)||0,item:{...original,code:row.code,reward:row.reward,expiresAt:row.expires_at,source:row.source}});
     });
-    const games=gamesResult.data.map(row=>{
+    const games=sortGameRows(gamesResult.data.map(row=>{
       const source=row.content_data&&typeof row.content_data==="object"?{...row.content_data}:{};
       // 游戏运营后台 URL 与账号密码只存放在管理员专用模板，不进入公开游戏资料。
       delete source.adminUrl;
       return {...source,id:row.id,name:row.name,status:row.status,statusLabel:row.status_label,isBest:!!row.is_best,
         announcements:(byGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item),
         redeemCodes:(codesByGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item)};
-    });
+    }));
     const settings=settingsResult.data?.value&&typeof settingsResult.data.value==="object"?settingsResult.data.value:{};
     contentDataSource="supabase";
     return {...fallback,...settings,games,announcements:siteAnnouncements};
@@ -1368,6 +1378,10 @@ function adminNextGameId(){
   const max=(adminCache.games||[]).reduce((highest,row)=>{const match=String(row.id||"").match(/^games(\d+)$/i);return match?Math.max(highest,Number(match[1])||0):highest;},0);
   return `games${String(max+1).padStart(2,"0")}`;
 }
+function adminNextGameSortOrder(){
+  const values=(adminCache.games||[]).map(row=>Number(row.sort_order)).filter(Number.isFinite);
+  return (values.length?Math.max(...values):-1)+1;
+}
 const ADMIN_GAME_STATUS_OPTIONS=[
   {value:"beta",label:"内测中",hint:"代码 beta"},
   {value:"public",label:"已公测",hint:"代码 public"},
@@ -1440,7 +1454,7 @@ function adminPageHeader(title,description){
   return `<a class="admin-back admin-back-fixed" href="#admin" aria-label="返回青衣网站管理总览">← 管理总览</a><header class="admin-header"><div><span class="admin-eyebrow">QINGYI CONTROL CENTER · CONTENT MANAGEMENT</span><h1>${safe(title)}</h1><p>${safe(description)}</p></div><div class="admin-header-actions"><span class="admin-secure-pill">管理员权限已验证</span></div></header>`;
 }
 function adminSetMessage(form,message,isError=false){const el=form?.querySelector("[data-admin-form-message]");if(el){el.textContent=message;el.classList.toggle("is-error",isError);el.classList.toggle("is-success",!isError&&!!message)}}
-function adminMountEditorModal(host){
+function adminMountEditorModal(host,dialogVariant=""){
   const card=host?.firstElementChild;
   if(!card)return ()=>{};
   const returnFocus=document.activeElement;
@@ -1448,7 +1462,7 @@ function adminMountEditorModal(host){
   backdrop.className="admin-modal-backdrop";
   backdrop.setAttribute("data-admin-editor-backdrop","");
   const dialog=document.createElement("div");
-  dialog.className="admin-modal-dialog";
+  dialog.className=`admin-modal-dialog${dialogVariant?` ${dialogVariant}`:""}`;
   dialog.setAttribute("role","dialog");
   dialog.setAttribute("aria-modal","true");
   const heading=card.querySelector("h2");
@@ -1486,8 +1500,8 @@ function adminErrorText(error){
   return message;
 }
 async function adminLoadGames(){
-  const {data:rows,error}=await supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,updated_at").order("sort_order",{ascending:true}).order("name",{ascending:true});
-  if(error)throw error;adminCache.games=rows||[];return adminCache.games;
+  const {data:rows,error}=await supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,updated_at").order("sort_order",{ascending:true}).order("id",{ascending:true});
+  if(error)throw error;adminCache.games=sortGameRows(rows||[]);return adminCache.games;
 }
 async function adminGamesPage(){
   app.innerHTML=`<section class="admin-shell">${adminPageHeader("游戏管理","新增、编辑和维护游戏资料。各游戏运营后台地址及账号密码已集中到独立的运营后台模板中。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索游戏</span><input id="adminGameSearch" type="search" placeholder="输入游戏名称或 ID"></label><button class="primary" id="adminNewGame" type="button">＋ 新增游戏</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>游戏</th><th>状态</th><th>精选</th><th>发布</th><th>排序</th><th>操作</th></tr></thead><tbody id="adminGameRows"><tr><td colspan="6">正在读取游戏资料…</td></tr></tbody></table></div></div><div class="admin-crud-form-host" id="adminGameFormHost"></div></section>`;
@@ -1734,7 +1748,7 @@ function adminGameEditor(gameId){
   const selectedPlatforms=adminNormalizeGamePlatforms(original.platforms);
   const selectedLanguages=row?adminNormalizeGameLanguages(original.language):["中文"];
   formHost.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑游戏资料":"新增游戏"}</h2><p>常用资料使用选项卡维护；版本设定、玩家礼包和冠名规则继续使用结构化表单。新增游戏会自动生成游戏 ID，并同步创建一条全站「新游上架」公告。</p></div><button type="button" class="admin-small-btn" id="adminCloseGameEditor">关闭</button></div><form id="adminGameForm" class="admin-data-form">
-    <div class="admin-form-grid">${adminHtmlField("游戏 ID（系统自动分配，创建后不可修改）","id",row?.id||adminNextGameId(),"text",'readonly required')}${adminHtmlField("游戏名称","name",row?.name||"","text",'required maxlength="100"')}${adminHtmlField("游戏类型","type",original.type||"","text",'maxlength="100"')}${adminChoiceField("游戏状态（代码与显示名称自动对应）","status",ADMIN_GAME_STATUS_OPTIONS,selectedStatus,false,true)}${adminHtmlField("游戏评分","score",original.score??"","number",'min="0" max="10" step="0.1"')}${adminChoiceField("游戏地区","region",[{value:"中国",label:"中国"},{value:"全世界",label:"全世界"}],selectedRegion||"中国",false,true)}${adminChoiceField("游戏平台（可多选）","platforms",[{value:"Android",label:"Android"},{value:"iOS",label:"iOS"},{value:"PC",label:"PC"},{value:"H5",label:"H5"}],selectedPlatforms,true)}${adminChoiceField("支持语言（可多选）","language",[{value:"中文",label:"中文"},{value:"英文",label:"英文"}],selectedLanguages,true)}${adminHtmlField("封面图片地址","avatar",original.avatar||"","text",'placeholder="images/cover.jpg 或 https://…"')}${adminHtmlField("注册链接","registerUrl",original.registerUrl||"","url")}${adminHtmlField("下载链接","downloadUrl",original.downloadUrl||"","url")}${adminHtmlField("商城链接","shopUrl",original.shopUrl||"","url")}${adminHtmlField("更新时间","updatedAt",original.updatedAt||dateKey(),"date")}${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}</div>
+    <div class="admin-form-grid">${adminHtmlField("游戏 ID（系统自动分配，创建后不可修改）","id",row?.id||adminNextGameId(),"text",'readonly required')}${adminHtmlField("游戏名称","name",row?.name||"","text",'required maxlength="100"')}${adminHtmlField("游戏类型","type",original.type||"","text",'maxlength="100"')}${adminChoiceField("游戏状态（代码与显示名称自动对应）","status",ADMIN_GAME_STATUS_OPTIONS,selectedStatus,false,true)}${adminHtmlField("游戏评分","score",original.score??"","number",'min="0" max="10" step="0.1"')}${adminChoiceField("游戏地区","region",[{value:"中国",label:"中国"},{value:"全世界",label:"全世界"}],selectedRegion||"中国",false,true)}${adminChoiceField("游戏平台（可多选）","platforms",[{value:"Android",label:"Android"},{value:"iOS",label:"iOS"},{value:"PC",label:"PC"},{value:"H5",label:"H5"}],selectedPlatforms,true)}${adminChoiceField("支持语言（可多选）","language",[{value:"中文",label:"中文"},{value:"英文",label:"英文"}],selectedLanguages,true)}${adminHtmlField("封面图片地址","avatar",original.avatar||"","text",'placeholder="images/cover.jpg 或 https://…"')}${adminHtmlField("注册链接","registerUrl",original.registerUrl||"","url")}${adminHtmlField("下载链接","downloadUrl",original.downloadUrl||"","url")}${adminHtmlField("商城链接","shopUrl",original.shopUrl||"","url")}${adminHtmlField("更新时间","updatedAt",original.updatedAt||dateKey(),"date")}${adminHtmlField("排序值（新增时自动排在现有游戏末尾）","sort_order",row?.sort_order??adminNextGameSortOrder(),"number",'step="1"')}</div>
     <p class="admin-inline-note">游戏状态代码自动对应：内测中 beta、已公测 public、准备中 preparing、已停服 stopped。地区仅支持中国 / 全世界；平台和语言支持多选。旧资料已自动归类到最接近的选项。</p>
     <label class="admin-form-field admin-file-field"><span>上传游戏封面（JPG / PNG / WEBP / GIF，最大 10 MB）</span><input name="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
     ${adminHtmlTextarea("一句话简介","description",original.description||"",'rows="2" maxlength="240"')}
@@ -1811,9 +1825,9 @@ async function adminDeleteGame(id){
 async function adminLoadAnnouncements(){
   const [{data:rows,error},{data:games, error:gameError}]=await Promise.all([
     supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,updated_at").order("date",{ascending:false}).order("sort_order",{ascending:true}),
-    supabase.from("qy_games").select("id,name").order("sort_order",{ascending:true})
+    supabase.from("qy_games").select("id,name,sort_order").order("sort_order",{ascending:true}).order("id",{ascending:true})
   ]);
-  if(error)throw error;if(gameError)throw gameError;adminCache.announcements=rows||[];adminCache.games=games||adminCache.games;return rows||[];
+  if(error)throw error;if(gameError)throw gameError;adminCache.announcements=rows||[];adminCache.games=sortGameRows(games||adminCache.games);return rows||[];
 }
 function adminAnnouncementLabel(row){return row.scope==="site"?(isNewGameAnnouncement(row) ? "新游上架" : "青衣游戏网站公告"):(row.category||"游戏公告")}
 async function adminAnnouncementsPage(){
@@ -1892,8 +1906,8 @@ async function adminDeleteAnnouncement(key){const row=adminCache.announcements.f
 async function adminLoadCodes(){
   const [{data:rows,error},{data:games,error:gameError}]=await Promise.all([
     supabase.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,is_published,content_data,updated_at").order("game_id",{ascending:true}).order("sort_order",{ascending:true}),
-    supabase.from("qy_games").select("id,name").order("sort_order",{ascending:true})
-  ]);if(error)throw error;if(gameError)throw gameError;adminCache.codes=rows||[];adminCache.games=games||adminCache.games;return rows||[];
+    supabase.from("qy_games").select("id,name,sort_order").order("sort_order",{ascending:true}).order("id",{ascending:true})
+  ]);if(error)throw error;if(gameError)throw gameError;adminCache.codes=rows||[];adminCache.games=sortGameRows(games||adminCache.games);return rows||[];
 }
 async function adminCodesPage(){
   app.innerHTML=`<section class="admin-shell">${adminPageHeader("兑换码管理","按游戏维护兑换码、奖励、来源及有效期。新增并发布兑换码时，会自动在对应游戏详情页创建“新增兑换码”公告。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索兑换码</span><input id="adminCodeSearch" type="search" placeholder="兑换码、奖励或游戏名称"></label><select id="adminCodeGameFilter" class="admin-toolbar-select"><option value="">全部游戏</option></select><button class="primary" id="adminNewCode" type="button">＋ 新增兑换码</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>兑换码</th><th>所属游戏</th><th>奖励 / 来源</th><th>有效期</th><th>状态</th><th>操作</th></tr></thead><tbody id="adminCodeRows"><tr><td colspan="6">正在读取兑换码…</td></tr></tbody></table></div></div><div class="admin-crud-form-host" id="adminCodeFormHost"></div></section>`;
@@ -1927,17 +1941,19 @@ function adminCodeEditor(codeId){
     <p class="admin-inline-note">选择“至内测结束”会在游戏兑换码和自动公告中显示“有效期至内测结束”；选择“永久有效”或“暂未注明”时不会生成截止时间。</p>
     ${adminHtmlTextarea("奖励内容","reward",row?.reward||"",'rows="6"')}${adminHtmlTextarea("其他兑换码资料 JSON","extra",JSON.stringify(extra,null,2),'rows="4" spellcheck="false"')}
     <div class="admin-form-checks">${adminCheck("发布到游戏详情页","is_published",row?!!row.is_published:true)}</div><div class="admin-form-actions"><button class="primary" type="submit">保存兑换码</button><button class="admin-small-btn" type="button" id="adminCancelCodeEditor">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p></form></section>`;
+  const close=adminMountEditorModal(host,"admin-code-modal");
   const form=$("#adminCodeForm"),expiryMode=form.elements.expiry_mode,expiryInput=form.elements.expires_at,expiryWrap=$("#adminCodeExpiryDateWrap");
   const syncExpiryMode=()=>{const needsDate=expiryMode.value==="custom";expiryWrap.hidden=!needsDate;expiryInput.required=needsDate;};
   expiryMode.addEventListener("change",syncExpiryMode);syncExpiryMode();
-  const close=()=>{host.innerHTML=""};$("#adminCloseCodeEditor").onclick=close;$("#adminCancelCodeEditor").onclick=close;
+  $("#adminCloseCodeEditor").onclick=close;$("#adminCancelCodeEditor").onclick=close;
   form.addEventListener("submit",async event=>{event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
     try{const gameId=form.elements.game_id.value,code=form.elements.code.value.trim(),reward=form.elements.reward.value.trim();if(!gameId||!code)throw new Error("请选择所属游戏并填写兑换码。");const extras=adminJsonObject(form.elements.extra.value,"其他兑换码资料"),expiryModeValue=expiryMode.value,expiresAt=expiryModeValue==="custom"?adminLocalDateTimeToIso(expiryInput.value):null,source=form.elements.source.value.trim();if(expiryModeValue==="custom"&&!expiresAt)throw new Error("请选择具体有效期。");const expiryLabel=expiryModeValue==="beta_end"?"有效期至内测结束":expiryModeValue==="permanent"?"永久有效":expiryModeValue==="unspecified"?"有效期未注明":"";const contentData={...extras,code,reward,expiresAt,source,expiryMode:expiryModeValue,expiryLabel};
       const payload={game_id:gameId,code,reward,expires_at:expiresAt,source,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData,expiry_mode:expiryModeValue};
       const result=row?await supabase.rpc("qy_admin_update_redeem_code",{p_code_id:row.id,p_payload:{code,reward,expires_at:expiresAt,source,sort_order:payload.sort_order,is_published:payload.is_published,content_data:contentData}}):await supabase.rpc("qy_admin_create_redeem_code_with_announcement",{p_payload:payload});if(result.error)throw result.error;
+      close();
       toast(row?"兑换码已更新。":"兑换码已新增，并已自动创建所属游戏公告。");await adminRefreshContent();await adminCodesPage();
     }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;return}submit.disabled=false;
-  });host.scrollIntoView({behavior:"smooth",block:"start"});
+  });
 }
 async function adminToggleCode(id){const row=adminCache.codes.find(x=>Number(x.id)===Number(id));if(!row)return;const {error}=await supabase.from("qy_redeem_codes").update({is_published:!row.is_published}).eq("id",id);if(error){toast(adminErrorText(error));return}toast(row.is_published?"兑换码已隐藏。":"兑换码已发布。");await adminRefreshContent();await adminCodesPage()}
 async function adminDeleteCode(id){const row=adminCache.codes.find(x=>Number(x.id)===Number(id));if(!row||!confirm(`确定删除兑换码「${row.code}」吗？对应公告中的兑换码引用也会同步清理。`))return;const {error}=await supabase.rpc("qy_admin_delete_redeem_code",{p_code_id:id});if(error){toast(adminErrorText(error));return}toast("兑换码已删除，公告关联已同步清理。");await adminRefreshContent();await adminCodesPage()}

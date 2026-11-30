@@ -1759,3 +1759,186 @@ body.is-game-detail .toast{bottom:94px}
   .support-contact-actions{width:calc(100% - 58px)}
   .support-contact-actions .support-action-primary{flex:1}
 }
+
+
+/* QingYi Game · desktop UI alignment for player services and profile dashboard */
+@media (min-width: 761px) {
+  body { padding-bottom: 0; }
+  .topbar {
+    height: 78px;
+    padding-left: max(24px, calc((100vw - 1240px) / 2));
+    padding-right: max(24px, calc((100vw - 1240px) / 2));
+    gap: 22px;
+  }
+  .brand-logo { width: clamp(172px, 15vw, 205px); max-height: 60px; }
+  .desktop-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 auto;
+    gap: clamp(12px, 1.55vw, 23px);
+    color: #64748b;
+    font-size: 13px;
+  }
+  .desktop-nav a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 2px;
+    white-space: nowrap;
+    font-weight: 650;
+    transition: color .18s ease;
+  }
+  .desktop-nav a.active { color: #1672ea; font-weight: 850; }
+  .desktop-nav a.active::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    right: 2px;
+    bottom: 3px;
+    height: 3px;
+    border-radius: 999px;
+    background: #1672ea;
+  }
+  .desktop-nav a:focus-visible,
+  .profile-dashboard-page a:focus-visible,
+  .player-services-page a:focus-visible {
+    outline: 3px solid rgba(22,114,234,.25);
+    outline-offset: 3px;
+    border-radius: 9px;
+  }
+  .top-actions { flex: 0 0 auto; }
+
+  .player-services-page,
+  .community-groups-page { width: min(1180px, 100%); padding: 30px 0 58px; }
+  .player-services-hero { padding: 34px 38px; margin-bottom: 22px; }
+  .player-service-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+  .player-service-card {
+    min-height: 322px;
+    padding: 28px;
+    border-radius: 23px;
+  }
+  .player-service-card h2 { font-size: 23px; }
+  .player-service-card p { font-size: 13px; line-height: 1.85; }
+  .player-service-icon { width: 60px; height: 60px; border-radius: 18px; }
+  .player-service-action { min-height: 46px; margin-top: 17px; font-size: 12px; }
+  .player-services-tip { margin-top: 19px; padding: 16px 19px; font-size: 12px; }
+  .community-groups-page { max-width: 980px; }
+  .community-groups-hero { padding: 30px 34px; }
+  .community-groups-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .community-group-link-large { min-height: 116px; padding: 22px; }
+
+  .profile-dashboard-page { width: min(1180px, 100%); padding: 30px 0 60px; }
+  .profile-dashboard-heading { margin-bottom: 20px; align-items: center; }
+  .profile-dashboard-heading h1 { font-size: 34px; }
+  .profile-dashboard-heading p { font-size: 13px; }
+  .profile-dashboard-view-all { min-height: 42px; padding: 0 16px; font-size: 12px; }
+  .profile-dashboard-content {
+    grid-template-columns: minmax(0, 1.12fr) minmax(340px, .88fr);
+    grid-template-areas:
+      "identity growth"
+      "stats actions"
+      "recent recent";
+    align-items: stretch;
+    gap: 16px;
+  }
+  .profile-dashboard-identity { grid-area: identity; display: flex; flex-direction: column; justify-content: center; min-height: 192px; padding: 25px 27px; }
+  .profile-dashboard-identity-main { gap: 17px; }
+  .profile-dashboard-avatar { width: 82px; height: 82px; font-size: 30px; }
+  .profile-dashboard-identity-copy h2 { font-size: 25px; }
+  .profile-dashboard-badges .pill { font-size: 11px; }
+  .profile-dashboard-bio { max-width: 680px; margin-top: 14px; font-size: 13px; line-height: 1.8; }
+  .profile-dashboard-identity-actions { margin-top: 16px; gap: 10px; }
+  .profile-dashboard-identity-actions a { min-height: 41px; padding: 0 17px; font-size: 12px; }
+  .profile-dashboard-stats { grid-area: stats; gap: 11px; align-content: stretch; }
+  .profile-dashboard-stats a { justify-content: center; min-height: 86px; padding: 15px 18px; border-radius: 16px; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+  .profile-dashboard-stats a:hover { transform: translateY(-2px); border-color: #c5dcf8; box-shadow: 0 8px 20px rgba(35,76,129,.07); }
+  .profile-dashboard-stats strong { font-size: 25px; }
+  .profile-dashboard-stats span { font-size: 11px; }
+  .profile-dashboard-growth { grid-area: growth; display: flex; flex-direction: column; justify-content: center; min-height: 192px; padding: 23px 25px; border: 1px solid #dfeafa!important; border-radius: 19px!important; }
+  .profile-dashboard-growth .profile-dashboard-section-title h3 { font-size: 18px; }
+  .profile-dashboard-growth-top strong { font-size: 31px; }
+  .profile-dashboard-exp { font-size: 12px; }
+  .profile-dashboard-progress { height: 11px; margin: 14px 0 11px; }
+  .profile-dashboard-growth-bottom { font-size: 11px; }
+  .profile-dashboard-growth-bottom strong { font-size: 13px; }
+  .profile-dashboard-actions-section {
+    grid-area: actions;
+    padding: 18px 19px;
+    border: 1px solid #e3ebf6;
+    border-radius: 19px;
+    background: #fff;
+    box-shadow: 0 7px 22px rgba(40,78,126,.045);
+  }
+  .profile-dashboard-actions-section .profile-dashboard-section-title { margin-bottom: 12px; }
+  .profile-dashboard-actions-section .profile-dashboard-section-title h3 { font-size: 17px; }
+  .profile-dashboard-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .profile-dashboard-actions a { min-height: 62px; padding: 10px 11px; border-radius: 13px; transition: border-color .18s ease, background .18s ease, transform .18s ease; }
+  .profile-dashboard-actions a:hover { transform: translateY(-1px); border-color: #c8def7; background: #f8fbff; }
+  .profile-dashboard-actions a>span { width: 38px; height: 38px; font-size: 18px; }
+  .profile-dashboard-actions strong { font-size: 12px; }
+  .profile-dashboard-actions small { font-size: 10px; }
+  .profile-dashboard-recent { grid-area: recent; padding: 21px 23px; }
+  .profile-dashboard-recent .profile-dashboard-section-title h3 { font-size: 18px; }
+  .profile-dashboard-recent-grid { gap: 20px; }
+  .profile-dashboard-subtitle { font-size: 12px; }
+  .profile-mini-activity { padding: 13px 14px; border-radius: 13px; }
+  .profile-mini-activity-type { font-size: 10px; }
+  .profile-mini-activity strong { font-size: 13px; }
+  .profile-mini-activity>small { font-size: 10px; }
+  .profile-dashboard-more { margin-top: 5px; font-size: 11px; }
+
+  .profile-subpage { width: min(980px, 100%); padding: 25px 0 58px; }
+  .profile-subpage-heading { margin-bottom: 20px; }
+  .profile-subpage-heading h1 { font-size: 32px; }
+  .profile-subpage-heading p { font-size: 13px; }
+  .profile-edit-panel,
+  .profile-content-page-list,
+  .profile-ledger-page { padding: 24px; border-radius: 19px; }
+  .profile-edit-form { grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr); gap: 16px 20px; }
+  .profile-edit-form label:first-child { grid-column: 1; align-content: start; }
+  .profile-edit-form .profile-bio-field { grid-column: 2; grid-row: 1 / span 2; }
+  .profile-edit-form .profile-edit-status,
+  .profile-edit-form>button,
+  .profile-edit-form .profile-message { grid-column: 1 / -1; }
+  .profile-edit-form textarea { min-height: 150px; }
+  .profile-content-switch { margin-bottom: 15px; }
+  .profile-content-switch a { min-height: 42px; padding: 0 18px; font-size: 12px; }
+  .profile-ledger-row { padding: 15px 4px; }
+  .profile-ledger-row strong { font-size: 13px; }
+  .profile-ledger-row small { font-size: 11px; }
+}
+
+@media (min-width: 761px) and (max-width: 1023px) {
+  .topbar { padding-left: 18px; padding-right: 18px; gap: 12px; }
+  .brand-logo { width: 154px; }
+  .desktop-nav { gap: 10px; font-size: 11px; }
+  .desktop-nav a { white-space: nowrap; }
+  .profile-dashboard-page { width: min(940px, 100%); }
+  .profile-dashboard-content {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "identity identity"
+      "stats stats"
+      "growth actions"
+      "recent recent";
+    gap: 13px;
+  }
+  .profile-dashboard-growth { min-height: 190px; }
+  .profile-dashboard-actions-section { padding: 14px; }
+  .profile-dashboard-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-dashboard-actions a { grid-template-columns: 32px minmax(0,1fr); padding: 8px; }
+  .profile-dashboard-actions a>span { width: 32px; height: 32px; }
+  .player-services-page { width: min(940px, 100%); }
+  .player-service-card { min-height: 292px; padding: 22px; }
+}
+
+@media (min-width: 621px) and (max-width: 760px) {
+  .topbar { padding: 0 12px; gap: 9px; }
+  .brand-logo { width: 136px; max-height: 46px; }
+  .desktop-nav { flex: 1 1 auto; justify-content: center; gap: 8px; font-size: 10px; }
+  .desktop-nav a { min-height: 40px; padding: 0 1px; white-space: nowrap; }
+  .desktop-nav [data-nav-route="games"] { display: none; }
+  .top-actions { flex: 0 0 auto; }
+}

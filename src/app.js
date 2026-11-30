@@ -15,6 +15,18 @@ let gameDetailScrollHandler = null;
 let notificationPollingTimer = null;
 let notificationPollingUserId = null;
 let notificationBadgeRequest = 0;
+let notificationRealtimeChannel = null;
+let notificationRealtimeUserId = null;
+let notificationRealtimeStatus = "CLOSED";
+const notificationRealtimeSeenIds = new Set();
+const DESKTOP_NOTIFICATION_PREF_KEY = "qy-desktop-notifications";
+const DEFAULT_NOTIFICATION_PREFERENCES = Object.freeze({
+  social_enabled:true,message_enabled:true,growth_enabled:true,shop_enabled:true,system_enabled:true,
+  quiet_hours_enabled:false,quiet_start:"22:00:00",quiet_end:"08:00:00"
+});
+let notificationPreferences = {...DEFAULT_NOTIFICATION_PREFERENCES};
+let notificationPreferencesUserId = null;
+let notificationPreferencesLoadPromise = null;
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 async function loadContentFromSupabase(fallback){
@@ -2204,14 +2216,146 @@ function renderNotificationRow(row){
     <div class="notification-card-actions">${!read?`<button type="button" class="ghost" data-notification-read="${Number(row.id)}">标为已读</button>`:""}<button type="button" class="ghost danger-text" data-notification-delete="${Number(row.id)}">删除</button></div>
   </article>`;
 }
+function notificationGroupKey(value){
+  const date=new Date(value);
+  if(Number.isNaN(date.getTime()))return "older";
+  const today=new Date();today.setHours(0,0,0,0);
+  const yesterday=new Date(today);yesterday.setDate(yesterday.getDate()-1);
+  const sevenDaysAgo=new Date(today);sevenDaysAgo.setDate(sevenDaysAgo.getDate()-6);
+  if(date>=today)return "today";
+  if(date>=yesterday)return "yesterday";
+  if(date>=sevenDaysAgo)return "week";
+  return "older";
+}
+function renderNotificationGroups(rows){
+  const groups=[
+    {key:"today",label:"今天",open:true},
+    {key:"yesterday",label:"昨天",open:true},
+    {key:"week",label:"近7天",open:true},
+    {key:"older",label:"更早",open:false}
+  ];
+  return groups.map(group=>{
+    const items=rows.filter(row=>notificationGroupKey(row.created_at)===group.key);
+    if(!items.length)return "";
+    const unread=items.filter(row=>!row.read_at).length;
+    return `<details class="notification-date-group" ${group.open?"open":""}>
+      <summary><strong>${group.label}</strong><span>${items.length} 条${unread?` · ${unread} 条未读`:" · 全部已读"}</span></summary>
+      <div class="notification-feed notification-group-feed">${items.map(renderNotificationRow).join("")}</div>
+    </details>`;
+  }).join("");
+}
+function normalizeNotificationPreferences(value){
+  const source=value&&typeof value==="object"?value:{};
+  const timeValue=(v,fallback)=>/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(String(v||""))?String(v).slice(0,5):fallback;
+  return {
+    ...DEFAULT_NOTIFICATION_PREFERENCES,
+    social_enabled:source.social_enabled!==false,
+    message_enabled:source.message_enabled!==false,
+    growth_enabled:source.growth_enabled!==false,
+    shop_enabled:source.shop_enabled!==false,
+    system_enabled:source.system_enabled!==false,
+    quiet_hours_enabled:source.quiet_hours_enabled===true,
+    quiet_start:timeValue(source.quiet_start,"22:00"),
+    quiet_end:timeValue(source.quiet_end,"08:00")
+  };
+}
+async function loadNotificationPreferences(userId=activeSession?.user?.id,force=false){
+  if(!userId||!supabase)return {...DEFAULT_NOTIFICATION_PREFERENCES};
+  if(!force&&notificationPreferencesUserId===userId)return notificationPreferences;
+  if(notificationPreferencesLoadPromise?.userId===userId)return notificationPreferencesLoadPromise.promise;
+  const promise=(async()=>{
+    const {data,error}=await supabase.rpc("qy_notifications_get_preferences");
+    if(error)throw error;
+    if(activeSession?.user?.id!==userId)return {...DEFAULT_NOTIFICATION_PREFERENCES};
+    notificationPreferences=normalizeNotificationPreferences(data);
+    notificationPreferencesUserId=userId;
+    return notificationPreferences;
+  })();
+  notificationPreferencesLoadPromise={userId,promise};
+  try{return await promise;}finally{if(notificationPreferencesLoadPromise?.promise===promise)notificationPreferencesLoadPromise=null;}
+}
+function isNotificationCategoryEnabled(category){
+  const key={social:"social_enabled",message:"message_enabled",growth:"growth_enabled",shop:"shop_enabled",system:"system_enabled"}[category];
+  return key?notificationPreferences[key]!==false:true;
+}
+function isWithinNotificationQuietHours(){
+  if(!notificationPreferences.quiet_hours_enabled)return false;
+  const toMinutes=value=>{const parts=String(value||"").split(":").map(Number);return (parts[0]||0)*60+(parts[1]||0);};
+  const start=toMinutes(notificationPreferences.quiet_start),end=toMinutes(notificationPreferences.quiet_end);
+  if(start===end)return false;
+  const now=new Date(),current=now.getHours()*60+now.getMinutes();
+  return start<end?(current>=start&&current<end):(current>=start||current<end);
+}
+function renderNotificationPreferencesPanel(){
+  const p=notificationPreferences;
+  const categories=[
+    ["social_enabled","社区互动","点赞、评论、回复及关注提醒"],
+    ["message_enabled","私信","玩家发送的新私信提醒"],
+    ["growth_enabled","玩家成长","签到、升级、成就及任务奖励"],
+    ["shop_enabled","商城订单","订单提交、处理、完成及退款"],
+    ["system_enabled","系统通知","欢迎通知及平台账号提醒"]
+  ];
+  return `<details class="notification-preferences-panel">
+    <summary><span><strong>通知偏好设置</strong><small>管理接收类别与安静时段</small></span><b>展开设置⌄</b></summary>
+    <form id="notificationPreferencesForm" class="notification-preferences-form">
+      <div class="notification-preference-section"><div><strong>接收哪些通知</strong><p>关闭某类后，系统将停止生成该类新的个人通知；已有历史通知不会删除。</p></div>
+        <div class="notification-preference-grid">${categories.map(([key,label,desc])=>`<label class="notification-preference-option"><input type="checkbox" name="${key}" ${p[key]!==false?"checked":""}><span><strong>${label}</strong><small>${desc}</small></span></label>`).join("")}</div>
+      </div>
+      <div class="notification-preference-section"><div><strong>安静时段</strong><p>安静时段内仍会保存通知并更新未读数量，只暂停站内弹出提示和浏览器桌面提醒。</p></div>
+        <label class="notification-quiet-toggle"><input type="checkbox" name="quiet_hours_enabled" ${p.quiet_hours_enabled?"checked":""}><span>启用安静时段</span></label>
+        <div class="notification-quiet-times"><label>开始时间<input type="time" name="quiet_start" value="${safe(p.quiet_start)}"></label><label>结束时间<input type="time" name="quiet_end" value="${safe(p.quiet_end)}"></label></div>
+        <small class="notification-local-time-note">按照当前设备本地时间执行：${safe(Intl.DateTimeFormat().resolvedOptions().timeZone||"设备时区")}。</small>
+      </div>
+      <div class="notification-preference-actions"><button class="primary" type="submit" id="notificationPreferencesSave">保存通知设置</button><button class="ghost" type="button" id="notificationPreferencesReset">恢复默认</button><span id="notificationPreferencesStatus" role="status"></span></div>
+    </form>
+  </details>`;
+}
+function bindNotificationPreferencesPanel(){
+  const form=$("#notificationPreferencesForm");
+  if(!form)return;
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const quiet=form.elements.quiet_hours_enabled.checked;
+    const start=form.elements.quiet_start.value||"22:00";
+    const end=form.elements.quiet_end.value||"08:00";
+    const status=$("#notificationPreferencesStatus"),save=$("#notificationPreferencesSave");
+    if(quiet&&start===end){if(status)status.textContent="安静时段开始和结束时间不能相同。";return;}
+    const payload={
+      p_social_enabled:form.elements.social_enabled.checked,
+      p_message_enabled:form.elements.message_enabled.checked,
+      p_growth_enabled:form.elements.growth_enabled.checked,
+      p_shop_enabled:form.elements.shop_enabled.checked,
+      p_system_enabled:form.elements.system_enabled.checked,
+      p_quiet_hours_enabled:quiet,p_quiet_start:start,p_quiet_end:end
+    };
+    if(save)save.disabled=true;if(status)status.textContent="正在保存…";
+    const {data,error}=await supabase.rpc("qy_notifications_update_preferences",payload);
+    if(save)save.disabled=false;
+    if(error){if(status)status.textContent=error.message||"保存失败，请重试。";return;}
+    notificationPreferences=normalizeNotificationPreferences(data);
+    notificationPreferencesUserId=activeSession?.user?.id||null;
+    const panel=$(".notification-preferences-panel");
+    if(panel){panel.outerHTML=renderNotificationPreferencesPanel();}
+    bindNotificationPreferencesPanel();
+    $(".notification-preferences-panel")?.setAttribute("open","");
+    toast("通知偏好已保存");
+  });
+  $("#notificationPreferencesReset")?.addEventListener("click",()=>{
+    const defaults=DEFAULT_NOTIFICATION_PREFERENCES;
+    for(const key of ["social_enabled","message_enabled","growth_enabled","shop_enabled","system_enabled","quiet_hours_enabled"])form.elements[key].checked=!!defaults[key];
+    form.elements.quiet_start.value="22:00";form.elements.quiet_end.value="08:00";
+    const status=$("#notificationPreferencesStatus");if(status)status.textContent="已恢复默认值，点击保存后生效。";
+  });
+}
 async function notificationsPage(){
   const announcements=siteAnnouncementItems().slice(0,4);
   app.innerHTML=`<section class="notifications-page notifications-page-modern">
-    <header class="notifications-hero"><span class="home-section-eyebrow">NOTIFICATION CENTER</span><h1>我的通知</h1><p>社区互动、私信、玩家成长及商城订单提醒集中在这里。</p></header>
+    <header class="notifications-hero"><span class="home-section-eyebrow">NOTIFICATION CENTER</span><h1>我的通知</h1><p>社区互动、私信、玩家成长及商城订单提醒集中在这里。通知支持日期分组、分类偏好及安静时段；桌面提醒需要在当前浏览器单独授权。</p></header>
     <section class="notification-announcement-panel"><div class="notification-section-heading"><div><span class="profile-kicker">QINGYI NEWS</span><h2>平台公告</h2><p>网站公告与新游上架资讯</p></div><a href="#announcements">查看全部 →</a></div>
       <div class="notification-announcement-list">${announcements.map(x=>`<a href="${safe(x.href)}"><span class="notification-announcement-type">${safe(x.category)}</span><strong>${safe(x.item.title||"青衣游戏公告")}</strong><small>${safe(x.item.date||"")}</small><b>→</b></a>`).join("")||'<div class="home-empty-card">暂时没有平台公告。</div>'}</div>
     </section>
-    <section class="notification-personal-panel"><div class="notification-section-heading"><div><span class="profile-kicker">PERSONAL ACTIVITY</span><h2>玩家个人通知</h2><p id="notificationPersonalSummary">正在读取未读通知…</p></div><button type="button" class="ghost" id="notificationRefresh">刷新</button></div>
+    <section class="notification-personal-panel"><div class="notification-section-heading"><div><span class="profile-kicker">PERSONAL ACTIVITY</span><h2>玩家个人通知</h2><p id="notificationPersonalSummary">正在读取未读通知…</p></div><div class="notification-heading-actions">${activeSession?'<button type="button" class="ghost" id="notificationDesktopToggle">开启桌面提醒</button>':""}<button type="button" class="ghost" id="notificationRefresh">刷新</button></div></div>
+      <div id="notificationPreferencesHost"></div>
       <div id="notificationCenterHost"><div class="profile-loading">正在载入通知…</div></div>
     </section>
   </section>`;
@@ -2223,13 +2367,16 @@ async function notificationsPage(){
     $("#notificationPersonalSummary").textContent="登录后即可查看个人通知。";
     return;
   }
-  if(!supabase){
-    host.innerHTML='<div class="home-empty-card">通知服务暂不可用，请稍后重试。</div>';return;
-  }
+  if(!supabase){host.innerHTML='<div class="home-empty-card">通知服务暂不可用，请稍后重试。</div>';return;}
+  paintDesktopNotificationControl();
+  $("#notificationDesktopToggle")?.addEventListener("click",toggleDesktopNotifications);
+  try{await loadNotificationPreferences(activeSession.user.id,true);}catch(error){console.debug("读取通知偏好失败，将暂时使用默认设置：",error?.message||error);notificationPreferences={...DEFAULT_NOTIFICATION_PREFERENCES};notificationPreferencesUserId=activeSession.user.id;}
+  const preferencesHost=$("#notificationPreferencesHost");
+  if(preferencesHost){preferencesHost.innerHTML=renderNotificationPreferencesPanel();bindNotificationPreferencesPanel();}
 
   let filter="all",rows=[],cursor=null,hasMore=false,loading=false;
   const render=()=>{
-    const html=rows.map(renderNotificationRow).join("");
+    const groupedHtml=renderNotificationGroups(rows);
     host.innerHTML=`<div class="notification-toolbar"><label><span>通知分类</span><select id="notificationFilter">
       <option value="all" ${filter==="all"?"selected":""}>全部通知</option>
       <option value="unread" ${filter==="unread"?"selected":""}>仅未读</option>
@@ -2239,7 +2386,7 @@ async function notificationsPage(){
       <option value="shop" ${filter==="shop"?"selected":""}>商城订单</option>
       <option value="system" ${filter==="system"?"selected":""}>系统通知</option>
     </select></label><button type="button" class="ghost" id="notificationMarkAll">全部标为已读</button></div>
-    <div class="notification-feed">${html||'<div class="notification-empty-state"><span>✉</span><strong>这里暂时没有通知</strong><p>当有人关注你、评论你的帖子，或你的成长与订单发生变化时，通知会出现在这里。</p></div>'}</div>
+    <div class="notification-grouped-feed">${groupedHtml||'<div class="notification-empty-state"><span>✉</span><strong>这里暂时没有通知</strong><p>当有人关注你、评论你的帖子，或你的成长与订单发生变化时，通知会出现在这里。</p></div>'}</div>
     ${hasMore?'<div class="notification-load-more-wrap"><button type="button" class="ghost" id="notificationLoadMore">加载更多</button></div>':""}`;
     $("#notificationFilter")?.addEventListener("change",async e=>{filter=e.target.value;await loadRows(true);});
     $("#notificationMarkAll")?.addEventListener("click",async()=>{
@@ -2277,31 +2424,14 @@ async function notificationsPage(){
   };
 
   $("#notificationRefresh")?.addEventListener("click",()=>loadRows(true));
+  host.addEventListener("qy:notification-inserted",()=>loadRows(true));
   host.addEventListener("click",async e=>{
     const open=e.target.closest("[data-notification-open]");
-    if(open){
-      e.preventDefault();
-      const id=Number(open.dataset.notificationOpen),target=open.dataset.notificationTarget||"#notifications";
-      try{await supabase.rpc("qy_notifications_mark_read",{p_notification_id:id});}catch{}
-      await refreshNotificationBadge();
-      location.hash=target.slice(1);
-      return;
-    }
+    if(open){e.preventDefault();const id=Number(open.dataset.notificationOpen),target=open.dataset.notificationTarget||"#notifications";await openNotificationTarget({id,target_url:target});return;}
     const mark=e.target.closest("[data-notification-read]");
-    if(mark){
-      mark.disabled=true;
-      const {error}=await supabase.rpc("qy_notifications_mark_read",{p_notification_id:Number(mark.dataset.notificationRead)});
-      if(error){toast(error.message||"标记失败");mark.disabled=false;return;}
-      await loadRows(true);await refreshNotificationBadge();return;
-    }
+    if(mark){mark.disabled=true;const {error}=await supabase.rpc("qy_notifications_mark_read",{p_notification_id:Number(mark.dataset.notificationRead)});if(error){toast(error.message||"标记失败");mark.disabled=false;return;}await loadRows(true);await refreshNotificationBadge();return;}
     const del=e.target.closest("[data-notification-delete]");
-    if(del){
-      if(!confirm("确定删除这条通知吗？"))return;
-      del.disabled=true;
-      const {error}=await supabase.rpc("qy_notifications_delete",{p_notification_id:Number(del.dataset.notificationDelete)});
-      if(error){toast(error.message||"删除失败");del.disabled=false;return;}
-      await loadRows(true);await refreshNotificationBadge();
-    }
+    if(del){if(!confirm("确定删除这条通知吗？"))return;del.disabled=true;const {error}=await supabase.rpc("qy_notifications_delete",{p_notification_id:Number(del.dataset.notificationDelete)});if(error){toast(error.message||"删除失败");del.disabled=false;return;}await loadRows(true);await refreshNotificationBadge();}
   });
   await loadRows(true);
 }
@@ -2575,6 +2705,137 @@ function paintNotificationBadge(count){
   const button=$("#headerAvatarBtn");
   if(button)button.classList.toggle("has-unread-notifications",n>0);
 }
+function desktopNotificationPreferenceKey(){return `${DESKTOP_NOTIFICATION_PREF_KEY}:${activeSession?.user?.id||"guest"}`;}
+function isDesktopNotificationEnabled(){
+  if(!activeSession?.user?.id)return false;
+  try{
+    const key=desktopNotificationPreferenceKey();
+    const current=localStorage.getItem(key);
+    if(current!==null)return current==="on";
+    const legacy=localStorage.getItem(DESKTOP_NOTIFICATION_PREF_KEY);
+    if(legacy!==null){localStorage.setItem(key,legacy);localStorage.removeItem(DESKTOP_NOTIFICATION_PREF_KEY);return legacy==="on";}
+    return false;
+  }catch{return false;}
+}
+function setDesktopNotificationEnabled(enabled){
+  try{if(activeSession?.user?.id)localStorage.setItem(desktopNotificationPreferenceKey(),enabled?"on":"off");}catch{}
+  paintDesktopNotificationControl();
+}
+function paintDesktopNotificationControl(){
+  const button=$("#notificationDesktopToggle");
+  if(!button)return;
+  if(!("Notification" in window)){
+    button.disabled=true;button.textContent="此浏览器不支持系统通知";button.title="请使用支持系统通知的现代浏览器";return;
+  }
+  if(!window.isSecureContext){
+    button.disabled=true;button.textContent="桌面提醒需要 HTTPS";button.title="请通过 HTTPS 安全连接访问青衣游戏";return;
+  }
+  if(Notification.permission==="denied"){
+    button.disabled=true;button.textContent="浏览器已禁止通知";button.title="请在浏览器网站设置中重新允许通知";return;
+  }
+  button.disabled=false;
+  button.textContent=Notification.permission==="granted"&&isDesktopNotificationEnabled()?"关闭桌面提醒":"开启桌面提醒";
+  button.setAttribute("aria-pressed",String(Notification.permission==="granted"&&isDesktopNotificationEnabled()));
+}
+async function toggleDesktopNotifications(){
+  if(!("Notification" in window)){toast("当前浏览器不支持系统通知");return;}
+  if(!window.isSecureContext){toast("桌面提醒需要通过 HTTPS 访问");return;}
+  if(Notification.permission==="denied"){toast("浏览器已禁止通知，请在网站权限设置中重新允许");return;}
+  if(Notification.permission==="default"){
+    try{
+      const permission=await Notification.requestPermission();
+      if(permission==="granted"){setDesktopNotificationEnabled(true);toast("桌面提醒已开启");}
+      else{paintDesktopNotificationControl();toast("你尚未允许桌面提醒");}
+    }catch{toast("无法请求浏览器通知权限");}
+    return;
+  }
+  const enabled=!isDesktopNotificationEnabled();
+  setDesktopNotificationEnabled(enabled);
+  toast(enabled?"桌面提醒已开启":"桌面提醒已关闭");
+}
+async function openNotificationTarget(notification){
+  const target=typeof notification?.target_url==="string"&&/^#[a-z0-9/_-]+$/i.test(notification.target_url)
+    ?notification.target_url:"#notifications";
+  const id=Number(notification?.id);
+  if(Number.isSafeInteger(id)&&id>0&&supabase){
+    try{await supabase.rpc("qy_notifications_mark_read",{p_notification_id:id});}catch{}
+  }
+  await refreshNotificationBadge();
+  if(target.startsWith("#"))location.hash=target.slice(1);
+}
+function handleIncomingNotification(row,userId){
+  if(!row||!activeSession?.user?.id||activeSession.user.id!==userId||String(row.recipient_id||"")!==String(userId))return;
+  const id=Number(row.id);
+  if(Number.isSafeInteger(id)&&id>0){
+    if(notificationRealtimeSeenIds.has(id))return;
+    notificationRealtimeSeenIds.add(id);
+    if(notificationRealtimeSeenIds.size>160)notificationRealtimeSeenIds.delete(notificationRealtimeSeenIds.values().next().value);
+  }
+  refreshNotificationBadge();
+  const host=$("#notificationCenterHost");
+  if(host)host.dispatchEvent(new CustomEvent("qy:notification-inserted",{detail:row}));
+  if(!isNotificationCategoryEnabled(row.category))return;
+  const title=String(row.title||"收到一条新通知").slice(0,160);
+  const pageIsActive=document.visibilityState==="visible"&&document.hasFocus();
+  if(isWithinNotificationQuietHours())return;
+  if(pageIsActive){
+    toast(`收到新通知：${title}`);
+    return;
+  }
+  if(!isDesktopNotificationEnabled()||!("Notification" in window)||Notification.permission!=="granted")return;
+  try{
+    const isMessage=row.category==="message";
+    const notice=new Notification(isMessage?"收到一条新私信":title,{
+      body:isMessage?"有玩家向你发送了新消息。":String(row.body||"你收到一条新的青衣游戏通知。").slice(0,220),
+      icon:"./images/brand/qingyi-app-icon-512.png",
+      badge:"./images/brand/qingyi-favicon-32.png",
+      tag:`qingyi-notification-${id||Date.now()}`,
+      renotify:false,
+      data:{target_url:row.target_url,id}
+    });
+    notice.onclick=()=>{
+      notice.close();
+      try{window.focus();}catch{}
+      openNotificationTarget({id:notice.data?.id,target_url:notice.data?.target_url});
+    };
+  }catch(error){console.debug("桌面通知暂不可用：",error?.message||error);}
+}
+function stopNotificationRealtime(){
+  if(notificationRealtimeChannel&&supabase){
+    const channel=notificationRealtimeChannel;
+    notificationRealtimeChannel=null;
+    try{supabase.removeChannel(channel).catch(()=>{});}catch{}
+  }
+  notificationRealtimeUserId=null;
+  notificationRealtimeStatus="CLOSED";
+}
+function startNotificationRealtime(userId){
+  if(!supabase||!userId)return;
+  if(notificationRealtimeUserId===userId&&notificationRealtimeChannel)return;
+  stopNotificationRealtime();
+  notificationRealtimeUserId=userId;
+  try{
+    notificationRealtimeChannel=supabase
+      .channel(`qy-notifications:${userId}`)
+      .on("postgres_changes",{
+        event:"INSERT",schema:"public",table:"qy_notifications",
+        filter:`recipient_id=eq.${userId}`
+      },payload=>handleIncomingNotification(payload?.new,userId))
+      .subscribe(status=>{
+        notificationRealtimeStatus=status;
+        if(status==="SUBSCRIBED"){
+          refreshNotificationBadge();
+          console.debug("青衣通知实时订阅已连接");
+        }else if(["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(status)){
+          console.debug("青衣通知实时订阅状态：",status);
+        }
+      });
+  }catch(error){
+    notificationRealtimeStatus="CHANNEL_ERROR";
+    notificationRealtimeChannel=null;
+    console.debug("青衣通知实时订阅暂不可用，将使用轮询：",error?.message||error);
+  }
+}
 async function refreshNotificationBadge(){
   const request=++notificationBadgeRequest;
   if(!activeSession?.user?.id||!supabase){paintNotificationBadge(0);return 0;}
@@ -2593,18 +2854,34 @@ async function refreshNotificationBadge(){
 function syncNotificationPolling(userId){
   if(!userId){
     if(notificationPollingTimer){clearInterval(notificationPollingTimer);notificationPollingTimer=null;}
-    notificationPollingUserId=null;notificationBadgeRequest++;paintNotificationBadge(0);return;
+    stopNotificationRealtime();
+    notificationPollingUserId=null;notificationBadgeRequest++;notificationRealtimeSeenIds.clear();paintNotificationBadge(0);
+    notificationPreferences={...DEFAULT_NOTIFICATION_PREFERENCES};notificationPreferencesUserId=null;notificationPreferencesLoadPromise=null;return;
   }
-  if(notificationPollingUserId===userId&&notificationPollingTimer)return;
+  if(notificationPreferencesUserId!==userId){notificationPreferences={...DEFAULT_NOTIFICATION_PREFERENCES};notificationPreferencesUserId=null;loadNotificationPreferences(userId,true).catch(error=>console.debug("通知偏好读取失败，使用默认设置：",error?.message||error));}
+  if(notificationPollingUserId===userId&&notificationPollingTimer){
+    if(!notificationRealtimeChannel)startNotificationRealtime(userId);
+    return;
+  }
   if(notificationPollingTimer)clearInterval(notificationPollingTimer);
+  stopNotificationRealtime();
   notificationPollingUserId=userId;
+  startNotificationRealtime(userId);
   refreshNotificationBadge();
+  // 实时订阅为主，60秒轮询作为网络/Realtime 未连接时的兜底。
   notificationPollingTimer=window.setInterval(()=>{
     if(document.visibilityState==="visible"&&activeSession?.user?.id===notificationPollingUserId)refreshNotificationBadge();
   },60000);
 }
 document.addEventListener("visibilitychange",()=>{
-  if(document.visibilityState==="visible"&&activeSession?.user?.id)refreshNotificationBadge();
+  if(document.visibilityState==="visible"&&activeSession?.user?.id){
+    refreshNotificationBadge();
+    if(!notificationRealtimeChannel)startNotificationRealtime(activeSession.user.id);
+    else if(notificationRealtimeStatus!=="SUBSCRIBED"){
+      stopNotificationRealtime();
+      startNotificationRealtime(activeSession.user.id);
+    }
+  }
 });
 function updateAuthUI(){
   const loginButton=$("#loginBtn");

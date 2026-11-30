@@ -1508,3 +1508,65 @@ body.is-game-detail .toast{bottom:94px}
 
 /* 通知角标需要超出头像圆形边界显示 */
 .header-avatar-btn{position:relative;overflow:visible}
+
+
+/* 7B：通知实时状态与可选浏览器桌面提醒 */
+.notification-heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.notification-heading-actions button{min-height:40px;white-space:nowrap}
+#notificationDesktopToggle[aria-pressed="true"]{background:#eaf7f1;border-color:#c8eadb;color:#228361}
+#notificationDesktopToggle:disabled{opacity:.62;cursor:not-allowed}
+.notification-realtime-note{margin:0 0 12px;color:#8290a5;font-size:11px;line-height:1.6}
+@media(max-width:680px){
+  .notification-heading-actions{width:100%;justify-content:flex-start}
+  .notification-heading-actions button{flex:1}
+}
+
+/* 7C：通知偏好、安静时段与按日期分组 */
+.notification-preferences-panel{margin:0 0 16px;border:1px solid #e2eaf5;border-radius:16px;background:#fbfdff;overflow:hidden}
+.notification-preferences-panel>summary{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;cursor:pointer;list-style:none}
+.notification-preferences-panel>summary::-webkit-details-marker{display:none}
+.notification-preferences-panel>summary>span{display:grid;gap:3px;min-width:0}
+.notification-preferences-panel>summary strong{color:#26364d;font-size:14px}
+.notification-preferences-panel>summary small{color:#8491a4;font-size:11px}
+.notification-preferences-panel>summary>b{color:#1672ea;font-size:12px;white-space:nowrap}
+.notification-preferences-panel[open]>summary{border-bottom:1px solid #e8eef7;background:#f5f9ff}
+.notification-preferences-form{display:grid;gap:0;padding:0 16px}
+.notification-preference-section{display:grid;gap:12px;padding:16px 0;border-bottom:1px solid #e9eef5}
+.notification-preference-section>div:first-child strong{display:block;color:#2b3a50;font-size:13px}
+.notification-preference-section>div:first-child p{margin:4px 0 0;color:#8995a7;font-size:11px;line-height:1.6}
+.notification-preference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.notification-preference-option{display:flex;align-items:center;gap:10px;min-width:0;padding:11px 12px;border:1px solid #e5ebf3;border-radius:12px;background:#fff;cursor:pointer}
+.notification-preference-option:has(input:checked){border-color:#c5dafa;background:#f7fbff}
+.notification-preference-option input,.notification-quiet-toggle input{width:17px;height:17px;accent-color:#1672ea;flex:0 0 auto}
+.notification-preference-option>span{display:grid;gap:3px;min-width:0}
+.notification-preference-option strong{color:#334258;font-size:12px}
+.notification-preference-option small{color:#8b96a7;font-size:10px;line-height:1.45}
+.notification-quiet-toggle{display:flex;align-items:center;gap:9px;color:#34445b;font-size:12px;font-weight:650;cursor:pointer}
+.notification-quiet-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:420px}
+.notification-quiet-times label{display:grid;gap:6px;color:#7b879a;font-size:11px}
+.notification-quiet-times input{width:100%;min-height:40px;padding:0 11px;border:1px solid #dfe7f2;border-radius:10px;background:#fff;color:#29384f;font:inherit}
+.notification-local-time-note{color:#96a1b1;font-size:10px}
+.notification-preference-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:14px 0}
+.notification-preference-actions button{min-height:39px}
+.notification-preference-actions span{color:#7c899c;font-size:11px}
+.notification-grouped-feed{display:grid;gap:12px}
+.notification-date-group{border:1px solid #e7edf5;border-radius:15px;background:#f9fbfe;overflow:hidden}
+.notification-date-group>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;cursor:pointer;list-style:none}
+.notification-date-group>summary::-webkit-details-marker{display:none}
+.notification-date-group>summary strong{color:#334258;font-size:13px}
+.notification-date-group>summary span{color:#8b96a7;font-size:11px}
+.notification-date-group[open]>summary{border-bottom:1px solid #e7edf5;background:#f4f8fd}
+.notification-group-feed{padding:10px;gap:8px}
+.notification-group-feed .notification-card{border-radius:12px}
+@media(max-width:680px){
+  .notification-preferences-panel>summary{align-items:flex-start;padding:12px}
+  .notification-preferences-form{padding:0 12px}
+  .notification-preference-grid{grid-template-columns:minmax(0,1fr)}
+  .notification-preference-option{padding:10px}
+  .notification-quiet-times{max-width:none}
+  .notification-preference-actions{align-items:stretch}
+  .notification-preference-actions button{flex:1}
+  .notification-preference-actions span{flex-basis:100%}
+  .notification-date-group>summary{padding:11px 12px}
+  .notification-group-feed{padding:8px}
+}

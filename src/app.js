@@ -30,6 +30,84 @@ let notificationPreferencesUserId = null;
 let notificationPreferencesLoadPromise = null;
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+function normalizeServerName(value){
+  return String(value||"").trim().replace(/\s+/g,"").replace(/^第(?=\d+区)/,"").toLocaleLowerCase("zh-CN");
+}
+function parseAnnouncementPublishedAt(item){
+  const date=String(item?.date||"").trim(),time=String(item?.publishTime||"").trim();
+  if(!date)return 0;
+  const raw=`${date}T${/^\d{1,2}:\d{2}$/.test(time)?time:"00:00"}:00+08:00`;
+  const stamp=Date.parse(raw);
+  return Number.isFinite(stamp)?stamp:0;
+}
+function extractServerNameFromAnnouncement(item){
+  const structured=String(item?.serverName||item?.serverScheduleEntry?.server||"").trim();
+  if(structured)return structured;
+  const title=String(item?.title||"").replace(/[０-９]/g,char=>String.fromCharCode(char.charCodeAt(0)-0xFEE0));
+  const content=String(item?.content||"").replace(/[０-９]/g,char=>String.fromCharCode(char.charCodeAt(0)-0xFEE0));
+  const pattern=/(?:第\s*)?([0-9]{1,4}\s*区|[0-9]{1,4}\s*服|S\s*[0-9]{1,4}(?:区|服)?)/i;
+  const match=title.match(pattern)||content.match(pattern);
+  return match?match[1].replace(/\s+/g,"").toUpperCase():"";
+}
+function extractAnnouncementOpenAt(item){
+  const structured=item?.serverScheduleEntry?.opensAt||item?.serverOpenAt||item?.opensAt||item?.openAt;
+  if(structured){
+    const raw=String(structured).trim();
+    const normalized=/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/.test(raw)?`${raw.replace(" ","T")}${raw.length===16?":00":""}+08:00`:raw;
+    const stamp=Date.parse(normalized);
+    if(Number.isFinite(stamp))return {opensAt:normalized,time:new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(stamp)).replace(", "," ")};
+  }
+  const text=`${String(item?.title||"")}\n${String(item?.content||"")}`.replace(/[０-９]/g,char=>String.fromCharCode(char.charCodeAt(0)-0xFEE0));
+  const patterns=[
+    /(20\d{2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?\s*(\d{1,2}):(\d{2})/,
+    /(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})\s*(?:T|\s|，|,)*\s*(\d{1,2}):(\d{2})/,
+    /(?:于|开服时间|开放时间|开启时间)\s*[:：]?\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2}):(\d{2})/,
+    /(\d{1,2})\s*月\s*(\d{1,2})\s*日[^\d]{0,8}(\d{1,2}):(\d{2})/
+  ];
+  let parts=null;
+  for(let i=0;i<patterns.length&&!parts;i++){
+    const match=text.match(patterns[i]);
+    if(!match)continue;
+    if(i<2)parts={year:Number(match[1]),month:Number(match[2]),day:Number(match[3]),hour:Number(match[4]),minute:Number(match[5])};
+    else parts={year:0,month:Number(match[1]),day:Number(match[2]),hour:Number(match[3]),minute:Number(match[4])};
+  }
+  if(!parts)return null;
+  if(!parts.year){const yearMatch=String(item?.date||"").match(/(20\d{2})/);parts.year=yearMatch?Number(yearMatch[1]):new Date().getFullYear();}
+  const {year,month,day,hour,minute}=parts;
+  if(month<1||month>12||day<1||day>31||hour>23||minute>59)return null;
+  const iso=`${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")}T${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}:00+08:00`;
+  const stamp=Date.parse(iso);
+  if(!Number.isFinite(stamp))return null;
+  const check=new Date(stamp+8*60*60*1000);
+  if(check.getUTCFullYear()!==year||check.getUTCMonth()+1!==month||check.getUTCDate()!==day||check.getUTCHours()!==hour||check.getUTCMinutes()!==minute)return null;
+  return {opensAt:iso,time:`${year}-${String(month).padStart(2,"0")}-${String(day).padStart(2,"0")} ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`};
+}
+function getLatestGameServerSchedule(game){
+  const candidates=(Array.isArray(game?.serverSchedule)?game.serverSchedule:[]).map((entry,index)=>({entry,source:0,publishedAt:0,index}));
+  (Array.isArray(game?.announcements)?game.announcements:[]).forEach((item,index)=>{
+    if(String(item?.category||"").trim()!=="新区")return;
+    const server=extractServerNameFromAnnouncement(item);
+    const opened=extractAnnouncementOpenAt(item);
+    if(!server||!opened)return;
+    candidates.push({entry:{server,time:opened.time,opensAt:opened.opensAt},source:1,publishedAt:parseAnnouncementPublishedAt(item),index});
+  });
+  const byServer=new Map();
+  candidates.forEach(candidate=>{
+    const name=normalizeServerName(candidate.entry?.server);
+    const key=name||`__unnamed_${candidate.source}_${candidate.index}`;
+    const previous=byServer.get(key);
+    if(!previous||candidate.source>previous.source||(candidate.source===previous.source&&candidate.publishedAt>previous.publishedAt))byServer.set(key,candidate);
+  });
+  return [...byServer.values()].sort((a,b)=>{
+    const aStamp=Date.parse(a.entry?.opensAt||a.entry?.time||"");
+    const bStamp=Date.parse(b.entry?.opensAt||b.entry?.time||"");
+    const aValid=Number.isFinite(aStamp),bValid=Number.isFinite(bStamp);
+    if(aValid&&bValid&&aStamp!==bStamp)return bStamp-aStamp;
+    if(aValid!==bValid)return aValid?-1:1;
+    if(a.publishedAt!==b.publishedAt)return b.publishedAt-a.publishedAt;
+    return b.index-a.index;
+  }).slice(0,2).map(item=>item.entry);
+}
 function compareGameRows(a,b){
   const aOrder=Number(a?.sort_order),bOrder=Number(b?.sort_order);
   const orderDiff=(Number.isFinite(aOrder)?aOrder:0)-(Number.isFinite(bOrder)?bOrder:0);
@@ -517,17 +595,7 @@ function detail(id){
   const g=data.games.find(x=>x.id===id);if(!g){route();return}
   currentGame=g;
   const codes=Array.isArray(g.redeemCodes)?g.redeemCodes:[];
-  const serversRaw=Array.isArray(g.serverSchedule)?g.serverSchedule:[];
-  const servers=serversRaw
-    .map((server,index)=>({server,index,stamp:Date.parse(server?.opensAt||server?.time||"")}))
-    .sort((a,b)=>{
-      const aValid=Number.isFinite(a.stamp),bValid=Number.isFinite(b.stamp);
-      if(aValid&&bValid&&a.stamp!==b.stamp)return b.stamp-a.stamp;
-      if(aValid!==bValid)return aValid?-1:1;
-      return b.index-a.index;
-    })
-    .slice(0,2)
-    .map(item=>item.server);
+  const servers=getLatestGameServerSchedule(g);
   const anns=Array.isArray(g.announcements)?g.announcements:[];
   const gameNewsItems=anns.map((item,index)=>({item,index})).filter(({item})=>!isNewGameAnnouncement(item))
     .sort((a,b)=>`${b.item.date||""} ${b.item.publishTime||""}`.localeCompare(`${a.item.date||""} ${a.item.publishTime||""}`));

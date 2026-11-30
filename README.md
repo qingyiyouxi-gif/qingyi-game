@@ -102,3 +102,10 @@ python -m http.server 8000
 
 
 本轮最终整合部署与回归清单见 `FINAL-RELEASE-CHECKLIST.md`。
+
+## Optimization 2.0
+
+- 原游戏运营后台入口已从公开游戏详情移至管理员专属 `#admin/operators` 模板。
+- 游戏运营后台密码通过 Supabase Vault 加密保存；管理员单条读取，不在列表、公开 JSON 或审计日志中批量暴露。
+- 游戏管理器新增版本设定、玩家礼包、冠名规则与每日福利的结构化表单；常见内容维护不再需要手动编辑 JSON。
+- 部署请执行新增迁移 `202611300033_qy_game_operator_vault_and_structured_game_editor.sql`，详见 `GAME-OPERATOR-TEMPLATE-2.0.md`。

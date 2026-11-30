@@ -2799,8 +2799,6 @@ footer {
 let globalData = { games: [], contact: {} };
 let currentFilter = 'all';
 let currentTypeFilter = 'all';
-let clickCount = 0;
-let clickTimer = null;
 let currentDetailGameId = null;
 
 function escapeHtml(str) {
@@ -2856,17 +2854,14 @@ function linkOrDisabled(url, text, alt = false, extraClass = '') {
   return `<a class="disabled ${extraClass}" aria-disabled="true" tabindex="-1" title="该链接暂未提供">${text}（暂无或链接无效）</a>`;
 }
 
-function renderAvatar(game, secretClick = false) {
+function renderAvatar(game) {
   const name = game.name || "?";
   const initial = escapeHtml(name.charAt(0).toUpperCase());
   const avatarUrl = qySafeHttpUrl(game.avatar);
-  const secretAttrs = secretClick
-    ? `data-secret-game-id="${escapeHtml(game.id)}" title="青衣游戏"`
-    : "";
 
   if (avatarUrl) {
     return `
-      <div class="avatar-wrap game-cover-wrap" ${secretAttrs}>
+      <div class="avatar-wrap game-cover-wrap">
         <img src="${escapeHtml(avatarUrl)}" data-open-image="${escapeHtml(avatarUrl)}"
              alt="${escapeHtml(name)}封面，点击放大查看" loading="lazy"
              title="点击放大查看"
@@ -2876,7 +2871,7 @@ function renderAvatar(game, secretClick = false) {
       </div>`;
   }
 
-  return `<div class="avatar-wrap game-cover-wrap" ${secretAttrs}><div class="avatar-fallback">${initial}</div><span class="game-cover-rating" data-player-rating-game="${escapeHtml(game.id)}" title="正在读取玩家评分">读取中…</span></div>`;
+  return `<div class="avatar-wrap game-cover-wrap"><div class="avatar-fallback">${initial}</div><span class="game-cover-rating" data-player-rating-game="${escapeHtml(game.id)}" title="正在读取玩家评分">读取中…</span></div>`;
 }
 
 function showHome() {
@@ -2915,26 +2910,6 @@ function showPage(page, navButton, updateAddress = true) {
 }
 
 // 触发后台入口：详情页游戏名称3秒内连续点击5次
-function handleSecretClick(gameId) {
-  if (gameId !== currentDetailGameId) return;
-
-  clickCount++;
-
-  if (clickCount === 1) {
-    clickTimer = setTimeout(() => {
-      clickCount = 0;
-    }, 3000);
-  }
-
-  if (clickCount >= 5) {
-    clearTimeout(clickTimer);
-    clickCount = 0;
-
-    const btn = document.getElementById('secretAdminBtn');
-    if (btn) btn.style.display = 'block';
-  }
-}
-
 function getLatestGameAnnouncement(game) {
   const list = Array.isArray(game.announcements) ? game.announcements : [];
   if (!list.length) return null;
@@ -2965,7 +2940,6 @@ function showDetail(gameId) {
   if (!game) return;
 
   currentDetailGameId = gameId;
-  clickCount = 0;
 
   showPage('detail');
 
@@ -3206,7 +3180,7 @@ function showDetail(gameId) {
     <div class="detail-head">
       ${renderAvatar(game)}
       <div>
-        <h2 onclick="handleSecretClick('${escapeHtml(game.id)}')" title="青衣游戏">${escapeHtml(game.name)}</h2>
+        <h2 title="青衣游戏">${escapeHtml(game.name)}</h2>
         <div class="meta-tags">
           <span style="background:#2a2e3d;padding:2px 8px;border-radius:999px;">${escapeHtml(game.type || "未分类")}</span>
         </div>
@@ -3263,11 +3237,7 @@ function showDetail(gameId) {
       ${linkOrDisabled(game.downloadUrl, "游戏下载")}
       ${linkOrDisabled(game.registerUrl, "注册账号", true)}
       ${linkOrDisabled(game.shopUrl, "进入玩家商城（玩家中心）", false, "shop-btn")}
-      <div id="secretAdminBtn" class="admin-secret-btn" style="display:none;${game.adminUrl && /^https?:\/\//i.test(String(game.adminUrl).trim()) ? "" : "cursor:default;opacity:.75"}" onclick="${game.adminUrl && /^https?:\/\//i.test(String(game.adminUrl).trim()) ? `window.open('${escapeHtml(String(game.adminUrl).trim())}', '_blank', 'noopener')` : "alert('这款游戏暂未配置后台地址')"}">${game.adminUrl && /^https?:\/\//i.test(String(game.adminUrl).trim()) ? "⚙️ 进入后台管理" : "⚙️ 后台地址未配置"}</div>
     </div>`;
-
-  const secretBtn = document.getElementById('secretAdminBtn');
-  if (secretBtn) secretBtn.style.display = 'none';
 
   updateCountdowns();
   // 每次打开游戏详情页，重新读取全站 Supabase 会话并刷新评分区登录状态
@@ -4216,8 +4186,6 @@ document.addEventListener('click', event => {
     event.stopPropagation();
     openImage(image.dataset.openImage || '');
   }
-  const secretAvatar = event.target.closest('.avatar-wrap[data-secret-game-id]');
-  if (secretAvatar) handleSecretClick(secretAvatar.dataset.secretGameId || '');
 });
 
 function closeImage() {

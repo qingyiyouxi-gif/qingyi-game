@@ -1991,3 +1991,64 @@ body.is-game-detail .toast{bottom:94px}
 
 .admin-back-fixed{margin:0}
 .admin-form-field[hidden]{display:none!important}
+
+/* QingYi Game · Optimization 2.0: private game operator vault + structured game content editor */
+.admin-operator-security-note{display:flex;align-items:flex-start;gap:12px;margin:16px 0;padding:15px 17px;border:1px solid #dce8f8;border-radius:16px;background:linear-gradient(135deg,#f4f8ff,#fff);color:#355273}
+.admin-operator-security-note>span{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:12px;background:#e4efff;font-size:19px}
+.admin-operator-security-note strong{display:block;color:#244b79;font-size:13px}
+.admin-operator-security-note p{margin:5px 0 0;color:#71839a;font-size:11px;line-height:1.7}
+.admin-operator-count{flex:none;padding:8px 12px;border-radius:10px;background:#edf4ff;color:#4376b6;font-size:11px;font-weight:750}
+.admin-operator-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.admin-operator-card{display:grid;gap:13px;min-width:0;padding:16px;border:1px solid rgba(94,126,179,.16);border-radius:18px;background:#fff;box-shadow:0 8px 24px rgba(44,82,145,.04)}
+.admin-operator-card-game{display:flex;align-items:center;gap:11px;min-width:0}
+.admin-operator-card-game img,.admin-operator-card-game>.admin-table-thumb{flex:none;width:54px;height:54px;border-radius:14px;object-fit:cover;background:#eaf1fd}
+.admin-operator-card-game>div{display:grid;gap:4px;min-width:0}
+.admin-operator-card-game strong{color:#24344c;font-size:14px;overflow-wrap:anywhere}
+.admin-operator-card-game small{color:#94a0b1;font-size:10px}
+.admin-operator-card-meta{display:grid;gap:7px;padding:11px 12px;border-radius:12px;background:#f7f9fd;color:#64748b;font-size:11px;overflow-wrap:anywhere}
+.admin-operator-card-meta>span{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.admin-operator-card-meta>small{color:#8b98aa;font-size:10px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.admin-operator-card-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.admin-operator-card-actions .admin-small-btn{min-height:36px}
+.admin-operator-editor-context{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:-4px 0 4px;color:#8492a7;font-size:11px}
+.admin-secret-input-wrap{display:flex;align-items:stretch;gap:7px;min-width:0}
+.admin-secret-input-wrap input{flex:1;min-width:0!important}
+.admin-secret-input-wrap button{flex:none;min-width:58px;align-self:stretch}
+.admin-game-content-editor{display:grid;gap:13px;padding:16px;border:1px solid #e1eaf6;border-radius:16px;background:#fbfcff}
+.admin-game-content-editor>.admin-section-heading{margin:0}
+.admin-game-content-editor>.admin-section-heading h3{margin:0;color:#263c59;font-size:15px}
+.admin-game-content-editor>.admin-section-heading p{margin:5px 0 0;color:#8a98ab;font-size:11px;line-height:1.65}
+.admin-structured-list{display:grid;gap:12px}
+.admin-structured-item{display:grid;gap:12px;padding:14px;border:1px solid #e1eaf6;border-radius:14px;background:#fff}
+.admin-structured-item-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.admin-structured-item-head strong{color:#31547e;font-size:12px}
+.admin-package-items{display:grid;gap:10px;padding:12px;border-radius:12px;background:#f6f9fe}
+.admin-package-items-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.admin-package-items-heading strong{color:#536985;font-size:11px}
+.admin-package-items-heading span{color:#9aa6b7;font-size:10px}
+.admin-package-items-list{display:grid;gap:9px}
+.admin-package-item-row{display:grid;grid-template-columns:minmax(140px,.7fr) minmax(220px,1.4fr) minmax(150px,.8fr) auto;align-items:end;gap:8px;padding:10px;border:1px solid #e2eaf5;border-radius:11px;background:#fff}
+.admin-package-item-row label{display:grid;gap:5px;min-width:0;color:#718198;font-size:10px;font-weight:750}
+.admin-package-item-row input,.admin-package-item-row textarea{width:100%;min-width:0;min-height:38px;padding:8px 10px;border:1px solid #dce5f2;border-radius:9px;background:#fff;color:#26364e;font:inherit;font-size:12px;outline:none;resize:vertical}
+.admin-package-item-row textarea{min-height:56px;line-height:1.55}
+.admin-package-item-row input:focus,.admin-package-item-row textarea:focus{border-color:#72a4f3;box-shadow:0 0 0 3px rgba(22,114,234,.1)}
+.admin-inline-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.admin-advanced-json{padding:12px 14px;border:1px dashed #cbd8e9;border-radius:13px;background:#f8faff}
+.admin-advanced-json summary{color:#647996;font-size:12px;font-weight:800;cursor:pointer}
+.admin-advanced-json p{margin:8px 0;color:#92a0b2;font-size:10px;line-height:1.65}
+.admin-advanced-json textarea{margin-top:8px}
+@media(max-width:980px){.admin-operator-grid{grid-template-columns:1fr}.admin-package-item-row{grid-template-columns:1fr 1fr}.admin-package-item-row label:nth-child(2){grid-column:1/-1}.admin-package-item-row>button{justify-self:start}}
+@media(max-width:760px){
+ .admin-operator-security-note{padding:12px;border-radius:14px}
+ .admin-operator-card{padding:13px;border-radius:15px}
+ .admin-operator-card-actions>*{flex:1}
+ .admin-game-content-editor{padding:12px;border-radius:14px}
+ .admin-structured-item{padding:11px}
+ .admin-package-item-row{grid-template-columns:1fr}
+ .admin-package-item-row label:nth-child(2){grid-column:auto}
+ .admin-secret-input-wrap{flex-wrap:wrap}
+ .admin-secret-input-wrap input{flex-basis:100%}
+ .admin-secret-input-wrap button{flex:1;min-height:38px}
+ .admin-operator-count{flex:1;text-align:center}
+}
+@media(max-width:380px){.admin-inline-actions>*{flex:1}.admin-structured-item-head{align-items:flex-start}}

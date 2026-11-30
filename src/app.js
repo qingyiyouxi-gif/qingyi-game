@@ -57,7 +57,9 @@ async function loadContentFromSupabase(fallback){
       codesByGame.get(row.game_id).push({order:Number(row.sort_order)||0,item:{...original,code:row.code,reward:row.reward,expiresAt:row.expires_at,source:row.source}});
     });
     const games=gamesResult.data.map(row=>{
-      const source=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
+      const source=row.content_data&&typeof row.content_data==="object"?{...row.content_data}:{};
+      // 游戏运营后台 URL 与账号密码只存放在管理员专用模板，不进入公开游戏资料。
+      delete source.adminUrl;
       return {...source,id:row.id,name:row.name,status:row.status,statusLabel:row.status_label,isBest:!!row.is_best,
         announcements:(byGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item),
         redeemCodes:(codesByGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item)};
@@ -504,7 +506,6 @@ function detail(id){
     {label:"游戏状态",value:g.statusLabel||g.status||"暂未提供"}
   ];
   const infoHtml=`<div class="game-info-grid">${facts.map(f=>`<div class="game-info-item"><small>${safe(f.label)}</small><strong>${safe(f.value)}</strong></div>`).join("")}</div>${validGameExternalUrl(g.pcDownloadUrl)?`<a class="game-pc-download" href="${safe(validGameExternalUrl(g.pcDownloadUrl))}" target="_blank" rel="noopener noreferrer">PC 版本下载 ↗</a>`:""}`;
-  const adminUrl=validGameExternalUrl(g.adminUrl);
   app.innerHTML=`<article class="game-detail-page">
     <div class="game-detail-backbar"><button class="game-back-button" type="button" data-game-back><span aria-hidden="true">←</span> 返回</button><span class="game-detail-backbar-label">游戏详情</span><span class="game-detail-backbar-spacer" aria-hidden="true"></span></div>
     <header class="game-detail-hero" ${heroSrc?`style="--game-hero-art:url('${safe(heroSrc)}')"`:""}>
@@ -522,7 +523,6 @@ function detail(id){
       <button type="button" data-game-section="crown">冠名规则与奖励</button>
       <button type="button" data-game-section="codes">游戏兑换码</button>
     </nav>
-    ${adminUrl?`<div class="game-admin-entry"><a href="${safe(adminUrl)}" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">⚙</span> 后台修改</a></div>`:""}
     <div class="game-detail-sections">
       <section class="game-detail-section" id="game-section-intro" data-game-detail-section="intro"><div class="game-section-heading"><span>01 / INTRODUCTION</span><h2>游戏介绍</h2><p>了解游戏背景与核心玩法。</p></div><div class="game-detail-panel">${introHtml}</div></section>
       <section class="game-detail-section" id="game-section-servers" data-game-detail-section="servers"><div class="game-section-heading"><span>02 / SERVER SCHEDULE</span><h2>开服时间表</h2><p>查看新区开放安排及相关说明。</p></div><div class="game-detail-panel">${serverHtml}</div></section>
@@ -1068,7 +1068,7 @@ async function playerFollowListPage(userId,mode){
 }
 
 const adminCache={games:[],announcements:[],codes:[],shopProducts:[],shopCategories:[]};
-const ADMIN_GAME_FORM_KEYS=new Set(["id","name","avatar","type","score","status","statusLabel","description","region","platforms","language","downloadUrl","registerUrl","shopUrl","adminUrl","updatedAt","isBest","announcements","redeemCodes","__seed_sort_order"]);
+const ADMIN_GAME_FORM_KEYS=new Set(["id","name","avatar","type","score","status","statusLabel","description","region","platforms","language","downloadUrl","registerUrl","shopUrl","adminUrl","updatedAt","isBest","announcements","redeemCodes","versionSettings","rechargePackages","dailyBenefits","__seed_sort_order"]);
 const ADMIN_ANNOUNCEMENT_FORM_KEYS=new Set(["category","title","date","publishTime","publish_time","content","pinned","bannerImages","relatedGameIds"]);
 const ADMIN_CODE_FORM_KEYS=new Set(["code","reward","expiresAt","expires_at","source","expiryLabel","expiryNote"]);
 function adminJsonObject(value,label){
@@ -1127,26 +1127,174 @@ async function adminLoadGames(){
   if(error)throw error;adminCache.games=rows||[];return adminCache.games;
 }
 async function adminGamesPage(){
-  app.innerHTML=`<section class="admin-shell">${adminPageHeader("游戏管理","新增、编辑和维护游戏资料。游戏自身运营后台链接仍保持原有独立用途。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索游戏</span><input id="adminGameSearch" type="search" placeholder="输入游戏名称或 ID"></label><button class="primary" id="adminNewGame" type="button">＋ 新增游戏</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>游戏</th><th>状态</th><th>精选</th><th>发布</th><th>排序</th><th>操作</th></tr></thead><tbody id="adminGameRows"><tr><td colspan="6">正在读取游戏资料…</td></tr></tbody></table></div></div><div class="admin-crud-form-host" id="adminGameFormHost"></div></section>`;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("游戏管理","新增、编辑和维护游戏资料。各游戏运营后台地址及账号密码已集中到独立的运营后台模板中。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索游戏</span><input id="adminGameSearch" type="search" placeholder="输入游戏名称或 ID"></label><button class="primary" id="adminNewGame" type="button">＋ 新增游戏</button></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>游戏</th><th>状态</th><th>精选</th><th>发布</th><th>排序</th><th>操作</th></tr></thead><tbody id="adminGameRows"><tr><td colspan="6">正在读取游戏资料…</td></tr></tbody></table></div></div><div class="admin-crud-form-host" id="adminGameFormHost"></div></section>`;
   try{
     const rows=await adminLoadGames();
     const tbody=$("#adminGameRows");
     const paint=()=>{
       const q=$("#adminGameSearch").value.trim().toLowerCase();
       const filtered=rows.filter(row=>`${row.name} ${row.id}`.toLowerCase().includes(q));
-      tbody.innerHTML=filtered.map(row=>`<tr><td><div class="admin-game-cell">${contentImageUrl(row.content_data?.avatar)?`<img src="${safe(contentImageUrl(row.content_data.avatar))}" alt="" loading="lazy">`:'<span class="admin-table-thumb">青</span>'}<span><strong>${safe(row.name)}</strong><small>${safe(row.id)}</small></span></div></td><td>${safe(row.status_label||row.status||"未设置")}</td><td>${row.is_best?'<span class="admin-status-pill is-featured">精选</span>':'—'}</td><td><span class="admin-status-pill ${row.is_published?"is-live":"is-off"}">${row.is_published?"已发布":"草稿/下架"}</span></td><td>${Number(row.sort_order)||0}</td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-add-server="${safe(row.id)}">＋ 新增新区</button><button type="button" class="admin-small-btn" data-admin-edit-game="${safe(row.id)}">编辑</button><button type="button" class="admin-small-btn" data-admin-toggle-game="${safe(row.id)}">${row.is_published?"下架":"发布"}</button><button type="button" class="admin-small-btn is-danger" data-admin-delete-game="${safe(row.id)}">删除</button></div></td></tr>`).join("")||'<tr><td colspan="6" class="admin-table-empty">没有找到游戏资料。</td></tr>';
+      tbody.innerHTML=filtered.map(row=>`<tr><td><div class="admin-game-cell">${contentImageUrl(row.content_data?.avatar)?`<img src="${safe(contentImageUrl(row.content_data.avatar))}" alt="" loading="lazy">`:'<span class="admin-table-thumb">青</span>'}<span><strong>${safe(row.name)}</strong><small>${safe(row.id)}</small></span></div></td><td>${safe(row.status_label||row.status||"未设置")}</td><td>${row.is_best?'<span class="admin-status-pill is-featured">精选</span>':'—'}</td><td><span class="admin-status-pill ${row.is_published?"is-live":"is-off"}">${row.is_published?"已发布":"草稿/下架"}</span></td><td>${Number(row.sort_order)||0}</td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-add-server="${safe(row.id)}">＋ 新增新区</button><button type="button" class="admin-small-btn" data-admin-open-operator="${safe(row.id)}">运营账号</button><button type="button" class="admin-small-btn" data-admin-edit-game="${safe(row.id)}">编辑</button><button type="button" class="admin-small-btn" data-admin-toggle-game="${safe(row.id)}">${row.is_published?"下架":"发布"}</button><button type="button" class="admin-small-btn is-danger" data-admin-delete-game="${safe(row.id)}">删除</button></div></td></tr>`).join("")||'<tr><td colspan="6" class="admin-table-empty">没有找到游戏资料。</td></tr>';
     };
     paint();$("#adminGameSearch")?.addEventListener("input",paint);
     $("#adminNewGame")?.addEventListener("click",()=>adminGameEditor(null));
     tbody.addEventListener("click",event=>{
-      const addServer=event.target.closest("[data-admin-add-server]"),edit=event.target.closest("[data-admin-edit-game]"),toggle=event.target.closest("[data-admin-toggle-game]"),remove=event.target.closest("[data-admin-delete-game]");
+      const addServer=event.target.closest("[data-admin-add-server]"),operator=event.target.closest("[data-admin-open-operator]"),edit=event.target.closest("[data-admin-edit-game]"),toggle=event.target.closest("[data-admin-toggle-game]"),remove=event.target.closest("[data-admin-delete-game]");
       if(addServer)adminServerEditor(addServer.dataset.adminAddServer);
+      else if(operator)location.hash=`admin/operators/${encodeURIComponent(operator.dataset.adminOpenOperator)}`;
       else if(edit)adminGameEditor(edit.dataset.adminEditGame);
       else if(toggle)adminToggleGame(toggle.dataset.adminToggleGame);
       else if(remove)adminDeleteGame(remove.dataset.adminDeleteGame);
     });
   }catch(error){$("#adminGameRows").innerHTML=`<tr><td colspan="6" class="admin-table-error">${safe(adminErrorText(error))}</td></tr>`}
 }
+function adminVersionEditorItemHtml(item={}){
+  const values=Array.isArray(item.items)?item.items.map(value=>typeof value==="string"?value:String(value?.text||value?.name||"")).filter(Boolean).join("\n"):"";
+  return `<article class="admin-structured-item admin-version-editor-item" data-admin-version-item>
+    <div class="admin-structured-item-head"><strong>版本章节</strong><button type="button" class="admin-small-btn is-danger" data-admin-remove-version>删除章节</button></div>
+    ${adminHtmlField("章节标题","version_title",item.title||"","text",'data-admin-version-title required maxlength="120" placeholder="例如：英雄开放时间"')}
+    ${adminHtmlTextarea("章节说明","version_content",item.content||"",'data-admin-version-content rows="3" placeholder="用简单文字说明这个版本或阶段的规则"')}
+    ${adminHtmlTextarea("要点列表（每行一项）","version_items",values,'data-admin-version-items rows="4" placeholder="第4代：第15天&#10;第5代：第30天&#10;第6代：第45天"')}
+    ${adminHtmlTextarea("补充备注（选填）","version_note",item.note||"",'data-admin-version-note rows="2" placeholder="补充说明、注意事项等"')}
+  </article>`;
+}
+function adminPackageEditorItemHtml(item={}){
+  return `<div class="admin-package-item-row" data-admin-package-item>
+    <label><span>项目名称</span><input type="text" data-admin-package-name value="${safe(item.name||"")}" maxlength="120" placeholder="例如：68元礼包 / 冠名资格"></label>
+    <label><span>奖励 / 规则说明</span><textarea data-admin-package-reward rows="2" placeholder="填写奖励内容或具体规则">${safe(item.reward||item.content||"")}</textarea></label>
+    <label><span>补充备注（选填）</span><input type="text" data-admin-package-item-note value="${safe(item.note||"")}" maxlength="500" placeholder="例如：每日限购5次"></label>
+    <button type="button" class="admin-small-btn is-danger" data-admin-remove-package-item>删除此项</button>
+  </div>`;
+}
+function adminPackageSectionHtml(section={},kind=null){
+  const detected=kind||(/冠名/.test(String(section.title||""))?"crown":"gift");
+  const items=Array.isArray(section.items)?section.items:[];
+  return `<article class="admin-structured-item admin-package-section" data-admin-package-section>
+    <div class="admin-structured-item-head"><strong>${detected==="crown"?"冠名规则与奖励":"玩家礼包"}区块</strong><button type="button" class="admin-small-btn is-danger" data-admin-remove-package-section>删除区块</button></div>
+    <label class="admin-form-field"><span>资料类型</span><select data-admin-package-kind><option value="gift" ${detected==="gift"?"selected":""}>玩家礼包 / 福利</option><option value="crown" ${detected==="crown"?"selected":""}>冠名规则与奖励</option></select></label>
+    ${adminHtmlField("区块标题","package_section_title",section.title||"","text",'data-admin-package-title required maxlength="120" placeholder="例如：S1赛季礼包 / 区服冠名规则"')}
+    ${adminHtmlField("开放时间 / 副标题（选填）","package_section_subtitle",section.subtitle||"","text",'data-admin-package-subtitle maxlength="180" placeholder="例如：开服第3天开启购买"')}
+    <div class="admin-package-items"><div class="admin-package-items-heading"><strong>礼包项目 / 规则条目</strong><span>每项单独填写名称和说明</span></div><div class="admin-package-items-list" data-admin-package-items>${items.map(item=>adminPackageEditorItemHtml(item)).join("")}</div><button type="button" class="admin-small-btn" data-admin-add-package-item>＋ 添加一项</button></div>
+    ${adminHtmlTextarea("区块补充说明（选填）","package_section_note",section.note||"",'data-admin-package-section-note rows="2" placeholder="填写领取方式、限制条件或注意事项"')}
+  </article>`;
+}
+function adminBindStructuredGameEditor(form,original){
+  const versionHost=form.querySelector("#adminVersionRows"),packageHost=form.querySelector("#adminPackageSections");
+  (Array.isArray(original.versionSettings)?original.versionSettings:[]).forEach(item=>versionHost.insertAdjacentHTML("beforeend",adminVersionEditorItemHtml(item)));
+  const pkg=original.rechargePackages&&typeof original.rechargePackages==="object"?original.rechargePackages:{};
+  form.elements.package_intro.value=pkg.intro||"";
+  (Array.isArray(pkg.sections)?pkg.sections:[]).forEach(section=>packageHost.insertAdjacentHTML("beforeend",adminPackageSectionHtml(section)));
+  form.addEventListener("click",event=>{
+    if(event.target.closest("#adminAddVersion")){versionHost.insertAdjacentHTML("beforeend",adminVersionEditorItemHtml({}));return;}
+    if(event.target.closest("[data-admin-remove-version]")){event.target.closest("[data-admin-version-item]")?.remove();return;}
+    const addSection=event.target.closest("[data-admin-add-package-section]");
+    if(addSection){packageHost.insertAdjacentHTML("beforeend",adminPackageSectionHtml({},addSection.dataset.adminAddPackageSection));return;}
+    if(event.target.closest("[data-admin-remove-package-section]")){event.target.closest("[data-admin-package-section]")?.remove();return;}
+    if(event.target.closest("[data-admin-add-package-item]")){event.target.closest("[data-admin-package-section]")?.querySelector("[data-admin-package-items]")?.insertAdjacentHTML("beforeend",adminPackageEditorItemHtml({}));return;}
+    if(event.target.closest("[data-admin-remove-package-item]")){event.target.closest("[data-admin-package-item]")?.remove();}
+  });
+}
+function adminCollectStructuredGameContent(form){
+  const versions=[...form.querySelectorAll("[data-admin-version-item]")].map((item,index)=>{
+    const title=item.querySelector("[data-admin-version-title]").value.trim();
+    const content=item.querySelector("[data-admin-version-content]").value.trim();
+    const items=item.querySelector("[data-admin-version-items]").value.split(/\r?\n/).map(value=>value.trim()).filter(Boolean);
+    const note=item.querySelector("[data-admin-version-note]").value.trim();
+    if(!title&&!content&&!items.length&&!note)return null;
+    if(!title)throw new Error(`第 ${index+1} 个版本章节还没有填写标题。`);
+    return {title,content,items,note};
+  }).filter(Boolean);
+  const sections=[...form.querySelectorAll("[data-admin-package-section]")].map((section,index)=>{
+    const kind=section.querySelector("[data-admin-package-kind]").value;
+    let title=section.querySelector("[data-admin-package-title]").value.trim();
+    const subtitle=section.querySelector("[data-admin-package-subtitle]").value.trim();
+    const note=section.querySelector("[data-admin-package-section-note]").value.trim();
+    const items=[...section.querySelectorAll("[data-admin-package-item]")].map(item=>({
+      name:item.querySelector("[data-admin-package-name]").value.trim(),
+      reward:item.querySelector("[data-admin-package-reward]").value.trim(),
+      note:item.querySelector("[data-admin-package-item-note]").value.trim()
+    })).filter(item=>item.name||item.reward||item.note);
+    if(!title&&!subtitle&&!note&&!items.length)return null;
+    if(!title)throw new Error(`第 ${index+1} 个礼包/冠名区块还没有填写标题。`);
+    if(kind==="crown"&&!/冠名/.test(title))title=`冠名规则：${title}`;
+    if(kind==="gift"&&/冠名/.test(title))throw new Error(`「${title}」标题包含“冠名”，请将资料类型切换为“冠名规则与奖励”。`);
+    return {title,subtitle,items,note};
+  }).filter(Boolean);
+  const intro=form.elements.package_intro.value.trim();
+  const dailyBenefits=form.elements.dailyBenefits.value.trim();
+  return {versionSettings:versions,rechargePackages:(intro||sections.length)?{intro,sections}:null,dailyBenefits};
+}
+
+async function adminGameOperatorsPage(focusGameId=null){
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("游戏运营后台模板","集中管理各款游戏的登录入口、账号、密码及内部备注。密码由 Supabase Vault 加密保存，不进入公开游戏资料。")}<div class="admin-operator-security-note"><span>🔐</span><div><strong>管理员专属凭据库</strong><p>列表不会加载明文密码；只有点击单款游戏的“查看 / 编辑”时，才会通过管理员 RPC 读取该游戏密码。账号密码不会写入 JSON、公开页面或管理日志。</p></div></div><div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索游戏</span><input id="adminOperatorSearch" type="search" placeholder="游戏名称、游戏 ID 或账号"></label><span class="admin-operator-count" id="adminOperatorCount">正在读取…</span></div><div class="admin-operator-grid" id="adminOperatorGrid"><div class="admin-crud-card">正在读取游戏运营后台资料…</div></div><div class="admin-crud-form-host" id="adminOperatorFormHost"></div></section>`;
+  try{
+    const {data:rows,error}=await supabase.rpc("qy_admin_list_game_operator_accounts");
+    if(error)throw error;
+    const list=Array.isArray(rows)?rows:[];
+    const host=$("#adminOperatorGrid"),count=$("#adminOperatorCount");
+    const paint=()=>{
+      const q=$("#adminOperatorSearch").value.trim().toLowerCase();
+      const filtered=list.filter(row=>`${row.game_name||""} ${row.game_id||""} ${row.username||""} ${row.notes||""}`.toLowerCase().includes(q));
+      count.textContent=`共 ${filtered.length} 款游戏`;
+      host.innerHTML=filtered.map(row=>{
+        const avatar=contentImageUrl(row.avatar);
+        const loginUrl=validGameExternalUrl(row.login_url);
+        return `<article class="admin-operator-card">
+          <div class="admin-operator-card-game">${avatar?`<img src="${safe(avatar)}" alt="" loading="lazy">`:'<span class="admin-table-thumb">青</span>'}<div><strong>${safe(row.game_name)}</strong><small>${safe(row.game_id)}</small></div></div>
+          <div class="admin-operator-card-meta"><span>账号：${safe(row.username||"尚未填写")}</span><span>${row.has_password?'<b class="admin-status-pill is-live">已保存密码</b>':'<b class="admin-status-pill is-off">未设置密码</b>'}</span><small>${safe(row.notes||"暂无备注")}</small></div>
+          <div class="admin-operator-card-actions">${loginUrl?`<a class="admin-small-btn" href="${safe(loginUrl)}" target="_blank" rel="noopener noreferrer">打开后台 ↗</a>`:'<span class="admin-inline-muted">尚未设置登录链接</span>'}<button type="button" class="admin-small-btn" data-admin-edit-operator="${safe(row.game_id)}">查看 / 编辑账号</button></div>
+        </article>`;
+      }).join("")||'<div class="admin-crud-card admin-table-empty">没有找到游戏运营后台资料。</div>';
+    };
+    paint();$("#adminOperatorSearch").addEventListener("input",paint);
+    host.addEventListener("click",event=>{const button=event.target.closest("[data-admin-edit-operator]");if(button)adminGameOperatorEditor(button.dataset.adminEditOperator);});
+    if(focusGameId)await adminGameOperatorEditor(focusGameId);
+  }catch(error){$("#adminOperatorGrid").innerHTML=`<div class="admin-crud-card admin-table-error">${safe(adminErrorText(error))}<p class="admin-inline-note">请确认已执行游戏运营后台模板数据库迁移，并且当前账号具有网站管理员权限。</p></div>`;}
+}
+async function adminGameOperatorEditor(gameId){
+  const host=$("#adminOperatorFormHost");if(!host)return;
+  host.innerHTML='<section class="admin-crud-card"><div class="loading-spinner"></div><p>正在安全读取该游戏运营账号…</p></section>';
+  host.scrollIntoView({behavior:"smooth",block:"start"});
+  try{
+    const {data:record,error}=await supabase.rpc("qy_admin_get_game_operator_account",{p_game_id:gameId});
+    if(error)throw error;
+    if(!record)throw new Error("没有找到该游戏的运营后台资料。");
+    host.innerHTML=`<section class="admin-crud-card admin-editor-card admin-operator-editor">
+      <div class="admin-section-heading"><div><h2>${safe(record.game_name)} · 运营后台账号</h2><p>账号密码仅管理员可查看。密码使用 Supabase Vault 加密保存，留空表示不修改现有密码。</p></div><button type="button" class="admin-small-btn" id="adminCloseOperatorEditor">关闭</button></div>
+      <div class="admin-operator-editor-context"><span>${safe(record.game_id)}</span>${record.has_password?'<b class="admin-status-pill is-live">已有加密密码</b>':'<b class="admin-status-pill is-off">尚未设置密码</b>'}</div>
+      <form id="adminOperatorForm" class="admin-data-form">
+        ${adminHtmlField("游戏后台登录地址","login_url",record.login_url||"","url",'placeholder="https://…"')}
+        ${adminHtmlField("后台账号 / 用户名","username",record.username||"","text",'maxlength="180" autocomplete="off" placeholder="请输入登录账号"')}
+        <label class="admin-form-field"><span>后台密码</span><div class="admin-secret-input-wrap"><input name="password" id="adminOperatorPassword" type="password" maxlength="2048" autocomplete="new-password" value="${safe(record.password||"")}" placeholder="${record.has_password?"已保存密码；可查看或修改":"请输入后台密码"}"><button type="button" class="admin-small-btn" id="adminToggleOperatorPassword">显示</button><button type="button" class="admin-small-btn" id="adminCopyOperatorPassword">复制</button></div></label>
+        ${adminHtmlTextarea("我的备注","notes",record.notes||"",'rows="4" maxlength="4000" placeholder="例如：主代理账号、区服后台、找回方式、负责人等。请勿填写不必要的个人敏感信息。"')}
+        <div class="admin-form-checks">${adminCheck("清除已保存的密码（不影响后台账号）","clear_password",false)}</div>
+        <p class="admin-inline-note">安全提示：密码只保存在 Vault 加密密钥库中。保存时密码通过 HTTPS 发送到管理员 RPC；不会出现在游戏详情页、公开 JSON 或审计日志。请勿把同一密码用于多个无关网站。</p>
+        <div class="admin-form-actions"><button class="primary" type="submit">保存运营账号资料</button><button class="admin-small-btn" type="button" id="adminCancelOperatorEditor">取消</button>${validGameExternalUrl(record.login_url)?`<a class="admin-small-btn" href="${safe(validGameExternalUrl(record.login_url))}" target="_blank" rel="noopener noreferrer">打开游戏后台 ↗</a>`:""}</div>
+        <p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p>
+      </form>
+    </section>`;
+    const form=$("#adminOperatorForm"),password=form.elements.password,clearPassword=form.elements.clear_password;
+    const close=()=>{password.value="";host.innerHTML=""};
+    $("#adminCloseOperatorEditor").onclick=close;$("#adminCancelOperatorEditor").onclick=close;
+    clearPassword.addEventListener("change",()=>{if(clearPassword.checked){password.value="";password.disabled=true;}else password.disabled=false;});
+    $("#adminToggleOperatorPassword").onclick=()=>{$("#adminOperatorPassword").type=password.type==="password"?"text":"password";$("#adminToggleOperatorPassword").textContent=password.type==="password"?"显示":"隐藏";};
+    $("#adminCopyOperatorPassword").onclick=()=>{if(!password.value){toast("当前没有可复制的密码。");return;}if(navigator.clipboard?.writeText)navigator.clipboard.writeText(password.value).then(()=>toast("密码已复制，请注意保管。" )).catch(()=>toast("复制失败，请手动选择密码。"));else toast("当前浏览器不支持自动复制，请手动选择密码。");};
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
+      try{
+        const loginUrl=form.elements.login_url.value.trim();
+        if(loginUrl&&!validGameExternalUrl(loginUrl))throw new Error("后台登录地址必须以 http:// 或 https:// 开头。");
+        const {error:saveError}=await supabase.rpc("qy_admin_save_game_operator_account",{
+          p_game_id:gameId,p_login_url:loginUrl,p_username:form.elements.username.value.trim(),
+          p_password:password.value||null,p_notes:form.elements.notes.value.trim(),p_clear_password:form.elements.clear_password.checked
+        });
+        if(saveError)throw saveError;
+        password.value="";toast("游戏运营后台资料已安全保存。");await adminGameOperatorEditor(gameId);
+      }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;}
+    });
+  }catch(error){host.innerHTML=`<section class="admin-crud-card admin-table-error">${safe(adminErrorText(error))}</section>`;}
+}
+
 function adminServerEditor(gameId){
   const row=adminCache.games.find(item=>item.id===gameId);
   if(!row){toast("找不到这款游戏资料。");return}
@@ -1210,17 +1358,22 @@ function adminGameEditor(gameId){
   const original=row?.content_data&&typeof row.content_data==="object"?row.content_data:{};
   const extra=adminExtraData(original,ADMIN_GAME_FORM_KEYS);
   const formHost=$("#adminGameFormHost");if(!formHost)return;
-  formHost.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑游戏资料":"新增游戏"}</h2><p>保存后网站前台会从 Supabase 内容库读取最新资料。</p></div><button type="button" class="admin-small-btn" id="adminCloseGameEditor">关闭</button></div><form id="adminGameForm" class="admin-data-form">
-    <div class="admin-form-grid">${adminHtmlField("游戏 ID（创建后不可修改）","id",row?.id||"","text",row?'readonly':'required pattern="[A-Za-z0-9_-]{2,60}" placeholder="例如 games16"')}${adminHtmlField("游戏名称","name",row?.name||"","text",'required maxlength="100"')}${adminHtmlField("游戏类型","type",original.type||"","text",'maxlength="100"')}${adminHtmlField("游戏状态代码","status",row?.status||"preparing","text",'maxlength="40" placeholder="public / beta / preparing / stopped"')}${adminHtmlField("状态显示名称","statusLabel",row?.status_label||"准备中","text",'maxlength="40"')}${adminHtmlField("游戏评分","score",original.score??"","number",'min="0" max="10" step="0.1"')}${adminHtmlField("游戏地区","region",original.region||"","text",'maxlength="80"')}${adminHtmlField("游戏平台（逗号分隔）","platforms",Array.isArray(original.platforms)?original.platforms.join(", "):"","text",'placeholder="Android, iOS, PC"')}${adminHtmlField("语言","language",original.language||"","text",'maxlength="60"')}${adminHtmlField("封面图片地址","avatar",original.avatar||"","text",'placeholder="images/cover.jpg 或 https://…"')}${adminHtmlField("注册链接","registerUrl",original.registerUrl||"","url")}${adminHtmlField("下载链接","downloadUrl",original.downloadUrl||"","url")}${adminHtmlField("商城链接","shopUrl",original.shopUrl||"","url")}${adminHtmlField("游戏自身运营后台链接（原有用途）","adminUrl",original.adminUrl||"","url")}${adminHtmlField("更新时间","updatedAt",original.updatedAt||dateKey(),"date")}${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}</div>
+  formHost.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑游戏资料":"新增游戏"}</h2><p>常用资料直接填写；版本设定、玩家礼包和冠名规则使用下方简单表单，不需要手动编辑 JSON。运营后台账号请使用独立的“游戏运营后台模板”。</p></div><button type="button" class="admin-small-btn" id="adminCloseGameEditor">关闭</button></div><form id="adminGameForm" class="admin-data-form">
+    <div class="admin-form-grid">${adminHtmlField("游戏 ID（创建后不可修改）","id",row?.id||"","text",row?'readonly':'required pattern="[A-Za-z0-9_-]{2,60}" placeholder="例如 games16"')}${adminHtmlField("游戏名称","name",row?.name||"","text",'required maxlength="100"')}${adminHtmlField("游戏类型","type",original.type||"","text",'maxlength="100"')}${adminHtmlField("游戏状态代码","status",row?.status||"preparing","text",'maxlength="40" placeholder="public / beta / preparing / stopped"')}${adminHtmlField("状态显示名称","statusLabel",row?.status_label||"准备中","text",'maxlength="40"')}${adminHtmlField("游戏评分","score",original.score??"","number",'min="0" max="10" step="0.1"')}${adminHtmlField("游戏地区","region",original.region||"","text",'maxlength="80"')}${adminHtmlField("游戏平台（逗号分隔）","platforms",Array.isArray(original.platforms)?original.platforms.join(", "):"","text",'placeholder="Android, iOS, PC"')}${adminHtmlField("语言","language",original.language||"","text",'maxlength="60"')}${adminHtmlField("封面图片地址","avatar",original.avatar||"","text",'placeholder="images/cover.jpg 或 https://…"')}${adminHtmlField("注册链接","registerUrl",original.registerUrl||"","url")}${adminHtmlField("下载链接","downloadUrl",original.downloadUrl||"","url")}${adminHtmlField("商城链接","shopUrl",original.shopUrl||"","url")}${adminHtmlField("更新时间","updatedAt",original.updatedAt||dateKey(),"date")}${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}</div>
     <label class="admin-form-field admin-file-field"><span>上传游戏封面（JPG / PNG / WEBP / GIF，最大 10 MB）</span><input name="coverFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
     ${adminHtmlTextarea("一句话简介","description",original.description||"",'rows="2" maxlength="240"')}
-    ${adminHtmlTextarea("扩展资料 JSON（保留开服时间、版本设定、礼包、冠名、长介绍等原有字段）","extra",JSON.stringify(extra,null,2),'rows="12" spellcheck="false"')}
+    <section class="admin-game-content-editor"><div class="admin-section-heading"><div><h3>版本设定</h3><p>每个版本/阶段添加一个章节，标题、说明、要点和备注分开填写。</p></div><button class="admin-small-btn" type="button" id="adminAddVersion">＋ 添加版本章节</button></div><div class="admin-structured-list" id="adminVersionRows"></div><p class="admin-inline-note">没有版本资料时可以留空；保存后会按玩家详情页现有格式展示。</p></section>
+    <section class="admin-game-content-editor"><div class="admin-section-heading"><div><h3>玩家礼包与冠名规则</h3><p>用区块管理，每个区块可以添加多项奖励/规则，不再需要写 rechargePackages JSON。</p></div></div>${adminHtmlTextarea("礼包 / 冠名通用说明（选填）","package_intro",original.rechargePackages?.intro||"",'rows="2" placeholder="例如：以下礼包内容以游戏内实际显示为准。"')}<div class="admin-structured-list" id="adminPackageSections"></div><div class="admin-inline-actions"><button class="admin-small-btn" type="button" data-admin-add-package-section="gift">＋ 添加玩家礼包区块</button><button class="admin-small-btn" type="button" data-admin-add-package-section="crown">＋ 添加冠名规则区块</button></div></section>
+    <section class="admin-game-content-editor"><div class="admin-section-heading"><div><h3>每日福利</h3><p>有每日签到码、每日奖励等简短说明时填写；没有可留空。</p></div></div>${adminHtmlTextarea("每日福利说明","dailyBenefits",original.dailyBenefits||"",'rows="3" placeholder="填写每日可领取的福利说明…"')}</section>
+    <details class="admin-advanced-json"><summary>高级扩展资料（JSON，可选）</summary><p>一般不需要修改。这里仅保留开服时间表、长介绍等其他扩展字段；版本设定、玩家礼包、冠名规则已由上方表单管理。</p>${adminHtmlTextarea("其他扩展资料 JSON","extra",JSON.stringify(extra,null,2),'rows="10" spellcheck="false"')}</details>
     <div class="admin-form-checks">${adminCheck("加入首页编辑精选","is_best",!!row?.is_best)}${adminCheck("发布到网站前台","is_published",!!row?.is_published)}</div>
     <div class="admin-form-actions"><button class="primary" type="submit">保存游戏资料</button><button class="admin-small-btn" type="button" id="adminCancelGameEditor">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p>
   </form></section>`;
+  const form=$("#adminGameForm");
+  adminBindStructuredGameEditor(form,original);
   const close=()=>{formHost.innerHTML=""};$("#adminCloseGameEditor").onclick=close;$("#adminCancelGameEditor").onclick=close;
-  $("#adminGameForm").addEventListener("submit",async event=>{
-    event.preventDefault();const form=event.currentTarget,submit=form.querySelector('[type="submit"]');submit.disabled=true;
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
     try{
       const id=form.elements.id.value.trim(),name=form.elements.name.value.trim();
       if(!id||!name)throw new Error("请填写游戏 ID 和游戏名称。");
@@ -1229,12 +1382,14 @@ function adminGameEditor(gameId){
       let avatar=form.elements.avatar.value.trim();
       if(form.elements.coverFile.files[0])avatar=await adminUploadImage(form.elements.coverFile.files[0],`games/${id}`);
       if(avatar&&!contentImageUrl(avatar))throw new Error("封面地址必须是 images/ 下的项目图片路径或有效 HTTP(S) 地址。");
-      const extras=adminJsonObject(form.elements.extra.value,"扩展资料");
+      const extras=adminJsonObject(form.elements.extra.value,"其他扩展资料");
+      const structured=adminCollectStructuredGameContent(form);
       const status=form.elements.status.value.trim(),statusLabel=form.elements.statusLabel.value.trim();
       const platforms=form.elements.platforms.value.split(",").map(x=>x.trim()).filter(Boolean);
       const score=form.elements.score.value.trim();
-      const contentData={...extras,id,name,avatar,type:form.elements.type.value.trim(),score:score===""?null:Number(score),status,statusLabel,description:form.elements.description.value.trim(),region:form.elements.region.value.trim(),platforms,language:form.elements.language.value.trim(),registerUrl:form.elements.registerUrl.value.trim(),downloadUrl:form.elements.downloadUrl.value.trim(),shopUrl:form.elements.shopUrl.value.trim(),adminUrl:form.elements.adminUrl.value.trim(),updatedAt:form.elements.updatedAt.value||dateKey(),isBest:form.elements.is_best.checked};
-      delete contentData.announcements;delete contentData.redeemCodes;delete contentData.__seed_sort_order;
+      const contentData={...extras,id,name,avatar,type:form.elements.type.value.trim(),score:score===""?null:Number(score),status,statusLabel,description:form.elements.description.value.trim(),region:form.elements.region.value.trim(),platforms,language:form.elements.language.value.trim(),registerUrl:form.elements.registerUrl.value.trim(),downloadUrl:form.elements.downloadUrl.value.trim(),shopUrl:form.elements.shopUrl.value.trim(),updatedAt:form.elements.updatedAt.value||dateKey(),isBest:form.elements.is_best.checked,versionSettings:structured.versionSettings,dailyBenefits:structured.dailyBenefits};
+      if(structured.rechargePackages)contentData.rechargePackages=structured.rechargePackages;else delete contentData.rechargePackages;
+      delete contentData.adminUrl;delete contentData.announcements;delete contentData.redeemCodes;delete contentData.__seed_sort_order;
       const payload={id,name,status,status_label:statusLabel,is_best:form.elements.is_best.checked,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData};
       const result=row?await supabase.from("qy_games").update(payload).eq("id",row.id):await supabase.from("qy_games").insert(payload);
       if(result.error)throw result.error;
@@ -1244,6 +1399,7 @@ function adminGameEditor(gameId){
   });
   formHost.scrollIntoView({behavior:"smooth",block:"start"});
 }
+
 async function adminToggleGame(id){
   const row=adminCache.games.find(item=>item.id===id);if(!row)return;
   const {error}=await supabase.from("qy_games").update({is_published:!row.is_published}).eq("id",id);
@@ -2260,8 +2416,8 @@ async function adminAuditPage(page=0){
   app.innerHTML=`<section class="admin-shell">${adminPageHeader("管理操作日志","按时间、管理员、操作类型及数据对象查询。日志仅管理员可读取。")}
     <form id="adminAuditFilters" class="admin-audit-filters">
       <label><span>操作关键词</span><input id="adminAuditSearch" type="search" maxlength="80" placeholder="操作、对象或记录 ID"></label>
-      <label><span>对象类型</span><select id="adminAuditEntity"><option value="">全部对象</option><option value="qy_profiles">玩家账号</option><option value="community_posts">社区帖子</option><option value="community_comments">社区评论</option><option value="game_reviews">游戏测评</option><option value="qy_avatar_requests">头像申请</option><option value="qy_games">游戏资料</option><option value="qy_announcements">公告</option><option value="qy_redeem_codes">兑换码</option><option value="qy_site_settings">网站设置</option><option value="qy_shop_products">商城商品</option><option value="qy_shop_categories">商城分类</option><option value="qy_shop_orders">商城订单</option><option value="qy_shop_campaigns">商城活动</option><option value="qy_shop_campaign_products">活动商品关联</option></select></label>
-      <label><span>操作类型</span><select id="adminAuditAction"><option value="">全部操作</option><option value="insert">新增</option><option value="update">修改</option><option value="delete">删除</option><option value="ban">封禁玩家</option><option value="unban">解除封禁</option><option value="role_change">调整角色</option><option value="player_access_update">修改玩家权限</option><option value="lock">锁定帖子</option><option value="unlock">解锁帖子</option><option value="status">修改处理状态</option><option value="approve">通过头像审核</option><option value="reject">拒绝头像申请</option><option value="shop_order_processing">订单开始处理</option><option value="shop_order_fulfilled">订单完成</option><option value="shop_order_cancelled">订单取消及退款</option></select></label>
+      <label><span>对象类型</span><select id="adminAuditEntity"><option value="">全部对象</option><option value="qy_profiles">玩家账号</option><option value="community_posts">社区帖子</option><option value="community_comments">社区评论</option><option value="game_reviews">游戏测评</option><option value="qy_avatar_requests">头像申请</option><option value="qy_games">游戏资料</option><option value="qy_game_operator_accounts">游戏运营账号</option><option value="qy_announcements">公告</option><option value="qy_redeem_codes">兑换码</option><option value="qy_site_settings">网站设置</option><option value="qy_shop_products">商城商品</option><option value="qy_shop_categories">商城分类</option><option value="qy_shop_orders">商城订单</option><option value="qy_shop_campaigns">商城活动</option><option value="qy_shop_campaign_products">活动商品关联</option></select></label>
+      <label><span>操作类型</span><select id="adminAuditAction"><option value="">全部操作</option><option value="insert">新增</option><option value="update">修改</option><option value="delete">删除</option><option value="ban">封禁玩家</option><option value="unban">解除封禁</option><option value="role_change">调整角色</option><option value="player_access_update">修改玩家权限</option><option value="lock">锁定帖子</option><option value="unlock">解锁帖子</option><option value="status">修改处理状态</option><option value="approve">通过头像审核</option><option value="reject">拒绝头像申请</option><option value="shop_order_processing">订单开始处理</option><option value="shop_order_fulfilled">订单完成</option><option value="shop_order_cancelled">订单取消及退款</option><option value="game_operator_credentials_update">更新游戏运营账号</option></select></label>
       <label><span>管理员 UID（可选）</span><input id="adminAuditActor" type="text" maxlength="36" placeholder="完整 UUID"></label>
       <label><span>开始日期</span><input id="adminAuditFrom" type="date"></label><label><span>结束日期</span><input id="adminAuditTo" type="date"></label>
       <div class="admin-audit-filter-actions"><button class="primary" type="submit">应用筛选</button><button class="admin-small-btn" id="adminAuditReset" type="button">清除</button></div>
@@ -2285,7 +2441,7 @@ async function adminAuditPage(page=0){
       if(qText)query=query.or(`action.ilike.%${qText}%,entity_type.ilike.%${qText}%,entity_id.ilike.%${qText}%`);
       const {data:rows,error,count}=await query.range(currentPage*pageSize,currentPage*pageSize+pageSize-1);if(error)throw error;
       const actorNames=await adminLoadPlayerCards((rows||[]).map(x=>x.actor_id));
-      const labels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整角色",lock:"锁定帖子",unlock:"解锁帖子",player_access_update:"修改玩家权限",approve:"通过头像审核",reject:"拒绝头像申请",status:"修改帖子状态"};
+      const labels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整角色",lock:"锁定帖子",unlock:"解锁帖子",player_access_update:"修改玩家权限",approve:"通过头像审核",reject:"拒绝头像申请",status:"修改帖子状态",game_operator_credentials_update:"更新游戏运营账号"};
       body.innerHTML=(rows||[]).map(r=>{const detail=JSON.stringify({before:r.old_data,after:r.new_data},null,2);return `<tr><td><span class="admin-status-pill ${r.action==="delete"||r.action==="ban"?"is-off":""}">${safe(labels[r.action]||r.action)}</span></td><td>${safe(r.entity_type)}</td><td><code>${safe(r.entity_id||"—")}</code></td><td><strong>${safe(actorNames.get(r.actor_id)?.display_name||"管理员")}</strong><small>${safe(r.actor_id||"")}</small></td><td><details class="admin-audit-detail"><summary>查看详情</summary><pre>${safe(detail||"无详细数据")}</pre></details></td><td><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></td></tr>`}).join("")||'<tr><td colspan="6" class="admin-table-empty">没有符合条件的管理日志。</td></tr>';
       const total=Number(count)||0,totalPages=Math.max(1,Math.ceil(total/pageSize));
       $("#adminAuditCount").textContent=`共 ${adminStatsNumber(total)} 条记录`;
@@ -2310,6 +2466,7 @@ async function adminPage(section="overview",subsection=null){
     const {data:isAdmin,error:adminError}=await supabase.rpc("qy_is_admin");if(adminError)throw adminError;
     if(isAdmin!==true){app.innerHTML=`<section class="panel empty"><h2>无权访问</h2><p>当前账号没有青衣网站管理员权限。游戏运营后台与本管理后台相互独立。</p><a class="primary" href="#home">返回首页</a></section>`;return;}
     if(section==="games"){await adminGamesPage();return}
+    if(section==="operators"){await adminGameOperatorsPage(subsection?decodeURIComponent(subsection):null);return}
     if(section==="announcements"){await adminAnnouncementsPage();return}
     if(section==="codes"){await adminCodesPage();return}
     if(section==="players"){await adminPlayersPage();return}
@@ -2324,11 +2481,11 @@ async function adminPage(section="overview",subsection=null){
     const [{data:stats,error:statsError},{data:audit,error:auditError}]=await Promise.all([supabase.rpc("qy_admin_get_dashboard_stats"),supabase.from("qy_admin_audit_logs").select("id,action,entity_type,entity_id,created_at").order("created_at",{ascending:false}).limit(8)]);
     if(statsError)throw statsError;if(auditError)throw auditError;
     const cards=[["游戏资料",stats.games,"已发布 "+stats.published_games,"🎮","games"],["公告内容",stats.announcements,"已发布 "+stats.published_announcements,"📢","announcements"],["兑换码",stats.redeem_codes,"按游戏分别管理","🎟️","codes"],["玩家账号",stats.players,"封禁 "+stats.banned_players,"👥","players"],["社区帖子",stats.community_posts,"评论 "+stats.community_comments,"💬","community"],["游戏测评",stats.game_reviews,"头像待审核 "+stats.pending_avatar_requests,"⭐","community/reviews"]];
-    const actionLabels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整玩家角色",lock:"锁定帖子",unlock:"解除锁定",player_access_update:"修改玩家权限",approve:"通过头像审核",reject:"拒绝头像申请",status:"修改帖子状态",shop_order_processing:"订单开始处理",shop_order_fulfilled:"订单完成",shop_order_cancelled:"订单取消及退款"};
+    const actionLabels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整玩家角色",lock:"锁定帖子",unlock:"解除锁定",player_access_update:"修改玩家权限",approve:"通过头像审核",reject:"拒绝头像申请",status:"修改帖子状态",shop_order_processing:"订单开始处理",shop_order_fulfilled:"订单完成",shop_order_cancelled:"订单取消及退款",game_operator_credentials_update:"更新游戏运营账号"};
     app.innerHTML=`<section class="admin-shell"><header class="admin-header"><div><span class="admin-eyebrow">QINGYI CONTROL CENTER</span><h1>青衣网站管理后台</h1><p>欢迎回来，${safe(activeSession.user.email||"网站管理员")}。游戏后台链接仍属于各款游戏自身，本后台只管理青衣游戏平台。</p></div><span class="admin-secure-pill">管理员权限已验证</span></header>
       <div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>内容数据源：${contentDataSource==="supabase"?"Supabase 内容库":"本地 JSON 回退"}</strong><p>${contentDataSource==="supabase"?"前台已读取 Supabase 中的游戏、公告及兑换码资料。":"当前页面使用本地 JSON 资料；请先执行内容库迁移并确认导入成功。"}</p></div></div>
       <div class="admin-stats-grid">${cards.map(([label,value,sub,icon,href])=>`<a class="admin-stat-card" href="#admin/${href}"><span class="admin-stat-icon">${icon}</span><strong>${Number(value||0).toLocaleString("zh-CN")}</strong><b>${label}</b><small>${safe(sub)}</small></a>`).join("")}</div>
-      <div class="admin-module-grid"><a href="#admin/games"><strong>游戏管理</strong><span>新增、编辑、发布、下架游戏及封面</span><b>进入模块 →</b></a><a href="#admin/announcements"><strong>公告管理</strong><span>发布、编辑、置顶网站公告及游戏公告</span><b>进入模块 →</b></a><a href="#admin/codes"><strong>兑换码管理</strong><span>按游戏新增、编辑和维护兑换码</span><b>进入模块 →</b></a><a href="#admin/players"><strong>玩家管理</strong><span>账号、角色、封禁状态及成长资料</span><b>进入模块 →</b></a><a href="#admin/community"><strong>社区管理</strong><span>帖子、评论、游戏测评及头像审核</span><b>进入模块 →</b></a><a href="#admin/stats"><strong>数据统计</strong><span>玩家、内容与社区活动概览</span><b>进入模块 →</b></a><a href="#admin/shop"><strong>青衣商城</strong><span>商品目录、分类、积分定价、等级门槛与库存资料</span><b>管理商城 →</b></a></div>
+      <div class="admin-module-grid"><a href="#admin/games"><strong>游戏管理</strong><span>新增、编辑、发布、下架游戏及封面</span><b>进入模块 →</b></a><a href="#admin/operators"><strong>游戏运营后台模板</strong><span>集中保存每款游戏的登录地址、备注、账号及加密密码</span><b>管理运营账号 →</b></a><a href="#admin/announcements"><strong>公告管理</strong><span>发布、编辑、置顶网站公告及游戏公告</span><b>进入模块 →</b></a><a href="#admin/codes"><strong>兑换码管理</strong><span>按游戏新增、编辑和维护兑换码</span><b>进入模块 →</b></a><a href="#admin/players"><strong>玩家管理</strong><span>账号、角色、封禁状态及成长资料</span><b>进入模块 →</b></a><a href="#admin/community"><strong>社区管理</strong><span>帖子、评论、游戏测评及头像审核</span><b>进入模块 →</b></a><a href="#admin/stats"><strong>数据统计</strong><span>玩家、内容与社区活动概览</span><b>进入模块 →</b></a><a href="#admin/shop"><strong>青衣商城</strong><span>商品目录、分类、积分定价、等级门槛与库存资料</span><b>管理商城 →</b></a></div>
       <section class="admin-audit-card"><div class="admin-section-heading"><div><h2>最近管理操作</h2><p>仅展示由管理员权限操作产生的记录。</p></div><a href="#admin/audit">查看全部 →</a></div>${audit?.length?`<div class="admin-audit-list">${audit.map(item=>`<div><span>${safe(actionLabels[item.action]||item.action)}</span><strong>${safe(item.entity_type)} · ${safe(item.entity_id||"—")}</strong><time>${safe(new Date(item.created_at).toLocaleString("zh-CN"))}</time></div>`).join("")}</div>`:'<p class="admin-empty-note">暂无管理操作记录。</p>'}</section></section>`;
   }catch(error){app.innerHTML=`<section class="panel empty"><h2>管理后台加载失败</h2><p>${safe(error.message||"请确认已执行第五阶段数据库迁移。")}</p><a href="#home">返回首页</a></section>`}
 }

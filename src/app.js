@@ -1269,13 +1269,121 @@ async function adminCommunityLoadTab(tab){
     host.innerHTML='<div class="admin-crud-card admin-table-empty">未知社区管理分类。</div>';
   }catch(error){host.innerHTML=`<div class="admin-crud-card admin-table-error">${safe(adminErrorText(error))}</div>`}
 }
-async function adminAuditPage(){
-  app.innerHTML=`<section class="admin-shell">${adminPageHeader("管理操作日志","查看玩家权限、封禁、帖子审核、测评删除及内容管理操作记录。日志仅管理员可读取。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>搜索日志</span><input id="adminAuditSearch" type="search" placeholder="操作、表名或记录 ID"></label><select id="adminAuditEntity" class="admin-toolbar-select"><option value="">全部对象</option><option value="qy_profiles">玩家账号</option><option value="community_posts">社区帖子</option><option value="community_comments">社区评论</option><option value="game_reviews">游戏测评</option><option value="qy_avatar_requests">头像申请</option><option value="qy_games">游戏资料</option><option value="qy_announcements">公告</option><option value="qy_redeem_codes">兑换码</option><option value="qy_site_settings">网站设置</option></select></div><div class="admin-crud-card"><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>操作</th><th>对象</th><th>记录 ID</th><th>详情</th><th>时间</th></tr></thead><tbody id="adminAuditRows"><tr><td colspan="5">正在读取管理日志…</td></tr></tbody></table></div><p class="admin-inline-note">显示最近 300 条管理日志。初始 SQL 导入不记作管理员手动操作。</p></div></section>`;
-  const body=$("#adminAuditRows");let rows=[];
-  try{const {data,error}=await supabase.from("qy_admin_audit_logs").select("id,actor_id,action,entity_type,entity_id,old_data,new_data,created_at").order("created_at",{ascending:false}).limit(300);if(error)throw error;rows=data||[];const names=await adminLoadPlayerCards(rows.map(x=>x.actor_id));
-    const labels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整角色",lock:"锁定帖子",unlock:"解锁帖子",status:"修改处理状态",approve:"通过头像审核",reject:"拒绝头像申请"};
-    const paint=()=>{const q=$("#adminAuditSearch").value.trim().toLowerCase(),entity=$("#adminAuditEntity").value;const filtered=rows.filter(r=>(!entity||r.entity_type===entity)&&`${r.action} ${r.entity_type} ${r.entity_id} ${names.get(r.actor_id)?.display_name||""}`.toLowerCase().includes(q));body.innerHTML=filtered.map(r=>{const detail=JSON.stringify({before:r.old_data,after:r.new_data},null,2);return `<tr><td><span class="admin-status-pill ${r.action==="delete"||r.action==="ban"?"is-off":""}">${safe(labels[r.action]||r.action)}</span></td><td>${safe(r.entity_type)}</td><td><code>${safe(r.entity_id||"—")}</code></td><td><details class="admin-audit-detail"><summary>${safe(names.get(r.actor_id)?.display_name||"管理员")}</summary><pre>${safe(detail||"无详细数据")}</pre></details></td><td><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></td></tr>`}).join("")||'<tr><td colspan="5" class="admin-table-empty">没有符合条件的管理日志。</td></tr>'};$("#adminAuditSearch").addEventListener("input",paint);$("#adminAuditEntity").addEventListener("change",paint);paint();
-  }catch(error){body.innerHTML=`<tr><td colspan="5" class="admin-table-error">${safe(adminErrorText(error))}</td></tr>`}
+function adminStatsNumber(value){return Number(value||0).toLocaleString("zh-CN")}
+function adminStatsLineChart(rows,series,title,description){
+  const width=820,height=220,pad={left:42,right:18,top:18,bottom:34};
+  const innerW=width-pad.left-pad.right,innerH=height-pad.top-pad.bottom;
+  const allValues=rows.flatMap(row=>series.map(item=>Math.max(0,Number(item.get?item.get(row):row[item.key])||0)));
+  const maxValue=Math.max(1,...allValues);
+  const xAt=i=>pad.left+(rows.length<=1?innerW/2:(i/(rows.length-1))*innerW);
+  const yAt=value=>pad.top+innerH-(Math.max(0,Number(value)||0)/maxValue)*innerH;
+  const grid=[0,.25,.5,.75,1].map(f=>{
+    const y=pad.top+innerH-(f*innerH),v=Math.round(maxValue*f);
+    return `<line x1="${pad.left}" y1="${y}" x2="${width-pad.right}" y2="${y}" stroke="#e9eef7" stroke-dasharray="3 5"/><text x="${pad.left-9}" y="${y+4}" text-anchor="end" fill="#8b98ab" font-size="10">${v}</text>`;
+  }).join("");
+  const paths=series.map(item=>{
+    const values=rows.map(row=>Math.max(0,Number(item.get?item.get(row):row[item.key])||0));
+    const points=values.map((v,i)=>`${xAt(i)},${yAt(v)}`).join(" ");
+    const circles=values.map((v,i)=>`<circle cx="${xAt(i)}" cy="${yAt(v)}" r="3.2" fill="${item.color}"><title>${safe(rows[i]?.date||"")} · ${safe(item.label)}：${v}</title></circle>`).join("");
+    return `<polyline points="${points}" fill="none" stroke="${item.color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>${circles}`;
+  }).join("");
+  const labelIndices=[...new Set([0,Math.floor((rows.length-1)*.25),Math.floor((rows.length-1)*.5),Math.floor((rows.length-1)*.75),Math.max(0,rows.length-1)])];
+  const labels=labelIndices.map(i=>{const date=String(rows[i]?.date||"");return `<text x="${xAt(i)}" y="${height-10}" text-anchor="middle" fill="#8794a8" font-size="10">${safe(date.slice(5).replace("-","/"))}</text>`}).join("");
+  return `<article class="admin-analytics-chart"><div class="admin-analytics-chart-heading"><div><h3>${safe(title)}</h3><p>${safe(description||"")}</p></div><div class="admin-chart-legend">${series.map(x=>`<span><i style="background:${x.color}"></i>${safe(x.label)}</span>`).join("")}</div></div><div class="admin-chart-svg-wrap"><svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${safe(title)}趋势图">${grid}${paths}${labels}</svg></div></article>`;
+}
+function adminStatsBarList(rows,labelKey,valueKey,emptyText="暂无数据"){
+  if(!rows?.length)return `<p class="admin-empty-note">${safe(emptyText)}</p>`;
+  const max=Math.max(1,...rows.map(row=>Number(row[valueKey])||0));
+  return `<div class="admin-analytics-bars">${rows.map(row=>{const value=Math.max(0,Number(row[valueKey])||0),width=Math.round(value/max*100);return `<div class="admin-analytics-bar-row"><span>${safe(row[labelKey])}</span><div class="admin-analytics-bar-track"><i style="width:${width}%"></i></div><strong>${adminStatsNumber(value)}</strong></div>`}).join("")}</div>`;
+}
+async function adminStatsPage(days=30){
+  const range=[7,30,90].includes(Number(days))?Number(days):30;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("数据统计与分析","根据 Supabase 中已有的真实记录生成趋势、玩家成长分布、社区活动及游戏参与度参考。")}
+    <div class="admin-analytics-toolbar"><div><strong>统计时间范围</strong><small>日期按网站现有 Asia/Shanghai 时区汇总</small></div><label><span class="sr-only">统计范围</span><select id="adminAnalyticsRange" class="admin-toolbar-select"><option value="7" ${range===7?"selected":""}>最近 7 天</option><option value="30" ${range===30?"selected":""}>最近 30 天</option><option value="90" ${range===90?"selected":""}>最近 90 天</option></select></label></div>
+    <div class="admin-analytics-loading"><div class="loading-spinner"></div><p>正在汇总真实业务数据…</p></div></section>`;
+  $("#adminAnalyticsRange")?.addEventListener("change",event=>adminStatsPage(Number(event.target.value)));
+  try{
+    const {data,error}=await supabase.rpc("qy_admin_get_analytics",{p_days:range});if(error)throw error;
+    const summary=data?.summary||{},daily=Array.isArray(data?.daily)?data.daily:[];
+    const cards=[
+      ["玩家总数",summary.players,"新增 "+adminStatsNumber(summary.new_players)+`（${range}天）`,"👥"],
+      ["活跃玩家",summary.active_players,`${range}天内至少有一次主动互动`,"⚡"],
+      ["累计签到",summary.checkins_total,"本期 "+adminStatsNumber(summary.checkins_period),"📅"],
+      ["积分流通余额",summary.points_balance_total,"玩家当前积分余额合计", "🪙"],
+      ["社区帖子浏览",summary.post_views_total,"所有帖子 view_count 累计", "👀"],
+      ["游戏测评",summary.reviews_total,"平均评分 "+(summary.average_rating==null?"暂无":Number(summary.average_rating).toFixed(2)+" / 5"),"⭐"],
+      ["私信发送",summary.messages_total,"历史消息总数", "✉"],
+      ["管理操作",summary.admin_actions_total,"本期 "+adminStatsNumber(summary.admin_actions_period),"🛡"]
+    ];
+    const charts=[
+      adminStatsLineChart(daily,[{key:"registrations",label:"新增玩家",color:"#1672ea"}],"玩家注册趋势","按玩家资料创建时间统计"),
+      adminStatsLineChart(daily,[{key:"checkins",label:"签到次数",color:"#16a36a"}],"每日签到趋势","按签到日期统计，不按页面访问推算"),
+      adminStatsLineChart(daily,[{key:"posts",label:"帖子",color:"#1672ea"},{key:"comments",label:"评论",color:"#f28a24"}],"社区内容活动","按发帖和评论创建时间统计"),
+      adminStatsLineChart(daily,[{key:"post_likes",label:"帖子点赞",color:"#1672ea"},{key:"comment_likes",label:"评论点赞",color:"#8b6bd6"}],"社区点赞趋势","统计真实点赞记录"),
+      adminStatsLineChart(daily,[{key:"reviews",label:"测评",color:"#e08b2e"},{key:"follows",label:"关注",color:"#16a3a0"}],"玩家关系与测评","按测评和关注记录创建时间统计"),
+      adminStatsLineChart(daily,[{key:"admin_actions",label:"管理操作",color:"#64748b"}],"后台操作趋势","按管理审计日志创建时间统计")
+    ].join("");
+    const gameRows=Array.isArray(data?.games)?data.games:[];
+    const gameTable=gameRows.length?`<div class="admin-table-wrap"><table class="admin-data-table admin-analytics-game-table"><thead><tr><th>游戏</th><th>社区帖子</th><th>帖子累计浏览</th><th>帖子点赞</th><th>测评数量</th><th>平均评分</th></tr></thead><tbody>${gameRows.map(g=>`<tr><td><strong>${safe(g.name)}</strong><small>${safe(g.game_id)}</small></td><td>${adminStatsNumber(g.community_post_count)}</td><td>${adminStatsNumber(g.community_post_views)}</td><td>${adminStatsNumber(g.community_post_likes)}</td><td>${adminStatsNumber(g.review_count)}</td><td>${g.average_rating==null?"暂无":Number(g.average_rating).toFixed(2)+" / 5"}</td></tr>`).join("")}</tbody></table></div>`:'<p class="admin-empty-note">暂无已发布游戏的社区互动记录。</p>';
+    app.innerHTML=`<section class="admin-shell">${adminPageHeader("数据统计与分析","统计数据来自已存在的玩家、社区、签到、测评及管理记录；不使用推测数据。")}
+      <div class="admin-analytics-toolbar"><div><strong>统计时间范围</strong><small>${safe(data?.period?.start_date||"")} 至 ${safe(data?.period?.end_date||"")} · Asia/Shanghai</small></div><label><span class="sr-only">统计范围</span><select id="adminAnalyticsRange" class="admin-toolbar-select"><option value="7" ${range===7?"selected":""}>最近 7 天</option><option value="30" ${range===30?"selected":""}>最近 30 天</option><option value="90" ${range===90?"selected":""}>最近 90 天</option></select></label></div>
+      <div class="admin-analytics-kpis">${cards.map(([label,value,desc,icon])=>`<article class="admin-analytics-kpi"><span>${icon}</span><strong>${adminStatsNumber(value)}</strong><b>${safe(label)}</b><small>${safe(desc)}</small></article>`).join("")}</div>
+      <div class="admin-analytics-chart-grid">${charts}</div>
+      <div class="admin-analytics-two-col"><section class="admin-analytics-panel"><div class="admin-section-heading"><div><h2>玩家等级分布</h2><p>按当前 qy_player_stats.level 统计普通玩家</p></div></div>${adminStatsBarList(data?.level_distribution||[],"label","count")}</section>
+      <section class="admin-analytics-panel"><div class="admin-section-heading"><div><h2>青衣积分分布</h2><p>按玩家当前积分余额分段统计</p></div></div>${adminStatsBarList(data?.point_distribution||[],"label","count")}</section></div>
+      <div class="admin-analytics-two-col"><section class="admin-analytics-panel"><div class="admin-section-heading"><div><h2>游戏测评分布</h2><p>1–5 星的实际测评数量</p></div></div>${adminStatsBarList((data?.rating_distribution||[]).map(x=>({...x,label:`${x.rating} 星`})),"label","count")}</section>
+      <section class="admin-analytics-panel"><div class="admin-section-heading"><div><h2>游戏社区参与度参考</h2><p>依据游戏关联帖子和测评记录</p></div></div><p class="admin-analytics-note">${safe(data?.game_ranking_note||"")}</p>${gameTable}</section></div>
+      <section class="admin-analytics-panel admin-analytics-footnote"><strong>统计口径说明</strong><p>活跃玩家：统计期内至少发布帖子、评论、点赞、签到、提交测评、关注玩家或发送私信一次的未封禁普通玩家。积分流通余额与经验余额为当前玩家账户合计。帖子累计浏览量来自 community_posts.view_count。</p><p>目前没有独立的游戏详情页浏览量历史记录，因此不会显示“游戏详情浏览量”或以帖子浏览量冒充游戏浏览量。游戏参与度只反映社区帖子和测评互动。</p><p>历史数据从原表已有 created_at / checkin_date 记录汇总；部署 5D 前没有被采集的历史行为不会被补造。</p></section></section>`;
+    $("#adminAnalyticsRange")?.addEventListener("change",event=>adminStatsPage(Number(event.target.value)));
+  }catch(error){
+    app.innerHTML=`<section class="admin-shell">${adminPageHeader("数据统计与分析","读取管理员统计 RPC。") }<div class="admin-notice"><strong>统计数据暂时无法读取</strong><p>${safe(adminErrorText(error))}</p><p>请确认已执行 202611300024_qy_admin_analytics.sql，并使用管理员账号访问。</p><button class="admin-small-btn" id="adminStatsRetry" type="button">重试</button></div></section>`;
+    $("#adminStatsRetry")?.addEventListener("click",()=>adminStatsPage(range));
+  }
+}
+
+async function adminAuditPage(page=0){
+  const pageSize=50;let currentPage=Math.max(0,Number(page)||0);
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("管理操作日志","按时间、管理员、操作类型及数据对象查询。日志仅管理员可读取。")}
+    <form id="adminAuditFilters" class="admin-audit-filters">
+      <label><span>操作关键词</span><input id="adminAuditSearch" type="search" maxlength="80" placeholder="操作、对象或记录 ID"></label>
+      <label><span>对象类型</span><select id="adminAuditEntity"><option value="">全部对象</option><option value="qy_profiles">玩家账号</option><option value="community_posts">社区帖子</option><option value="community_comments">社区评论</option><option value="game_reviews">游戏测评</option><option value="qy_avatar_requests">头像申请</option><option value="qy_games">游戏资料</option><option value="qy_announcements">公告</option><option value="qy_redeem_codes">兑换码</option><option value="qy_site_settings">网站设置</option></select></label>
+      <label><span>操作类型</span><select id="adminAuditAction"><option value="">全部操作</option><option value="insert">新增</option><option value="update">修改</option><option value="delete">删除</option><option value="ban">封禁玩家</option><option value="unban">解除封禁</option><option value="role_change">调整角色</option><option value="player_access_update">修改玩家权限</option><option value="lock">锁定帖子</option><option value="unlock">解锁帖子</option><option value="status">修改处理状态</option><option value="approve">通过头像审核</option><option value="reject">拒绝头像申请</option></select></label>
+      <label><span>管理员 UID（可选）</span><input id="adminAuditActor" type="text" maxlength="36" placeholder="完整 UUID"></label>
+      <label><span>开始日期</span><input id="adminAuditFrom" type="date"></label><label><span>结束日期</span><input id="adminAuditTo" type="date"></label>
+      <div class="admin-audit-filter-actions"><button class="primary" type="submit">应用筛选</button><button class="admin-small-btn" id="adminAuditReset" type="button">清除</button></div>
+    </form>
+    <div class="admin-crud-card"><div class="admin-section-heading"><div><h2>审计记录</h2><p id="adminAuditCount">正在读取…</p></div><span class="admin-audit-page-label" id="adminAuditPageLabel"></span></div><div class="admin-table-wrap"><table class="admin-data-table admin-moderation-table"><thead><tr><th>操作</th><th>对象</th><th>记录 ID</th><th>管理员</th><th>前后数据</th><th>时间</th></tr></thead><tbody id="adminAuditRows"><tr><td colspan="6">正在读取管理日志…</td></tr></tbody></table></div><div class="admin-pagination" id="adminAuditPagination"></div><p class="admin-inline-note">每页显示 ${pageSize} 条，可通过日期、管理员 UID、对象类型及操作类型筛选。数据库总数使用精确计数。</p></div></section>`;
+  const form=$("#adminAuditFilters"),body=$("#adminAuditRows");
+  const load=async(nextPage=currentPage)=>{
+    currentPage=Math.max(0,nextPage);body.innerHTML='<tr><td colspan="6">正在读取管理日志…</td></tr>';
+    try{
+      const qText=$("#adminAuditSearch").value.trim().replace(/[(),.%_*\\]/g," ").replace(/\s+/g," ").slice(0,80);
+      const entity=$("#adminAuditEntity").value,action=$("#adminAuditAction").value,actor=$("#adminAuditActor").value.trim();
+      const from=$("#adminAuditFrom").value,to=$("#adminAuditTo").value;
+      if(actor&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actor))throw new Error("管理员 UID 格式不正确，请填写完整 UUID。");
+      if(from&&to&&from>to)throw new Error("开始日期不能晚于结束日期。");
+      let query=supabase.from("qy_admin_audit_logs").select("id,actor_id,action,entity_type,entity_id,old_data,new_data,created_at",{count:"exact"}).order("created_at",{ascending:false});
+      if(entity)query=query.eq("entity_type",entity);
+      if(action)query=query.eq("action",action);
+      if(actor)query=query.eq("actor_id",actor);
+      if(from)query=query.gte("created_at",new Date(`${from}T00:00:00+08:00`).toISOString());
+      if(to){const end=new Date(`${to}T00:00:00+08:00`);end.setUTCDate(end.getUTCDate()+1);query=query.lt("created_at",end.toISOString())}
+      if(qText)query=query.or(`action.ilike.%${qText}%,entity_type.ilike.%${qText}%,entity_id.ilike.%${qText}%`);
+      const {data:rows,error,count}=await query.range(currentPage*pageSize,currentPage*pageSize+pageSize-1);if(error)throw error;
+      const actorNames=await adminLoadPlayerCards((rows||[]).map(x=>x.actor_id));
+      const labels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整角色",lock:"锁定帖子",unlock:"解锁帖子",player_access_update:"修改玩家权限",approve:"通过头像审核",reject:"拒绝头像申请",status:"修改帖子状态"};
+      body.innerHTML=(rows||[]).map(r=>{const detail=JSON.stringify({before:r.old_data,after:r.new_data},null,2);return `<tr><td><span class="admin-status-pill ${r.action==="delete"||r.action==="ban"?"is-off":""}">${safe(labels[r.action]||r.action)}</span></td><td>${safe(r.entity_type)}</td><td><code>${safe(r.entity_id||"—")}</code></td><td><strong>${safe(actorNames.get(r.actor_id)?.display_name||"管理员")}</strong><small>${safe(r.actor_id||"")}</small></td><td><details class="admin-audit-detail"><summary>查看详情</summary><pre>${safe(detail||"无详细数据")}</pre></details></td><td><small>${safe(new Date(r.created_at).toLocaleString("zh-CN"))}</small></td></tr>`}).join("")||'<tr><td colspan="6" class="admin-table-empty">没有符合条件的管理日志。</td></tr>';
+      const total=Number(count)||0,totalPages=Math.max(1,Math.ceil(total/pageSize));
+      $("#adminAuditCount").textContent=`共 ${adminStatsNumber(total)} 条记录`;
+      $("#adminAuditPageLabel").textContent=`第 ${currentPage+1} / ${totalPages} 页`;
+      $("#adminAuditPagination").innerHTML=`<button class="admin-small-btn" id="adminAuditPrev" type="button" ${currentPage<=0?"disabled":""}>← 上一页</button><span>显示 ${total?currentPage*pageSize+1:0}–${Math.min((currentPage+1)*pageSize,total)} 条</span><button class="admin-small-btn" id="adminAuditNext" type="button" ${currentPage+1>=totalPages?"disabled":""}>下一页 →</button>`;
+      $("#adminAuditPrev")?.addEventListener("click",()=>load(currentPage-1));
+      $("#adminAuditNext")?.addEventListener("click",()=>load(currentPage+1));
+    }catch(error){body.innerHTML=`<tr><td colspan="6" class="admin-table-error">${safe(adminErrorText(error))}</td></tr>`;$("#adminAuditCount").textContent="查询失败";$("#adminAuditPagination").innerHTML=""}
+  };
+  form.addEventListener("submit",event=>{event.preventDefault();load(0)});
+  $("#adminAuditReset").addEventListener("click",()=>{form.reset();load(0)});
+  await load(currentPage);
 }
 
 async function adminPage(section="overview",subsection=null){
@@ -1293,6 +1401,7 @@ async function adminPage(section="overview",subsection=null){
     if(section==="players"){await adminPlayersPage();return}
     if(section==="community"){await adminCommunityPage(["posts","comments","reviews","avatars"].includes(subsection)?subsection:"posts");return}
     if(section==="audit"){await adminAuditPage();return}
+    if(section==="stats"){await adminStatsPage(30);return}
     if(section!=="overview"){
       const moduleNames={stats:"数据统计"};
       app.innerHTML=`<section class="admin-shell">${adminPageHeader(moduleNames[section]||"管理模块","该模块将在第五阶段 5D 实施。") }<div class="admin-notice"><strong>尚未开放</strong><p>玩家管理与社区审核已在第五阶段 5C 开放；完整数据统计与趋势分析将在 5D 实施。</p></div></section>`;return;

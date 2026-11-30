@@ -145,3 +145,9 @@ python -m http.server 8000
 - 论坛发帖分类调整为 Bug 反馈、反馈建议、综合讨论，并按分类选择青衣游戏网站、具体游戏或不指定游戏。
 - 新增迁移：`202611300035_qy_group_chats_and_forum_targets.sql`、`202611300036_qy_admin_create_game_with_announcement.sql`。
 - 详细部署与回归清单见 `OPTIMIZATION-20261130-GROUP-ADMIN-FORUM.md`。
+
+## 2026-11-30 兑换码自动公告优化
+
+本轮增加兑换码有效期“至内测结束”选项。管理员新增并发布兑换码时，系统会在同一数据库事务中创建所属游戏的“新增兑换码”公告，正文自动包含兑换码、奖励内容和有效期。该公告仅显示在对应游戏详情页，不会进入全站公告中心。
+
+部署前请执行 `supabase/migrations/202611300037_qy_redeem_code_auto_game_announcement.sql`，详情及回归测试见 `REDEEM-CODE-AUTO-ANNOUNCEMENT-20261130.md`。

@@ -861,6 +861,62 @@ async function refreshViewerBanStatus(){
   return currentViewerIsBanned;
 }
 
+function renderDmInboxRows(rows){
+  return rows.length?rows.map(x=>`<a class="dm-thread" href="#messages/${x.other_user_id}"><div class="dm-avatar">${x.avatar_url?`<img src="${safe(x.avatar_url)}" alt="">`:"♙"}</div><div class="dm-thread-main"><div class="dm-thread-top"><strong>${safe(x.display_name||"青衣玩家")}</strong><small>${safe(dmDate(x.last_message_at))}</small></div><p>${safe(x.last_message||"")}</p></div>${Number(x.unread_count)>0?`<span class="dm-unread">${Number(x.unread_count)}</span>`:""}</a>`).join(""):'<div class="empty">还没有私信会话。进入其他玩家主页，点击「发私信」即可开始交流。</div>';
+}
+function renderDmMessageRows(items){
+  return items.map(m=>`<div class="dm-message ${m.sender_id===activeSession?.user?.id?"mine":"theirs"}" data-message-id="${safe(m.id)}"><div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession?.user?.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${safe(m.id)}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
+}
+function bindDmDeleteActions(container,otherUserId){
+  container?.querySelectorAll("[data-dm-delete]").forEach(btn=>btn.addEventListener("click",async()=>{
+    if(!confirm("确定从自己的会话中删除这条消息吗？"))return;
+    try{
+      const {error}=await supabase.rpc("qy_dm_delete_message",{p_message_id:Number(btn.dataset.dmDelete)});
+      if(error)throw error;
+      await messagesPage(otherUserId);
+    }catch(err){toast(err.message||"删除失败")}
+  }));
+}
+function currentDmRoute(){
+  const route=String(location.hash||"").replace(/^#/,"");
+  if(route==="messages")return {type:"inbox",otherUserId:null};
+  const match=route.match(/^messages\/([^/?#]+)$/);
+  if(!match)return null;
+  try{return {type:"conversation",otherUserId:decodeURIComponent(match[1])};}catch{return null;}
+}
+async function refreshLiveDmSurface(userId,expectedSenderId=null){
+  if(!supabase||!userId||activeSession?.user?.id!==userId)return false;
+  const route=currentDmRoute();
+  if(!route)return false;
+  if(route.type==="inbox"){
+    const host=$(".dm-inbox");
+    if(!host)return false;
+    const {data,error}=await supabase.rpc("qy_dm_get_inbox");
+    if(error)throw error;
+    const routeAfterLoad=currentDmRoute();
+    if(activeSession?.user?.id!==userId||routeAfterLoad?.type!=="inbox"||!$(".dm-inbox"))return false;
+    host.innerHTML=renderDmInboxRows(Array.isArray(data)?data:[]);
+    return true;
+  }
+  if(expectedSenderId&&String(route.otherUserId)!==String(expectedSenderId))return false;
+  const messageHost=$("#dmMessages");
+  if(!messageHost)return false;
+  const wasAtBottom=messageHost.scrollHeight-messageHost.scrollTop-messageHost.clientHeight<90;
+  const previousLastId=messageHost.dataset.lastMessageId||"";
+  const {data,error}=await supabase.rpc("qy_dm_get_messages",{p_other_user_id:route.otherUserId});
+  if(error)throw error;
+  const routeAfterLoad=currentDmRoute();
+  if(activeSession?.user?.id!==userId||routeAfterLoad?.type!=="conversation"||String(routeAfterLoad.otherUserId)!==String(route.otherUserId)||!$("#dmMessages"))return false;
+  const rows=Array.isArray(data)?data:[];
+  const lastId=rows.length?String(rows[rows.length-1].id):"";
+  messageHost.innerHTML=renderDmMessageRows(rows);
+  messageHost.dataset.lastMessageId=lastId;
+  bindDmDeleteActions(messageHost,route.otherUserId);
+  if(wasAtBottom)messageHost.scrollTop=messageHost.scrollHeight;
+  refreshNotificationBadge();
+  return true;
+}
+
 async function messagesPage(otherUserId=null){
   if(!activeSession){
     app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后才能使用玩家私信。</p><button class="primary" id="messagesLogin">登录 / 注册</button></div>`;
@@ -876,7 +932,7 @@ async function messagesPage(otherUserId=null){
       const {data,error}=await supabase.rpc("qy_dm_get_inbox");
       if(error)throw error;
       const rows=Array.isArray(data)?data:[];
-      box.innerHTML=rows.length?rows.map(x=>`<a class="dm-thread" href="#messages/${x.other_user_id}"><div class="dm-avatar">${x.avatar_url?`<img src="${safe(x.avatar_url)}" alt="">`:"♙"}</div><div class="dm-thread-main"><div class="dm-thread-top"><strong>${safe(x.display_name||"青衣玩家")}</strong><small>${safe(dmDate(x.last_message_at))}</small></div><p>${safe(x.last_message||"")}</p></div>${Number(x.unread_count)>0?`<span class="dm-unread">${Number(x.unread_count)}</span>`:""}</a>`).join(""):'<div class="empty">还没有私信会话。进入其他玩家主页，点击「发私信」即可开始交流。</div>';
+      box.innerHTML=renderDmInboxRows(rows);
     }catch(err){box.innerHTML=`<div class="empty">私信列表加载失败：${safe(err.message||"请稍后重试")}</div>`}
     return;
   }
@@ -894,15 +950,12 @@ async function messagesPage(otherUserId=null){
     const rows=Array.isArray(messages)?messages:[];
     if(rows.length)refreshNotificationBadge();
     const blocked=!!blockInfo?.i_blocked,blockedBy=!!blockInfo?.blocked_by;
-    const renderMessages=items=>items.map(m=>`<div class="dm-message ${m.sender_id===activeSession.user.id?"mine":"theirs"}"><div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession.user.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${m.id}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
     box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="">`:"♙"}</div><div><strong>${safe(profile.display_name||"青衣玩家")}</strong><small>一对一私信</small></div><button class="ghost" id="dmBlockBtn">${blocked?"取消屏蔽":"屏蔽玩家"}</button></div>
-      <div class="dm-messages" id="dmMessages">${renderMessages(rows)}</div>
+      <div class="dm-messages" id="dmMessages">${renderDmMessageRows(rows)}</div>
       ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史消息，但不能发送新私信。</div>':blockedBy?'<div class="dm-block-note">你已被对方屏蔽，无法发送消息。</div>':blocked?'<div class="dm-block-note">你已屏蔽该玩家，取消屏蔽后才能继续发送消息。</div>':`<form id="dmSendForm" class="dm-send-form"><textarea id="dmMessageText" maxlength="4000" rows="3" required placeholder="输入私信内容…"></textarea><div><small>请勿发送个人敏感信息或骚扰内容。</small><button class="primary" type="submit">发送</button></div><p id="dmSendStatus" class="profile-message" role="status"></p></form>`}`;
-    const msgBox=$("#dmMessages");if(msgBox)msgBox.scrollTop=msgBox.scrollHeight;
-    box.querySelectorAll("[data-dm-delete]").forEach(btn=>btn.addEventListener("click",async()=>{
-      if(!confirm("确定从自己的会话中删除这条消息吗？"))return;
-      try{const {error}=await supabase.rpc("qy_dm_delete_message",{p_message_id:Number(btn.dataset.dmDelete)});if(error)throw error;await messagesPage(otherUserId)}catch(err){toast(err.message||"删除失败")}
-    }));
+    const msgBox=$("#dmMessages");
+    if(msgBox){msgBox.scrollTop=msgBox.scrollHeight;msgBox.dataset.lastMessageId=rows.length?String(rows[rows.length-1].id):"";}
+    bindDmDeleteActions(msgBox,otherUserId);
     $("#dmBlockBtn")?.addEventListener("click",async()=>{
       try{const {error}=await supabase.rpc(blocked?"qy_dm_unblock_user":"qy_dm_block_user",{p_other_user_id:otherUserId});if(error)throw error;toast(blocked?"已取消屏蔽":"已屏蔽该玩家");await messagesPage(otherUserId)}catch(err){toast(err.message||"操作失败")}
     });
@@ -1115,6 +1168,44 @@ function adminPageHeader(title,description){
   return `<a class="admin-back admin-back-fixed" href="#admin" aria-label="返回青衣网站管理总览">← 管理总览</a><header class="admin-header"><div><span class="admin-eyebrow">QINGYI CONTROL CENTER · CONTENT MANAGEMENT</span><h1>${safe(title)}</h1><p>${safe(description)}</p></div><div class="admin-header-actions"><span class="admin-secure-pill">管理员权限已验证</span></div></header>`;
 }
 function adminSetMessage(form,message,isError=false){const el=form?.querySelector("[data-admin-form-message]");if(el){el.textContent=message;el.classList.toggle("is-error",isError);el.classList.toggle("is-success",!isError&&!!message)}}
+function adminMountEditorModal(host){
+  const card=host?.firstElementChild;
+  if(!card)return ()=>{};
+  const returnFocus=document.activeElement;
+  const backdrop=document.createElement("div");
+  backdrop.className="admin-modal-backdrop";
+  backdrop.setAttribute("data-admin-editor-backdrop","");
+  const dialog=document.createElement("div");
+  dialog.className="admin-modal-dialog";
+  dialog.setAttribute("role","dialog");
+  dialog.setAttribute("aria-modal","true");
+  const heading=card.querySelector("h2");
+  if(heading){
+    heading.id=heading.id||`admin-modal-title-${Date.now()}`;
+    dialog.setAttribute("aria-labelledby",heading.id);
+  }
+  dialog.append(card);
+  backdrop.append(dialog);
+  host.replaceChildren(backdrop);
+  const previousOverflow=document.documentElement.style.overflow;
+  document.documentElement.style.overflow="hidden";
+  let closed=false;
+  const close=()=>{
+    if(closed)return;
+    closed=true;
+    document.removeEventListener("keydown",onKeydown);
+    window.removeEventListener("hashchange",close);
+    backdrop.remove();
+    document.documentElement.style.overflow=previousOverflow;
+    if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});
+  };
+  const onKeydown=event=>{if(event.key==="Escape"){event.preventDefault();close();}};
+  backdrop.addEventListener("click",event=>{if(event.target===backdrop)close();});
+  document.addEventListener("keydown",onKeydown);
+  window.addEventListener("hashchange",close,{once:true});
+  dialog.querySelector('input:not([type="hidden"]),select,textarea,button')?.focus({preventScroll:true});
+  return close;
+}
 function adminErrorText(error){
   const message=error?.message||"操作失败，请稍后重试。";
   if(/duplicate key|unique constraint/i.test(message))return "资料重复：请检查游戏 ID、公告来源键或同一游戏内的兑换码是否已经存在。";
@@ -1284,12 +1375,19 @@ async function adminGameOperatorEditor(gameId){
       try{
         const loginUrl=form.elements.login_url.value.trim();
         if(loginUrl&&!validGameExternalUrl(loginUrl))throw new Error("后台登录地址必须以 http:// 或 https:// 开头。");
-        const {error:saveError}=await supabase.rpc("qy_admin_save_game_operator_account",{
+        const {data:saveResult,error:saveError}=await supabase.rpc("qy_admin_save_game_operator_account",{
           p_game_id:gameId,p_login_url:loginUrl,p_username:form.elements.username.value.trim(),
           p_password:password.value||null,p_notes:form.elements.notes.value.trim(),p_clear_password:form.elements.clear_password.checked
         });
         if(saveError)throw saveError;
-        password.value="";toast("游戏运营后台资料已安全保存。");await adminGameOperatorEditor(gameId);
+        if(!saveResult?.saved)throw new Error("数据库没有确认保存成功，请重新打开账号编辑器检查。");
+        password.value="";
+        await adminGameOperatorsPage(gameId);
+        if($("#adminOperatorGrid .admin-table-error")){
+          toast("账号资料已提交保存，但列表暂时无法重新读取；请重新进入运营后台确认。 ");
+        }else{
+          toast("游戏运营后台资料已安全保存，列表已同步更新。");
+        }
       }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;}
     });
   }catch(error){host.innerHTML=`<section class="admin-crud-card admin-table-error">${safe(adminErrorText(error))}</section>`;}
@@ -1317,7 +1415,8 @@ function adminServerEditor(gameId){
       <p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p>
     </form>
   </section>`;
-  const form=$("#adminServerOpenForm"),close=()=>{host.innerHTML=""};
+  const close=adminMountEditorModal(host);
+  const form=$("#adminServerOpenForm");
   $("#adminCloseServerEditor").onclick=close;
   $("#adminCancelServerEditor").onclick=close;
   form.addEventListener("submit",async event=>{
@@ -1341,6 +1440,7 @@ function adminServerEditor(gameId){
         p_pinned:form.elements.pinned.checked
       });
       if(error)throw error;
+      close();
       toast("新区资料已保存，游戏公告已同步创建。");
       await adminRefreshContent();
       await adminGamesPage();
@@ -1349,7 +1449,6 @@ function adminServerEditor(gameId){
       submit.disabled=false;
     }
   });
-  host.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 function adminGameEditor(gameId){
@@ -1369,9 +1468,10 @@ function adminGameEditor(gameId){
     <div class="admin-form-checks">${adminCheck("加入首页编辑精选","is_best",!!row?.is_best)}${adminCheck("发布到网站前台","is_published",!!row?.is_published)}</div>
     <div class="admin-form-actions"><button class="primary" type="submit">保存游戏资料</button><button class="admin-small-btn" type="button" id="adminCancelGameEditor">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p>
   </form></section>`;
+  const close=adminMountEditorModal(formHost);
   const form=$("#adminGameForm");
   adminBindStructuredGameEditor(form,original);
-  const close=()=>{formHost.innerHTML=""};$("#adminCloseGameEditor").onclick=close;$("#adminCancelGameEditor").onclick=close;
+  $("#adminCloseGameEditor").onclick=close;$("#adminCancelGameEditor").onclick=close;
   form.addEventListener("submit",async event=>{
     event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
     try{
@@ -1393,11 +1493,11 @@ function adminGameEditor(gameId){
       const payload={id,name,status,status_label:statusLabel,is_best:form.elements.is_best.checked,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData};
       const result=row?await supabase.from("qy_games").update(payload).eq("id",row.id):await supabase.from("qy_games").insert(payload);
       if(result.error)throw result.error;
+      close();
       toast(row?"游戏资料已更新。":"游戏已新增。");await adminRefreshContent();await adminGamesPage();
     }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;return}
     submit.disabled=false;
   });
-  formHost.scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 async function adminToggleGame(id){
@@ -1463,6 +1563,7 @@ function adminAnnouncementEditor(sourceKey){
     ${adminHtmlTextarea("其他公告关联资料 JSON（例如 redeemCodes）","extra",JSON.stringify(extra,null,2),'rows="5" spellcheck="false"')}
     <div class="admin-form-checks">${adminCheck("置顶公告","pinned",!!row?.pinned)}${adminCheck("发布到网站前台","is_published",row?!!row.is_published:false)}</div><div class="admin-form-actions"><button class="primary" type="submit">保存公告</button><button class="admin-small-btn" type="button" id="adminCancelAnnouncementEditor">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p>
   </form></section>`;
+  const modalClose=adminMountEditorModal(host);
   const form=$("#adminAnnouncementForm"),gameWrap=$("#adminAnnouncementGameWrap"),relatedGamesWrap=$("#adminAnnouncementRelatedGamesWrap"),categorySelect=form.elements.category,scopeSelect=form.elements.scope;
   const setScope=()=>{
     const isGame=scopeSelect.value==="game",previous=categorySelect.value;
@@ -1474,7 +1575,7 @@ function adminAnnouncementEditor(sourceKey){
     categorySelect.value=options.includes(preferred)?preferred:(isGame?"公告":"青衣游戏网站公告");
   };
   setScope();scopeSelect.addEventListener("change",setScope);
-  const close=()=>{host.innerHTML=""};$("#adminCloseAnnouncementEditor").onclick=close;$("#adminCancelAnnouncementEditor").onclick=close;
+  const close=modalClose;$("#adminCloseAnnouncementEditor").onclick=close;$("#adminCancelAnnouncementEditor").onclick=close;
   form.addEventListener("submit",async event=>{event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
     try{
       const currentScope=scopeSelect.value,gameId=currentScope==="game"?form.elements.game_id.value:"",title=form.elements.title.value.trim(),content=form.elements.content.value.trim();
@@ -1490,10 +1591,11 @@ function adminAnnouncementEditor(sourceKey){
       const key=row?.source_key||`${currentScope==="site"?"site":`game:${gameId}`}:admin:${adminUniqueToken()}`;
       const payload={source_key:key,scope:currentScope,game_id:currentScope==="game"?gameId:null,category,title,date,publish_time:publishTime,content,pinned:form.elements.pinned.checked,banner_images:images,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData};
       const result=row?await supabase.from("qy_announcements").update(payload).eq("source_key",row.source_key):await supabase.from("qy_announcements").insert(payload);
-      if(result.error)throw result.error;toast(row?"公告已更新。":"公告已发布。");await adminRefreshContent();await adminAnnouncementsPage();
+      if(result.error)throw result.error;
+      close();
+      toast(row?"公告已更新。":"公告已发布。");await adminRefreshContent();await adminAnnouncementsPage();
     }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;return}submit.disabled=false;
   });
-  host.scrollIntoView({behavior:"smooth",block:"start"});
 }
 async function adminToggleAnnouncement(key){const row=adminCache.announcements.find(x=>x.source_key===key);if(!row)return;const {error}=await supabase.from("qy_announcements").update({is_published:!row.is_published}).eq("source_key",key);if(error){toast(adminErrorText(error));return}toast(row.is_published?"公告已撤下。":"公告已发布。");await adminRefreshContent();await adminAnnouncementsPage()}
 async function adminPinAnnouncement(key){const row=adminCache.announcements.find(x=>x.source_key===key);if(!row)return;const {error}=await supabase.from("qy_announcements").update({pinned:!row.pinned,content_data:{...(row.content_data||{}),pinned:!row.pinned}}).eq("source_key",key);if(error){toast(adminErrorText(error));return}toast(row.pinned?"已取消置顶。":"公告已置顶。");await adminRefreshContent();await adminAnnouncementsPage()}
@@ -3120,6 +3222,10 @@ function handleIncomingNotification(row,userId){
   refreshNotificationBadge();
   const host=$("#notificationCenterHost");
   if(host)host.dispatchEvent(new CustomEvent("qy:notification-inserted",{detail:row}));
+  if(row.category==="message"&&row.notification_type==="private_message"){
+    const senderId=row.actor_id||row.metadata?.sender_id||null;
+    refreshLiveDmSurface(userId,senderId).catch(error=>console.debug("私信实时视图刷新失败：",error?.message||error));
+  }
   if(!isNotificationCategoryEnabled(row.category))return;
   const title=String(row.title||"收到一条新通知").slice(0,160);
   const pageIsActive=document.visibilityState==="visible"&&document.hasFocus();
@@ -3214,14 +3320,21 @@ function syncNotificationPolling(userId){
   notificationPollingUserId=userId;
   startNotificationRealtime(userId);
   refreshNotificationBadge();
-  // 实时订阅为主，60秒轮询作为网络/Realtime 未连接时的兜底。
+  // 实时订阅为主，20秒轮询作为网络/Realtime 未连接时的兜底；私信页面同时刷新可见会话。
   notificationPollingTimer=window.setInterval(()=>{
-    if(document.visibilityState==="visible"&&activeSession?.user?.id===notificationPollingUserId)refreshNotificationBadge();
-  },60000);
+    if(document.visibilityState!=="visible"||activeSession?.user?.id!==notificationPollingUserId)return;
+    refreshNotificationBadge();
+    if(notificationRealtimeStatus!=="SUBSCRIBED"){
+      stopNotificationRealtime();
+      startNotificationRealtime(notificationPollingUserId);
+    }
+    if(currentDmRoute())refreshLiveDmSurface(notificationPollingUserId).catch(error=>console.debug("私信轮询刷新失败：",error?.message||error));
+  },20000);
 }
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"&&activeSession?.user?.id){
     refreshNotificationBadge();
+    if(currentDmRoute())refreshLiveDmSurface(activeSession.user.id).catch(error=>console.debug("私信页面恢复刷新失败：",error?.message||error));
     if(!notificationRealtimeChannel)startNotificationRealtime(activeSession.user.id);
     else if(notificationRealtimeStatus!=="SUBSCRIBED"){
       stopNotificationRealtime();

@@ -978,6 +978,10 @@ body.is-game-detail .toast{bottom:94px}
 .admin-table-empty,.admin-table-error{padding:24px!important;text-align:center;color:#8995a8!important}
 .admin-table-error{color:#bd4747!important}
 .admin-crud-form-host{scroll-margin-top:105px}
+.admin-modal-backdrop{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:16px;background:rgba(13,30,55,.52);backdrop-filter:blur(5px);overscroll-behavior:contain}
+.admin-modal-dialog{width:min(1040px,100%);max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain;border-radius:21px;box-shadow:0 28px 90px rgba(11,29,58,.28)}
+.admin-modal-dialog>.admin-editor-card{width:100%;box-sizing:border-box;margin:0;border-color:#cdddf4;border-radius:21px;box-shadow:none}
+.admin-modal-dialog .admin-section-heading{position:sticky;top:-1px;z-index:3;padding:4px 0 10px;background:#fff}
 .admin-editor-card{margin-top:18px;border-color:#cdddf4;box-shadow:0 12px 34px rgba(44,82,145,.075)}
 .admin-data-form{display:grid;gap:15px}
 .admin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
@@ -998,6 +1002,9 @@ body.is-game-detail .toast{bottom:94px}
 .admin-form-message.is-success{color:#247b4b}
 .admin-header-actions .admin-back{margin:0}
 @media(max-width:760px){
+ .admin-modal-backdrop{padding:8px;align-items:center}
+ .admin-modal-dialog{max-height:calc(100dvh - 16px);border-radius:16px}
+ .admin-modal-dialog>.admin-editor-card{padding:14px;border-radius:16px}
  .admin-crud-toolbar{align-items:stretch;flex-wrap:wrap}
  .admin-search-field{flex-basis:100%;min-width:0}
  .admin-toolbar-select{flex:1;min-width:0}

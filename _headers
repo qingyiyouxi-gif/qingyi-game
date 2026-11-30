@@ -1,0 +1,9 @@
+/*
+  Cache-Control: no-cache, must-revalidate
+
+/index.html
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/version.json
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+  Content-Type: application/json

@@ -1942,3 +1942,52 @@ body.is-game-detail .toast{bottom:94px}
   .desktop-nav [data-nav-route="games"] { display: none; }
   .top-actions { flex: 0 0 auto; }
 }
+
+
+/* QY hotfix bundle: fixed admin overview link, quick server workflow, compact shop actions and release refresh notice */
+.admin-shell{padding-top:42px}
+.admin-back-fixed{
+  position:fixed;top:88px;left:max(12px,calc((100vw - 1180px)/2 - 4px));z-index:22;
+  display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:8px 14px;
+  border:1px solid #d5e4f7;border-radius:999px;background:rgba(255,255,255,.97);
+  box-shadow:0 7px 22px rgba(34,73,122,.14);color:#176ee0;font-size:12px;font-weight:850;
+  text-decoration:none;backdrop-filter:blur(12px)
+}
+.admin-back-fixed:hover{background:#edf5ff;box-shadow:0 9px 26px rgba(34,73,122,.18)}
+.admin-server-game-context{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:12px 14px;border:1px solid #dce8f7;border-radius:13px;background:#f5f9ff}
+.admin-server-game-context strong{color:#203c5c;font-size:14px}
+.admin-server-game-context small{color:#8594a8;font-size:11px}
+.admin-server-quick-editor .admin-inline-note{margin:0;color:#7488a2;font-size:11px;line-height:1.65}
+.shop-player-strip{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:13px}
+.shop-player-action-buttons{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.shop-player-action-button{
+  display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0;min-height:44px;
+  padding:10px 13px;border:1px solid #dce8f7;border-radius:12px;background:#f7faff;
+  color:#2878d8;font-size:12px;font-weight:850;line-height:1.35;text-decoration:none;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease
+}
+.shop-player-action-button:hover{background:#edf5ff;border-color:#b9d3f4;transform:translateY(-1px)}
+.shop-player-action-button span{flex:none;font-size:15px}
+.qy-build-update-banner{
+  position:fixed;left:50%;bottom:18px;z-index:1000;display:flex;align-items:center;gap:14px;
+  width:min(560px,calc(100vw - 28px));padding:12px 14px;transform:translateX(-50%);
+  border:1px solid #b9d5f7;border-radius:15px;background:rgba(255,255,255,.98);
+  box-shadow:0 12px 36px rgba(31,65,111,.2);color:#263c59;font-size:12px;font-weight:700
+}
+.qy-build-update-banner span{flex:1;min-width:0}
+.qy-build-update-banner button{flex:none;min-height:38px;padding:8px 13px;border:0;border-radius:10px;background:#1672ea;color:#fff;font-size:12px;font-weight:850}
+@media(max-width:767px){
+  .admin-shell{padding-top:40px}
+  .admin-back-fixed{top:70px;left:10px;min-height:35px;padding:7px 11px;font-size:11px}
+  .shop-player-action-buttons{gap:7px}
+  .shop-player-action-button{min-height:48px;padding:8px 9px;font-size:10.5px;border-radius:10px}
+  .qy-build-update-banner{bottom:calc(88px + env(safe-area-inset-bottom));align-items:flex-start;padding:11px}
+  .qy-build-update-banner button{min-height:36px;padding:7px 10px}
+}
+@media(max-width:390px){
+  .shop-player-action-button{font-size:9.5px;padding:7px 7px}
+  .shop-player-action-button span{font-size:13px}
+}
+
+.admin-back-fixed{margin:0}
+.admin-form-field[hidden]{display:none!important}

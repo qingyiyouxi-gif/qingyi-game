@@ -292,6 +292,15 @@ function announcementBar(items,label,emptyText){
     <a class="home-news-action" data-news-action href="${safe(first.href)}">快速查看 <span aria-hidden="true">→</span></a>
   </div>`;
 }
+function gameStatusGroup(game){
+  const status=String(game?.status||"").toLowerCase();
+  const label=String(game?.statusLabel||"");
+  if(["public","open","launched"].includes(status))return "public";
+  if(["beta","testing","internal_test"].includes(status))return "beta";
+  if(["stopping","stopped","preparing_stop","prepare_stop","preparing_shutdown","shutdown_pending","closed","shutdown","offline","maintenance"].includes(status)||/准备停服|停服|下架|关闭/.test(label))return "stopped";
+  if(status==="preparing"||/准备中|等待公测|即将上线/.test(label))return "preparing";
+  return "other";
+}
 function home(){
   stopHomeTimers();
   const games=data.games||[];
@@ -311,15 +320,6 @@ function home(){
   const announcements=siteAnnouncementItems();
   const pinned=announcements.filter(x=>x.item.pinned);
   const latest=announcements.filter(x=>!x.item.pinned);
-  const statusGroup=g=>{
-    const status=String(g.status||"").toLowerCase();
-    const label=String(g.statusLabel||"");
-    if(["public","open","launched"].includes(status))return "public";
-    if(["beta","testing","internal_test"].includes(status))return "beta";
-    if(["stopping","stopped","closed","shutdown","offline","maintenance"].includes(status)||/停服|下架|关闭/.test(label))return "stopped";
-    if(status==="preparing"||/准备中|等待公测|即将上线/.test(label))return "preparing";
-    return "other";
-  };
   const filterDefs=[
     {key:"all",label:"全部"},
     {key:"public",label:"已公测"},
@@ -327,7 +327,8 @@ function home(){
     {key:"preparing",label:"准备中"},
     {key:"stopped",label:"准备停服 / 停服"}
   ];
-  const statusCounts=Object.fromEntries(filterDefs.map(f=>[f.key,f.key==="all"?games.length:games.filter(g=>statusGroup(g)===f.key).length]));
+  const availableGames=games.filter(g=>gameStatusGroup(g)!=="stopped");
+  const statusCounts=Object.fromEntries(filterDefs.map(f=>[f.key,f.key==="all"?availableGames.length:games.filter(g=>gameStatusGroup(g)===f.key).length]));
   const heroSlides=heroEntries.length?heroEntries.map((entry,i)=>{
     const g=entry.game,src=localGameImage(g),isLatest=entry.kind==="latest";
     return `<article class="home-hero-slide ${i===0?"is-active":""}" data-hero-slide="${i}" aria-hidden="${i!==0}">
@@ -369,7 +370,7 @@ function home(){
     </section>
 
     <section class="home-section home-hall-section" id="homeGameHall">
-      <div class="home-section-heading"><div><span class="home-section-eyebrow">EXPLORE GAMES</span><h2>游戏大厅 <small>共 ${games.length} 款</small></h2><p>按游戏状态浏览，找到你感兴趣的作品。</p></div><a href="#games" class="home-section-more">全部游戏 <span>→</span></a></div>
+      <div class="home-section-heading"><div><span class="home-section-eyebrow">EXPLORE GAMES</span><h2>游戏大厅 <small>共 ${availableGames.length} 款</small></h2><p>按游戏状态浏览，找到你感兴趣的作品。</p></div><a href="#games" class="home-section-more">全部游戏 <span>→</span></a></div>
       <div class="home-game-filters" id="homeGameFilters">${filterDefs.map((f,i)=>`<button type="button" class="home-filter ${i===0?"is-active":""}" data-home-filter="${f.key}" aria-pressed="${i===0}">${f.label}<span>${statusCounts[f.key]}</span></button>`).join("")}</div>
       <div class="home-game-grid" id="homeGameGrid"></div>
       <div class="home-hall-expand-wrap"><button type="button" class="home-hall-expand" id="homeHallExpand">展开剩余游戏 <span aria-hidden="true">⌄</span></button></div>
@@ -431,7 +432,7 @@ function home(){
       <div class="home-game-copy"><div class="home-game-title-row"><h3>${safe(g.name)}</h3>${isRecent?'<span class="home-new-badge">新</span>':""}</div><p>${safe(g.description||"暂无游戏简介")}</p><span class="home-game-status">${safe(label)}</span></div>
     </article>`;
   };
-  const filteredGames=()=>games.filter(g=>activeFilter==="all"||statusGroup(g)===activeFilter);
+  const filteredGames=()=>activeFilter==="all"?availableGames:games.filter(g=>gameStatusGroup(g)===activeFilter);
   const renderHall=()=>{
     const filtered=filteredGames(),visible=expanded?filtered:filtered.slice(0,12);
     grid.innerHTML=visible.map(gameCard).join("")||`<div class="home-empty-card">${activeFilter==="stopped"?"目前没有准备停服或已停服的游戏。":"该分类暂时没有游戏。"}</div>`;
@@ -449,22 +450,29 @@ function home(){
 }
 function gamesPage(){
   const types=[...new Set((data.games||[]).map(g=>g.type).filter(Boolean))];
-  app.innerHTML=`<section><div class="section-head"><div><h2>游戏大厅</h2><p>按名称、类型、状态查找游戏，并查看开服与专属福利</p></div><span class="pill">${data.games.length} 款游戏</span></div>
+  const defaultVisibleCount=(data.games||[]).filter(g=>gameStatusGroup(g)!=="stopped").length;
+  app.innerHTML=`<section><div class="section-head"><div><h2>游戏大厅</h2><p>按名称、类型、状态查找游戏，并查看开服与专属福利</p></div><span class="pill">${defaultVisibleCount} 款游戏</span></div>
   <div class="game-tools"><input class="search" id="gameSearch" placeholder="搜索游戏名称、类型或关键词…" aria-label="搜索游戏">
   <div class="filter-row"><select id="gameType" aria-label="游戏类型"><option value="">全部类型</option>${types.map(t=>`<option value="${safe(t)}">${safe(t)}</option>`).join("")}</select>
-  <select id="gameStatus" aria-label="游戏状态"><option value="">全部状态</option>${[...new Set(data.games.map(g=>g.statusLabel||g.status).filter(Boolean))].map(s=>`<option value="${safe(s)}">${safe(s)}</option>`).join("")}</select>
+  <select id="gameStatus" aria-label="游戏状态"><option value="">全部状态（隐藏停服游戏）</option><option value="__stopped__">准备停服 / 停服</option>${[...new Set(data.games.filter(g=>gameStatusGroup(g)!=="stopped").map(g=>g.statusLabel||g.status).filter(Boolean))].map(s=>`<option value="${safe(s)}">${safe(s)}</option>`).join("")}</select>
   <select id="gameSort" aria-label="排序方式"><option value="default">默认排序</option><option value="score">评分优先</option><option value="name">名称排序</option><option value="newest">上架时间优先</option></select></div></div>
   <div class="filter-summary" id="gameCount"></div><div class="game-grid" id="gameGrid"></div></section>`;
   const search=$("#gameSearch"),type=$("#gameType"),status=$("#gameStatus"),sort=$("#gameSort");
   function update(){
     const q=search.value.trim().toLowerCase();
-    let list=data.games.filter(g=>(`${g.name||""} ${g.type||""} ${g.description||""} ${g.region||""} ${(Array.isArray(g.platforms)?g.platforms:[g.platforms].filter(Boolean)).join(" ")}`).toLowerCase().includes(q)
-      &&(!type.value||g.type===type.value)&&(!status.value||(g.statusLabel||g.status)===status.value));
+    const statusPool=data.games.filter(g=>{
+      const group=gameStatusGroup(g);
+      if(status.value==="__stopped__")return group==="stopped";
+      if(!status.value)return group!=="stopped";
+      return (g.statusLabel||g.status)===status.value;
+    });
+    let list=statusPool.filter(g=>(`${g.name||""} ${g.type||""} ${g.description||""} ${g.region||""} ${(Array.isArray(g.platforms)?g.platforms:[g.platforms].filter(Boolean)).join(" ")}`).toLowerCase().includes(q)
+      &&(!type.value||g.type===type.value));
     if(sort.value==="score")list.sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
     if(sort.value==="name")list.sort((a,b)=>(a.name||"").localeCompare(b.name||"","zh-CN"));
     if(sort.value==="newest")list.sort((a,b)=>(b.newGameDate||"").localeCompare(a.newGameDate||""));
     $("#gameGrid").innerHTML=list.map(card).join("")||'<div class="empty">没有找到符合条件的游戏</div>';
-    $("#gameCount").textContent=`显示 ${list.length} / ${data.games.length} 款游戏`;
+    $("#gameCount").textContent=`显示 ${list.length} / ${statusPool.length} 款游戏`;
   }
   [search,type,status,sort].forEach(el=>el.addEventListener(el===search?"input":"change",update));
   update();

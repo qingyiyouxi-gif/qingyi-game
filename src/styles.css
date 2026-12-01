@@ -2680,3 +2680,25 @@ body.is-game-detail .toast{bottom:94px}
 .game-news-filter.is-active{border-color:#a9c9f2;background:#edf5ff;color:#216fc1}.game-news-filter.is-active span{background:#dcecff;color:#216fc1}
 .game-news-card[hidden]{display:none!important}
 @media(max-width:520px){.dm-inbox-toolbar{align-items:flex-start;flex-direction:column}.dm-inbox-toolbar .primary{width:100%}.game-announcement-filters{gap:6px}.game-news-filter{min-height:30px;padding:6px 9px;font-size:10px}}
+
+/* 2026-12-02 second optimization: customer-support modal, visible return link and group owner deletion */
+.admin-support-back{top:88px;left:max(12px,calc((100vw - 1180px)/2 - 4px))}
+.admin-modal-dialog.admin-support-detail-modal{width:min(900px,100%)}
+.admin-modal-dialog.admin-support-detail-modal .admin-support-detail-card{margin:0;padding:clamp(16px,2.5vw,26px);border:0;border-radius:21px;box-shadow:none}
+.admin-support-detail-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.admin-support-detail-modal-head .support-ticket-section-heading{flex:1;min-width:0}
+.admin-support-detail-close{flex:none;min-height:36px;padding:7px 12px;border:1px solid #dce5f0;border-radius:10px;background:#f8faff;color:#53657e;font-size:12px;font-weight:750;cursor:pointer}
+.admin-support-detail-modal .support-ticket-thread{max-height:min(42dvh,420px);overflow:auto;padding:2px 5px 2px 0;overscroll-behavior:contain}
+.dm-group-delete-section{border:1px solid #f1d7d7;border-radius:15px;background:#fffafa;padding:17px}
+.dm-group-delete-section.is-protected{border-color:#dce8f8;background:#f7faff}
+.dm-group-delete-section h3{margin:0 0 5px;color:#34445a;font-size:15px}
+.dm-group-delete-section p{margin:0;color:#8793a5;font-size:12px;line-height:1.65}
+.dm-group-delete-button{min-height:40px;margin-top:13px;padding:9px 15px;border:1px solid #efc6c6;border-radius:10px;background:#fff0f0;color:#b83f47;font-size:12px;font-weight:800;cursor:pointer}
+.dm-group-delete-button:hover{background:#ffe6e6;border-color:#e6aeb2}
+.dm-group-delete-button:disabled{opacity:.6;cursor:wait}
+@media(max-width:760px){
+  .admin-support-back{top:70px;left:10px}
+  .admin-support-detail-modal-head{gap:8px}
+  .admin-support-detail-close{min-height:34px;padding:6px 9px}
+  .admin-support-detail-modal .support-ticket-thread{max-height:36dvh}
+}

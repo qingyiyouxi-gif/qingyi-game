@@ -356,7 +356,8 @@ function card(g){return `<article class="game-card" data-game="${safe(g.id)}"><d
 function section(title,sub,body,more=""){return `<section class="section"><div class="section-head"><div><h2>${title}</h2><p>${sub}</p></div>${more}</div>${body}</section>`}
 function localGameImage(g){return contentImageUrl(g?.avatar)}
 function gameAddedTimestamp(game){
-  const values=[game?.publishedAt,game?.published_at,game?.createdAt,game?.created_at,game?.newGameDate,game?.createdDate];
+  // “新”标签只认首次公开发布时间；created_at 可能只是批量导入时间，不能代表真实上架时间。
+  const values=[game?.publishedAt,game?.published_at];
   for(const value of values){
     if(!value)continue;
     const stamp=Date.parse(String(value));
@@ -2092,7 +2093,8 @@ async function dmGroupDetailsPage(groupId){
           return `<div class="dm-group-member-row"><div class="dm-group-member-avatar">${member.avatar_url?`<img src="${safe(member.avatar_url)}" alt="">`:"♙"}</div><div class="dm-group-member-main"><strong>${safe(member.display_name||"青衣玩家")}${isSelf?"（我）":""}</strong><small>${roleLabel(role)} · 加入于 ${safe(dmDate(member.joined_at))}</small></div><div class="dm-group-member-actions">${managerAction}${kickAction}</div></div>`;
         }).join("")}</div>
         <p class="profile-message" id="dmGroupMemberStatus" role="status"></p>
-      </section>`;
+      </section>
+      ${myRole==="owner"&&!details.is_default?`<section class="dm-group-detail-section dm-group-delete-section"><div class="dm-group-detail-heading"><div><h3>删除群聊</h3><p>删除后，群成员关系和群聊消息将一并移除，且无法恢复。</p></div><span class="dm-role-badge">仅群主可操作</span></div><button type="button" class="dm-group-delete-button" id="dmGroupDeleteButton">永久删除此群聊</button><p class="profile-message" id="dmGroupDeleteStatus" role="status"></p></section>`:details.is_default?`<section class="dm-group-detail-section dm-group-delete-section is-protected"><div><h3>官方群保护</h3><p>这是青衣游戏默认官方群，系统禁止删除，以免影响所有玩家的群聊服务。</p></div></section>`:""}`;
     $("#dmGroupNameInput").value=details.group_name||"";
     $("#dmGroupAnnouncementInput").value=details.announcement||"";
     const canManage=["owner","admin"].includes(myRole);
@@ -2100,6 +2102,16 @@ async function dmGroupDetailsPage(groupId){
     const noManagerPermission=()=>toast("无权限：仅群主或管理员可以执行此操作。");
     const noOwnerPermission=()=>toast("无权限：只有群主可以设置或取消管理员。");
 
+    $("#dmGroupDeleteButton")?.addEventListener("click",async event=>{
+      if(myRole!=="owner"||details.is_default){toast("只有普通群聊的群主可以删除群聊。");return;}
+      if(!confirm(`确定永久删除群聊“${details.group_name||"青衣群聊"}”吗？群聊消息和成员记录也会删除，且无法恢复。`))return;
+      const button=event.currentTarget,status=$("#dmGroupDeleteStatus");button.disabled=true;status.textContent="正在删除群聊…";
+      try{
+        const {error}=await supabase.rpc("qy_dm_group_delete",{p_group_id:groupId});
+        if(error)throw error;
+        toast("群聊已删除。");location.hash="#messages";
+      }catch(error){status.textContent=error.message||"删除群聊失败，请稍后重试。";button.disabled=false;}
+    });
     $("#dmGroupInviteCandidates")?.addEventListener("change",()=>{
       const selected=host.querySelectorAll(".dm-group-invite-check:checked").length;
       $("#dmGroupInviteCount").textContent=`已选择 ${selected}`;
@@ -4407,7 +4419,7 @@ function supportPage(){
   loadMySupportTickets();
 }
 async function adminSupportTicketsPage(){
-  app.innerHTML=`<section class="admin-shell"><header class="admin-page-header"><div><span class="admin-eyebrow">QINGYI CUSTOMER SERVICE</span><h1>客服工单管理</h1><p>按状态、分类或玩家名称检索工单，查看完整对话与内部处理记录。</p></div><a class="secondary" href="#admin">返回管理首页</a></header><section class="admin-support-panel"><form id="adminSupportFilter" class="admin-support-filter"><label>状态<select name="status"><option value="">全部状态</option><option value="open">待处理</option><option value="in_progress">处理中</option><option value="waiting_user">等待玩家</option><option value="resolved">已解决</option><option value="closed">已关闭</option></select></label><label>分类<select name="category"><option value="">全部分类</option><option value="account">账号问题</option><option value="game">游戏问题</option><option value="payment">充值与支付</option><option value="order">订单与商城</option><option value="website">网站功能</option><option value="report">举报与申诉</option><option value="other">其他问题</option></select></label><label class="admin-support-search">搜索<input name="search" type="search" placeholder="工单编号、标题或玩家名称"></label><button class="primary" type="submit">筛选</button></form><div id="adminSupportList"><p class="profile-loading">正在读取客服工单…</p></div><div id="adminSupportDetail"></div></section></section>`;
+  app.innerHTML=`<section class="admin-shell"><a class="admin-back admin-back-fixed admin-support-back" href="#admin" aria-label="返回青衣网站管理总览">← 返回管理首页</a><header class="admin-page-header"><div><span class="admin-eyebrow">QINGYI CUSTOMER SERVICE</span><h1>客服工单管理</h1><p>按状态、分类或玩家名称检索工单，查看完整对话与内部处理记录。</p></div><span class="admin-secure-pill">管理员权限已验证</span></header><section class="admin-support-panel"><form id="adminSupportFilter" class="admin-support-filter"><label>状态<select name="status"><option value="">全部状态</option><option value="open">待处理</option><option value="in_progress">处理中</option><option value="waiting_user">等待玩家</option><option value="resolved">已解决</option><option value="closed">已关闭</option></select></label><label>分类<select name="category"><option value="">全部分类</option><option value="account">账号问题</option><option value="game">游戏问题</option><option value="payment">充值与支付</option><option value="order">订单与商城</option><option value="website">网站功能</option><option value="report">举报与申诉</option><option value="other">其他问题</option></select></label><label class="admin-support-search">搜索<input name="search" type="search" placeholder="工单编号、标题或玩家名称"></label><button class="primary" type="submit">筛选</button></form><div id="adminSupportList"><p class="profile-loading">正在读取客服工单…</p></div><div id="adminSupportDetail"></div></section></section>`;
   const filter=$("#adminSupportFilter");
   const load=async()=>{
     const host=$("#adminSupportList"),values=new FormData(filter);
@@ -4423,14 +4435,19 @@ async function adminSupportTicketsPage(){
       host.querySelectorAll("[data-support-ticket-id]").forEach(button=>button.addEventListener("click",()=>loadDetail(button.dataset.supportTicketId)));
     }catch(error){host.innerHTML=`<p class="support-ticket-empty is-error">工单队列读取失败：${safe(error.message||"请稍后重试")}</p>`;}
   };
+  let closeSupportDetailModal=null;
   const loadDetail=async ticketId=>{
-    const host=$("#adminSupportDetail");host.innerHTML='<p class="profile-loading">正在读取工单详情…</p>';
+    const host=$("#adminSupportDetail");
+    if(closeSupportDetailModal){closeSupportDetailModal();closeSupportDetailModal=null;}
+    host.innerHTML='<p class="profile-loading">正在读取工单详情…</p>';
     try{
       const {data:result,error}=await supabase.rpc("qy_support_get_ticket",{p_ticket_id:Number(ticketId)});
       if(error)throw error;
       const ticket=result?.ticket,messages=Array.isArray(result?.messages)?result.messages:[];
       if(!ticket)throw new Error("工单不存在");
-      host.innerHTML=`<section class="admin-support-detail-card"><div class="support-ticket-section-heading"><div><span class="profile-kicker">${safe(ticket.ticket_code)}</span><h2>${safe(ticket.subject)}</h2><p>${safe(ticket.user_name)} · ${safe(supportCategoryLabel(ticket.category))} · 创建于 ${safe(supportTime(ticket.created_at))}</p></div><span class="support-ticket-status ${safe(ticket.status)}">${safe(supportStatusLabel(ticket.status))}</span></div><div class="support-ticket-thread">${messages.map(message=>`<article class="support-ticket-message ${message.is_internal?"is-internal":message.sender_is_admin?"from-support":"from-player"}"><div><strong>${message.is_internal?"内部处理记录":safe(message.sender_is_admin?"青衣客服":message.sender_name||"玩家")}</strong><time>${safe(supportTime(message.created_at))}</time></div><p>${safe(message.body).replace(/\n/g,"<br>")}</p></article>`).join("")||'<p class="support-ticket-empty">暂无处理记录。</p>'}</div><form id="adminSupportUpdateForm" class="admin-support-update-form"><div class="support-ticket-form-grid"><label>工单状态<select name="status"><option value="open" ${ticket.status==="open"?"selected":""}>待处理</option><option value="in_progress" ${ticket.status==="in_progress"?"selected":""}>处理中</option><option value="waiting_user" ${ticket.status==="waiting_user"?"selected":""}>等待玩家回复</option><option value="resolved" ${ticket.status==="resolved"?"selected":""}>已解决</option><option value="closed" ${ticket.status==="closed"?"selected":""}>已关闭</option></select></label><label>优先级<select name="priority"><option value="low" ${ticket.priority==="low"?"selected":""}>低</option><option value="normal" ${ticket.priority==="normal"?"selected":""}>普通</option><option value="high" ${ticket.priority==="high"?"selected":""}>高</option></select></label></div><label>内部处理记录（仅管理员可见）<textarea name="internal_note" maxlength="3000" placeholder="记录核查结果、处理步骤或交接信息；留空则不新增内部记录。"></textarea></label><button class="secondary" type="submit">保存状态与处理记录</button><p id="adminSupportUpdateStatus" class="profile-message" role="status"></p></form><form id="adminSupportReplyForm" class="support-ticket-reply-form"><label>回复玩家</label><textarea name="message" maxlength="5000" placeholder="输入玩家可见的客服回复；勾选内部备注则不会发送给玩家。"></textarea><label class="support-ticket-internal-toggle"><input type="checkbox" name="internal"> 作为内部备注保存，不发送给玩家</label><button class="primary" type="submit">发送 / 记录</button><p id="adminSupportReplyStatus" class="profile-message" role="status"></p></form></section>`;
+      host.innerHTML=`<section class="admin-support-detail-card"><div class="admin-support-detail-modal-head"><div class="support-ticket-section-heading"><div><span class="profile-kicker">${safe(ticket.ticket_code)}</span><h2>${safe(ticket.subject)}</h2><p>${safe(ticket.user_name)} · ${safe(supportCategoryLabel(ticket.category))} · 创建于 ${safe(supportTime(ticket.created_at))}</p></div><span class="support-ticket-status ${safe(ticket.status)}">${safe(supportStatusLabel(ticket.status))}</span></div><button type="button" class="ghost admin-support-detail-close" id="adminSupportDetailClose" aria-label="关闭工单详情">关闭 ✕</button></div><div class="support-ticket-thread">${messages.map(message=>`<article class="support-ticket-message ${message.is_internal?"is-internal":message.sender_is_admin?"from-support":"from-player"}"><div><strong>${message.is_internal?"内部处理记录":safe(message.sender_is_admin?"青衣客服":message.sender_name||"玩家")}</strong><time>${safe(supportTime(message.created_at))}</time></div><p>${safe(message.body).replace(/\n/g,"<br>")}</p></article>`).join("")||'<p class="support-ticket-empty">暂无处理记录。</p>'}</div><form id="adminSupportUpdateForm" class="admin-support-update-form"><div class="support-ticket-form-grid"><label>工单状态<select name="status"><option value="open" ${ticket.status==="open"?"selected":""}>待处理</option><option value="in_progress" ${ticket.status==="in_progress"?"selected":""}>处理中</option><option value="waiting_user" ${ticket.status==="waiting_user"?"selected":""}>等待玩家回复</option><option value="resolved" ${ticket.status==="resolved"?"selected":""}>已解决</option><option value="closed" ${ticket.status==="closed"?"selected":""}>已关闭</option></select></label><label>优先级<select name="priority"><option value="low" ${ticket.priority==="low"?"selected":""}>低</option><option value="normal" ${ticket.priority==="normal"?"selected":""}>普通</option><option value="high" ${ticket.priority==="high"?"selected":""}>高</option></select></label></div><label>内部处理记录（仅管理员可见）<textarea name="internal_note" maxlength="3000" placeholder="记录核查结果、处理步骤或交接信息；留空则不新增内部记录。"></textarea></label><button class="secondary" type="submit">保存状态与处理记录</button><p id="adminSupportUpdateStatus" class="profile-message" role="status"></p></form><form id="adminSupportReplyForm" class="support-ticket-reply-form"><label>回复玩家</label><textarea name="message" maxlength="5000" placeholder="输入玩家可见的客服回复；勾选内部备注则不会发送给玩家。"></textarea><label class="support-ticket-internal-toggle"><input type="checkbox" name="internal"> 作为内部备注保存，不发送给玩家</label><button class="primary" type="submit">发送 / 记录</button><p id="adminSupportReplyStatus" class="profile-message" role="status"></p></form></section>`;
+      closeSupportDetailModal=adminMountEditorModal(host,"admin-support-detail-modal");
+      $("#adminSupportDetailClose")?.addEventListener("click",()=>{if(closeSupportDetailModal){closeSupportDetailModal();closeSupportDetailModal=null;}});
       $("#adminSupportUpdateForm")?.addEventListener("submit",async event=>{
         event.preventDefault();const form=event.currentTarget,button=form.querySelector("button[type=submit]"),status=$("#adminSupportUpdateStatus"),values=new FormData(form);
         button.disabled=true;status.textContent="正在保存…";
@@ -4504,14 +4521,14 @@ const notificationTypeLabels={
   achievement_unlocked:"成就解锁",level_up:"等级提升",welcome:"欢迎通知",
   shop_order_created:"订单提交",shop_order_processing:"订单处理中",
   shop_order_fulfilled:"订单完成",shop_order_cancelled:"订单取消",campaign_reward:"活动奖励",
-  game_announcement:"游戏公告更新"
+  game_announcement:"游戏公告更新",support_ticket_new:"新客服工单"
 };
 const notificationTypeIcons={
   post_like:"♥",post_comment:"✎",comment_reply:"↩",comment_like:"♥",
   new_follower:"♙",private_message:"✉",daily_checkin:"日",achievement_unlocked:"🏅",
   level_up:"⬆",welcome:"青",shop_order_created:"🛍",shop_order_processing:"◷",
   shop_order_fulfilled:"✓",shop_order_cancelled:"↶",campaign_reward:"🎁",
-  game_announcement:"📢"
+  game_announcement:"📢",support_ticket_new:"🎫"
 };
 function notificationDate(value){
   if(!value)return "";

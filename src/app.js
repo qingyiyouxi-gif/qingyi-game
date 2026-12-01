@@ -45,6 +45,78 @@ let notificationPreferences = {...DEFAULT_NOTIFICATION_PREFERENCES};
 let notificationPreferencesUserId = null;
 let notificationPreferencesLoadPromise = null;
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const QY_REPORT_REASON_LABELS={
+  spam:"垃圾广告或刷屏",scam:"诈骗、钓鱼或盗号",harassment:"骚扰、威胁或霸凌",abuse:"辱骂、仇恨或攻击性内容",
+  inappropriate:"色情、暴力或其他不当内容",copyright:"版权或知识产权问题",privacy:"泄露隐私或个人资料",
+  impersonation:"冒充官方、客服或其他玩家",malicious_link:"恶意链接或危险下载",other:"其他违规问题"
+};
+const QY_REPORT_TYPE_LABELS={
+  player:"玩家账号",game:"游戏资料",announcement:"公告",redeem_code:"兑换码",community_post:"社区帖子",
+  community_comment:"社区评论",game_review:"游戏测评",dm_message:"一对一私信",group_message:"群聊消息"
+};
+function qyReportButtonMarkup(type,id,title="举报内容"){
+  if(id===undefined||id===null||String(id)==="")return "";
+  return `<button type="button" class="qy-report-trigger" data-qy-report="${safe(type)}" data-qy-report-id="${safe(id)}" data-qy-report-title="${safe(title)}" aria-label="举报${safe(title)}">举报</button>`;
+}
+function closeQyReportDialog(overlay){
+  if(!overlay)return;
+  const focusTarget=overlay._returnFocus;
+  document.removeEventListener("keydown",overlay._onKeydown);
+  overlay.remove();
+  if(focusTarget?.isConnected)focusTarget.focus({preventScroll:true});
+}
+function openQyReportDialog({type,id,title}={}){
+  if(!activeSession?.user?.id){openAuth();return;}
+  if(!supabase){toast("举报服务暂不可用，请稍后重试。");return;}
+  if(!Object.prototype.hasOwnProperty.call(QY_REPORT_TYPE_LABELS,type)||String(id||"")===""){toast("举报对象无效。");return;}
+  const existing=document.querySelector(".qy-report-backdrop");if(existing)return;
+  const overlay=document.createElement("div");
+  overlay.className="qy-report-backdrop";
+  overlay._returnFocus=document.activeElement;
+  overlay.innerHTML=`<section class="qy-report-dialog" role="dialog" aria-modal="true" aria-labelledby="qyReportDialogTitle">
+    <header class="qy-report-dialog-head"><div><span class="profile-kicker">QINGYI CONTENT SAFETY</span><h2 id="qyReportDialogTitle">举报${safe(title||QY_REPORT_TYPE_LABELS[type])}</h2><p>请选择最符合情况的原因。举报会交由网站管理员核查，请勿提交虚假或恶意举报。</p></div><button type="button" class="ghost" data-qy-report-close aria-label="关闭举报窗口">关闭</button></header>
+    <form class="qy-report-form" id="qyReportForm">
+      <div class="qy-report-target"><small>举报对象</small><strong>${safe(QY_REPORT_TYPE_LABELS[type])} · ${safe(title||String(id))}</strong></div>
+      <label class="admin-form-field"><span>举报原因</span><select name="reason" required>${Object.entries(QY_REPORT_REASON_LABELS).map(([value,label])=>`<option value="${value}">${safe(label)}</option>`).join("")}</select></label>
+      <label class="admin-form-field"><span>补充说明（选填）</span><textarea name="details" rows="4" maxlength="1500" placeholder="请说明问题发生的位置、原因或其他有助核查的信息。"></textarea><small class="qy-report-field-note">最多 1500 字。请勿在此填写密码、验证码或支付资料。</small></label>
+      <p class="qy-report-feedback" id="qyReportFeedback" role="status" aria-live="polite"></p>
+      <div class="qy-report-form-actions"><button type="submit" class="primary">提交举报</button><button type="button" class="ghost" data-qy-report-close>取消</button></div>
+    </form>
+  </section>`;
+  overlay._onKeydown=event=>{if(event.key==="Escape"){event.preventDefault();closeQyReportDialog(overlay);}};
+  overlay.addEventListener("click",event=>{if(event.target===overlay||event.target.closest("[data-qy-report-close]")){event.preventDefault();closeQyReportDialog(overlay);}});
+  document.addEventListener("keydown",overlay._onKeydown);
+  document.body.append(overlay);
+  const form=overlay.querySelector("#qyReportForm"),feedback=overlay.querySelector("#qyReportFeedback"),submit=form.querySelector('[type="submit"]');
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(submit.disabled)return;
+    const reason=form.elements.reason.value,details=String(form.elements.details.value||"").trim();
+    submit.disabled=true;feedback.classList.remove("is-error");feedback.textContent="正在提交举报…";
+    try{
+      const {data:result,error}=await supabase.rpc("qy_submit_content_report",{
+        p_target_type:type,p_target_id:String(id),p_reason:reason,p_details:details
+      });
+      if(error)throw error;
+      if(!result?.id)throw new Error("服务器未返回举报编号，请稍后在重试前确认是否已经提交。");
+      feedback.textContent=`举报已提交（编号 #${result.id}）。感谢你帮助维护青衣游戏社区。`;
+      submit.textContent="已提交";
+      window.setTimeout(()=>closeQyReportDialog(overlay),1000);
+    }catch(error){feedback.textContent=error?.message||"举报提交失败，请稍后重试。";feedback.classList.add("is-error");submit.disabled=false;}
+  });
+  form.querySelector("select")?.focus({preventScroll:true});
+}
+function bindQyContentReportDelegation(){
+  // 使用捕获阶段，避免卡片/消息容器的点击处理提前 stopPropagation 导致举报按钮失效。
+  document.addEventListener("click",event=>{
+    const target=event.target instanceof Element?event.target:null;
+    const button=target?.closest("[data-qy-report]");if(!button)return;
+    event.preventDefault();event.stopPropagation();
+    openQyReportDialog({type:button.dataset.qyReport,id:button.dataset.qyReportId,title:button.dataset.qyReportTitle||"举报内容"});
+  },true);
+}
+
 const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 function currentChinaAnnouncementTimestamp(now=new Date()){
   const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{
@@ -194,7 +266,7 @@ async function loadContentFromSupabase(fallback){
     const siteAnnouncements=[];
     rows.forEach(row=>{
       const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
-      const item={...original,category:row.category,title:row.title,date:row.date,publishTime:row.publish_time,createdAt:row.created_at||original.createdAt||"",content:row.content,pinned:!!row.pinned,bannerImages:Array.isArray(row.banner_images)?row.banner_images:[]};
+      const item={...original,sourceKey:row.source_key,scope:row.scope,gameId:row.game_id||null,category:row.category,title:row.title,date:row.date,publishTime:row.publish_time,createdAt:row.created_at||original.createdAt||"",content:row.content,pinned:!!row.pinned,bannerImages:Array.isArray(row.banner_images)?row.banner_images:[]};
       if(row.scope==="site")siteAnnouncements.push(item);
       else if(row.game_id){if(!byGame.has(row.game_id))byGame.set(row.game_id,[]);byGame.get(row.game_id).push({order:Number(row.sort_order)||0,item});}
     });
@@ -608,7 +680,7 @@ function renderRedeemCodes(codes){
   if(!Array.isArray(codes)||!codes.length)return '<div class="game-detail-empty">这款游戏暂时没有可展示的兑换码。</div>';
   return `<div class="redeem-code-list">${codes.map((code,index)=>{
     const expiry=codeExpiryInfo(code);
-    return `<article class="redeem-code-row"><div class="redeem-code-main"><div class="redeem-code-top"><span class="redeem-code-index">${String(index+1).padStart(2,"0")}</span><code class="redeem-code-text" aria-label="兑换码，可手动选择复制">${safe(code.code||"未命名兑换码")}</code><span class="redeem-code-status is-${expiry.status}">${safe(expiry.statusText)}</span></div><p class="redeem-code-reward">${safe(code.reward||"奖励内容暂未提供").replace(/\n/g,"<br>")}</p><small class="redeem-code-expiry">${safe(expiry.label)}</small></div><button type="button" class="code-chip redeem-copy-btn" data-copy="${safe(code.code||"")}">复制兑换码</button></article>`;
+    return `<article class="redeem-code-row"><div class="redeem-code-main"><div class="redeem-code-top"><span class="redeem-code-index">${String(index+1).padStart(2,"0")}</span><code class="redeem-code-text" aria-label="兑换码，可手动选择复制">${safe(code.code||"未命名兑换码")}</code><span class="redeem-code-status is-${expiry.status}">${safe(expiry.statusText)}</span></div><p class="redeem-code-reward">${safe(code.reward||"奖励内容暂未提供").replace(/\n/g,"<br>")}</p><small class="redeem-code-expiry">${safe(expiry.label)}</small></div><div class="redeem-code-row-actions"><button type="button" class="code-chip redeem-copy-btn" data-copy="${safe(code.code||"")}">复制兑换码</button>${qyReportButtonMarkup("redeem_code",code.id,`兑换码 ${code.code||""}`)}</div></article>`;
   }).join("")}</div><p class="redeem-manual-hint">也可以长按或拖动选中兑换码文本，使用设备自带的复制功能。</p>`;
 }
 function validGameExternalUrl(value){
@@ -723,7 +795,7 @@ function detail(id){
     <header class="game-detail-hero" ${heroSrc?`style="--game-hero-art:url('${safe(heroSrc)}')"`:""}>
       <div class="game-detail-hero-content">
         <div class="game-detail-avatar">${img(g)}</div>
-        <div class="game-detail-identity"><div class="game-detail-status"><span>${safe(g.statusLabel||g.status||"游戏")}</span>${g.newGameDate?`<span>上架 ${safe(g.newGameDate)}</span>`:""}</div><h1>${safe(g.name)}</h1><p>${safe(g.description||"游戏详情与最新资讯")}</p><div class="game-detail-type">${safe(g.type||"游戏")}</div><div class="game-detail-hero-rating" id="gameHeroRating">读取评分中…</div><div class="game-notification-subscription"><button type="button" class="game-notification-subscribe" id="gameNotificationSubscribe" data-game-id="${safe(g.id)}" disabled>正在读取订阅状态…</button><small id="gameNotificationSubscribeHint">订阅后，这款游戏发布新公告时会收到个人通知。</small></div></div>
+        <div class="game-detail-identity"><div class="game-detail-status"><span>${safe(g.statusLabel||g.status||"游戏")}</span>${g.newGameDate?`<span>上架 ${safe(g.newGameDate)}</span>`:""}</div><h1>${safe(g.name)}</h1><p>${safe(g.description||"游戏详情与最新资讯")}</p><div class="game-detail-type">${safe(g.type||"游戏")}</div><div class="game-detail-hero-rating" id="gameHeroRating">读取评分中…</div><div class="game-notification-subscription"><button type="button" class="game-notification-subscribe" id="gameNotificationSubscribe" data-game-id="${safe(g.id)}" disabled>正在读取订阅状态…</button><small id="gameNotificationSubscribeHint">订阅后，这款游戏发布新公告时会收到个人通知。</small></div><div class="game-detail-report-actions">${qyReportButtonMarkup("game",g.id,`${g.name}游戏资料`)}</div></div>
       </div>
     </header>
     <section id="gameDetailAdminTools" class="game-detail-admin-tools" aria-label="管理员游戏详情快捷管理" hidden>
@@ -1147,7 +1219,7 @@ async function bindGameReviewSection(gameId){
       listHost.innerHTML=reviews.length?reviews.map(row=>{
         const rating=Math.max(1,Math.min(5,Number(row.rating)||0));
         const date=row.created_at?new Date(row.created_at).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",hour12:false}):"";
-        return `<article class="game-review-item"><div class="game-review-item-head"><strong>${safe(row.display_name||"青衣玩家")}</strong><span>${"★".repeat(rating)}${"☆".repeat(5-rating)}</span></div><time>${safe(date)}${row.user_id&&row.user_id===activeSession?.user?.id?" · 我的评价":""}</time><p>${safe(row.comment||"玩家只提交了星级评分。")}</p></article>`;
+        return `<article class="game-review-item"><div class="game-review-item-head"><strong>${safe(row.display_name||"青衣玩家")}</strong><span>${"★".repeat(rating)}${"☆".repeat(5-rating)}</span></div><time>${safe(date)}${row.user_id&&row.user_id===activeSession?.user?.id?" · 我的评价":""}</time><p>${safe(row.comment||"玩家只提交了星级评分。")}</p>${row.user_id!==activeSession?.user?.id?qyReportButtonMarkup("game_review",row.id,`${row.display_name||"玩家"}的游戏测评`):""}</article>`;
       }).join(""):'<div class="game-detail-empty">目前还没有玩家评价，欢迎成为第一位评价者。</div>';
     }
   }catch(error){
@@ -1211,6 +1283,7 @@ function announcementDetail(index){
     <a class="announcement-back" href="#announcements">← 返回公告列表</a>
     <article class="announcement-detail panel">
       <div class="announcement-detail-meta"><span class="announcement-category-tag">${safe(globalAnnouncementCategory(a))}</span>${a.pinned?'<span class="announcement-pinned-tag">置顶</span>':""}<time>${safe(a.date||"")}${a.publishTime?` · ${safe(a.publishTime)}`:""}</time></div>
+      <div class="qy-content-report-row">${qyReportButtonMarkup("announcement",a.sourceKey||a.source_key,a.title||"网站公告")}</div>
       <h1>${safe(a.title||"未命名公告")}</h1>
       <div class="announcement-content">${safe(a.content||"暂无公告内容").replace(/\n/g,"<br>")}</div>
       ${Array.isArray(a.bannerImages)&&a.bannerImages.length?`<div class="announcement-banners">${a.bannerImages.map(src=>{const imageUrl=contentImageUrl(src);return imageUrl?`<img src="${safe(imageUrl)}" alt="${safe(a.title||"公告图片")}" loading="lazy">`:""}).join("")}</div>`:""}
@@ -1229,6 +1302,7 @@ function newGameAnnouncementDetail(gameId,index){
     <a class="announcement-back" href="#announcements">← 返回公告列表</a>
     <article class="announcement-detail panel">
       <div class="announcement-detail-meta"><span class="announcement-category-tag">${safe(globalAnnouncementCategory(announcement))}</span><time>${safe(announcement.date||"")}${announcement.publishTime?` · ${safe(announcement.publishTime)}`:""}</time></div>
+      <div class="qy-content-report-row">${qyReportButtonMarkup("announcement",announcement.sourceKey||announcement.source_key,announcement.title||"新游上架公告")}</div>
       <h1>${safe(announcement.title||"新游上架")}</h1>
       <div class="announcement-content">${safe(announcement.content||"暂无公告内容").replace(/\n/g,"<br>")}</div>
       ${validImages.length?`<div class="announcement-banners">${validImages.map(src=>`<img src="${safe(src)}" alt="${safe(announcement.title||"新游上架图片")}" loading="lazy">`).join("")}</div>`:""}
@@ -1248,6 +1322,7 @@ function gameAnnouncementDetail(gameId,index){
     <a class="announcement-back" href="#game/${safe(game.id)}" data-game-subpage-back>← 返回${safe(game.name)}</a>
     <article class="announcement-detail panel">
       <div class="announcement-detail-meta"><span class="announcement-category-tag game-category-tag">${safe(announcement.category||"游戏公告")}</span><time>${safe(announcement.date||"")}${announcement.publishTime?` · ${safe(announcement.publishTime)}`:""}</time></div>
+      <div class="qy-content-report-row">${qyReportButtonMarkup("announcement",announcement.sourceKey||announcement.source_key,announcement.title||"游戏公告")}</div>
       <h1>${safe(announcement.title||"游戏公告")}</h1>
       <div class="announcement-content">${safe(announcement.content||"暂无公告内容").replace(/\n/g,"<br>")}</div>
       ${validImages.length?`<div class="announcement-banners">${validImages.map(src=>`<img src="${safe(src)}" alt="${safe(announcement.title||"公告图片")}" loading="lazy">`).join("")}</div>`:""}
@@ -1652,8 +1727,8 @@ async function removeUnsentDmImages(paths){
   try{await supabase.storage.from("qy-chat-media").remove(paths)}catch{}
 }
 
-function renderDmMessageRows(items){
-  return items.map(m=>`<div class="dm-message ${m.sender_id===activeSession?.user?.id?"mine":"theirs"}" data-message-id="${safe(m.id)}"><div class="dm-bubble">${safe(m.content||"").replace(/\n/g,"<br>")}${renderDmAttachmentMarkup(m.attachments)}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession?.user?.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${safe(m.id)}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
+function renderDmMessageRows(items,otherUserId=null){
+  return items.map(m=>{const mine=m.sender_id===activeSession?.user?.id;return `<div class="dm-message ${mine?"mine":"theirs"}" data-message-id="${safe(m.id)}"><div class="dm-bubble">${safe(m.content||"").replace(/\n/g,"<br>")}${renderDmAttachmentMarkup(m.attachments)}</div><small>${safe(dmDate(m.created_at))}${mine?" · 我":""}</small><div class="dm-message-actions">${mine?'<button class="dm-delete" data-dm-delete="'+safe(m.id)+'">删除</button>':qyReportButtonMarkup("dm_message",m.id,"私信消息")}</div></div>`;}).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
 }
 function renderDmGroupRows(rows){
   return rows.length?rows.map(x=>{
@@ -1662,10 +1737,10 @@ function renderDmGroupRows(rows){
     return `<div class="dm-thread dm-group-thread"><a class="dm-avatar dm-group-avatar" href="${chatUrl}" aria-label="进入群聊">${x.avatar_url?`<img src="${safe(x.avatar_url)}" alt="">`:"群"}</a><div class="dm-thread-main"><div class="dm-thread-top"><a class="dm-group-name-link" href="${detailsUrl}">${safe(x.group_name||"青衣群聊")}</a><small>${safe(dmDate(x.last_message_at))}</small></div><a class="dm-group-preview-link" href="${chatUrl}"><p>${x.is_muted?'<span class="dm-muted-tag">全群禁言</span> · ':''}${safe(x.last_message||"群聊已创建")}</p></a><small class="dm-group-members">${Number(x.member_count)||0} 位成员${x.is_default?" · 官方群":""}</small></div>${Number(x.unread_count)>0?`<span class="dm-unread">${Number(x.unread_count)}</span>`:""}</div>`;
   }).join(""):'<div class="empty">你还没有群聊。与互相关注的玩家建立群聊后，会显示在这里。</div>';
 }
-function renderDmGroupMessageRows(items){
+function renderDmGroupMessageRows(items,groupId=null){
   return items.map(m=>{
     const mine=m.sender_id===activeSession?.user?.id;
-    return `<div class="dm-message ${mine?"mine":"theirs"}" data-message-id="${safe(m.id)}">${mine?"":`<small class="dm-group-sender">${safe(m.display_name||"青衣玩家")}</small>`}<div class="dm-bubble">${safe(m.content||"").replace(/\n/g,"<br>")}${renderDmAttachmentMarkup(m.attachments)}</div><small>${safe(dmDate(m.created_at))}${mine?" · 我":""}</small></div>`;
+    return `<div class="dm-message ${mine?"mine":"theirs"}" data-message-id="${safe(m.id)}">${mine?"":`<small class="dm-group-sender">${safe(m.display_name||"青衣玩家")}</small>`}<div class="dm-bubble">${safe(m.content||"").replace(/\n/g,"<br>")}${renderDmAttachmentMarkup(m.attachments)}</div><small>${safe(dmDate(m.created_at))}${mine?" · 我":""}</small>${mine?"":`<div class="dm-message-actions">${qyReportButtonMarkup("group_message",m.id,"群聊消息")}</div>`}</div>`;
   }).join("")||'<div class="empty">群聊还没有消息，发送第一条消息吧。</div>';
 }
 function bindDmDeleteActions(container,otherUserId){
@@ -1759,7 +1834,7 @@ async function refreshLiveDmSurface(userId,expectedSenderId=null){
     if(error)throw error;
     const routeAfterLoad=currentDmRoute();
     if(activeSession?.user?.id!==userId||routeAfterLoad?.type!=="group"||routeAfterLoad.groupId!==route.groupId||!$("#dmMessages"))return false;
-    messageHost.innerHTML=renderDmGroupMessageRows(Array.isArray(data)?data:[]);
+    messageHost.innerHTML=renderDmGroupMessageRows(Array.isArray(data)?data:[],route.groupId);
     await hydrateDmMessageAttachments(messageHost);
     if(wasAtBottom)messageHost.scrollTop=messageHost.scrollHeight;
     return true;
@@ -1773,7 +1848,7 @@ async function refreshLiveDmSurface(userId,expectedSenderId=null){
   const routeAfterLoad=currentDmRoute();
   if(activeSession?.user?.id!==userId||routeAfterLoad?.type!=="conversation"||String(routeAfterLoad.otherUserId)!==String(route.otherUserId)||!$("#dmMessages"))return false;
   const rows=Array.isArray(data)?data:[];
-  messageHost.innerHTML=renderDmMessageRows(rows);
+  messageHost.innerHTML=renderDmMessageRows(rows,route.otherUserId);
   await hydrateDmMessageAttachments(messageHost);
   messageHost.dataset.lastMessageId=rows.length?String(rows[rows.length-1].id):"";
   bindDmDeleteActions(messageHost,route.otherUserId);
@@ -1825,7 +1900,7 @@ async function messagesPage(otherUserId=null,groupId=null){
     if(rows.length)refreshNotificationBadge();
     const blocked=!!blockInfo?.i_blocked,blockedBy=!!blockInfo?.blocked_by;
     box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="">`:"♙"}</div><div><strong>${safe(profile.display_name||"青衣玩家")}</strong><small>一对一私信</small></div><button class="ghost" id="dmBlockBtn">${blocked?"取消屏蔽":"屏蔽玩家"}</button></div>
-      <div class="dm-messages" id="dmMessages">${renderDmMessageRows(rows)}</div>
+      <div class="dm-messages" id="dmMessages">${renderDmMessageRows(rows,otherUserId)}</div>
       ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史消息，但不能发送新私信。</div>':blockedBy?'<div class="dm-block-note">你已被对方屏蔽，无法发送消息。</div>':blocked?'<div class="dm-block-note">你已屏蔽该玩家，取消屏蔽后才能继续发送消息。</div>':`<form id="dmSendForm" class="dm-send-form"><textarea id="dmMessageText" maxlength="4000" rows="3" placeholder="输入私信内容…（也可以只发送图片）"></textarea><div class="dm-composer-tools"><label class="dm-image-picker-button">＋ 图片<input id="dmMessageImages" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><small>最多 4 张，每张不超过 5 MB</small><button class="primary" type="submit">发送</button></div><div class="dm-image-preview" id="dmMessageImagePreview"></div><p id="dmSendStatus" class="profile-message" role="status"></p></form>`}`;
     const msgBox=$("#dmMessages");
     await hydrateDmMessageAttachments(msgBox);
@@ -1871,7 +1946,7 @@ async function dmGroupChatPage(groupId){
     const avatarMarkup=details.avatar_url?`<img src="${safe(details.avatar_url)}" alt="">`:"群";
     box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar dm-group-avatar">${avatarMarkup}</div><div class="dm-group-title"><button type="button" class="dm-group-detail-link" id="dmOpenGroupDetails">${safe(details.group_name||"青衣群聊")} <span aria-hidden="true">›</span></button><small>${Number(details.member_count)||0} 位成员 · ${safe(memberSummary)}${details.is_default?" · 官方群":""}</small>${details.announcement?`<p class="dm-chat-announcement">${safe(details.announcement)}</p>`:""}</div><a class="ghost dm-back-link" href="#messages">返回</a></div>
       ${details.is_muted?`<div class="dm-group-muted-banner">🔇 本群已开启全员禁言${canManage?"，群主和管理员仍可发言。":"，你暂时不能发送消息。"}</div>`:""}
-      <div class="dm-messages" id="dmMessages">${renderDmGroupMessageRows(rows)}</div>
+      <div class="dm-messages" id="dmMessages">${renderDmGroupMessageRows(rows,groupId)}</div>
       ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史群聊，但不能发送新消息。</div>':(details.is_muted&&!canManage?'<div class="community-restriction-note">本群已开启全员禁言，你可以查看消息和群聊详情。</div>':`<form id="dmGroupSendForm" class="dm-send-form"><textarea id="dmGroupMessageText" maxlength="4000" rows="3" placeholder="发送群聊消息…（也可以只发送图片）"></textarea><div class="dm-composer-tools"><label class="dm-image-picker-button">＋ 图片<input id="dmGroupMessageImages" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><small>最多 4 张，每张不超过 5 MB</small><button class="primary" type="submit">发送</button></div><div class="dm-image-preview" id="dmGroupMessageImagePreview"></div><p id="dmGroupSendStatus" class="profile-message" role="status"></p></form>`)}`;
     $("#dmOpenGroupDetails")?.addEventListener("click",()=>{location.hash=`messages/group-details/${encodeURIComponent(groupId)}`;});
     const messageHost=$("#dmMessages");await hydrateDmMessageAttachments(messageHost);if(messageHost)messageHost.scrollTop=messageHost.scrollHeight;
@@ -2175,7 +2250,7 @@ async function publicPlayerPage(userId){
     }).join(""):'<div class="profile-empty-state"><span>☆</span><strong>暂时没有公开游戏测评</strong><p>该玩家发表的游戏评分与评价会展示在这里。</p></div>';
     panel.innerHTML=`<section class="profile-identity-hero public-profile-identity"><div class="profile-head profile-head-modern"><div class="profile-avatar">${avatar?`<img src="${safe(avatar)}" alt="用户头像">`:'<span aria-hidden="true">青</span>'}</div><div class="profile-identity-copy"><span class="profile-kicker">QINGYI PLAYER</span><h2>${safe(playerData.display_name||"青衣玩家")}</h2><p>${playerData.role==="admin"?"平台管理员":"青衣游戏玩家"}</p><div class="profile-badge-row"><span class="pill">Lv.${level} · ${levelTitle}</span>${playerData.featured_icon?`<span class="featured-badge">${safe(playerData.featured_icon)} ${safe(playerData.featured_title)}</span>`:""}</div></div>${isSelf?`<a class="profile-public-link" href="#profile/edit">编辑个人资料 ↗</a>`:""}</div><div class="profile-bio-preview"><span>个人简介</span><p>${safe(playerData.bio||"这位玩家还没有填写个人简介。")}</p></div></section>
       <section class="player-growth profile-growth-modern"><div class="player-level-row"><div><small>玩家成长等级</small><strong class="player-level">Lv.${level}</strong><span class="player-rank-title">${levelTitle}</span></div><div class="player-exp-total"><strong>${Number(playerData.experience)||0} EXP</strong><small>累计经验</small></div></div>
-      <div class="public-follow-row"><div class="public-follow-counts"><a href="#player-followers/${userId}"><strong>${Number(followInfo.follower_count)||0}</strong><small>粉丝</small></a><a href="#player-following/${userId}"><strong>${Number(followInfo.following_count)||0}</strong><small>关注</small></a></div>${!isSelf&&canInteract?`<div class="public-player-actions"><button class="${followInfo.is_following?"ghost":"primary"}" id="playerFollowBtn">${followInfo.is_following?"已关注":"＋ 关注"}</button><button class="ghost" id="playerMessageBtn">发私信</button></div>`:!isSelf&&currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，不能关注玩家或发送私信。</div>':""}</div>
+      <div class="public-follow-row"><div class="public-follow-counts"><a href="#player-followers/${userId}"><strong>${Number(followInfo.follower_count)||0}</strong><small>粉丝</small></a><a href="#player-following/${userId}"><strong>${Number(followInfo.following_count)||0}</strong><small>关注</small></a></div>${!isSelf&&canInteract?`<div class="public-player-actions"><button class="${followInfo.is_following?"ghost":"primary"}" id="playerFollowBtn">${followInfo.is_following?"已关注":"＋ 关注"}</button><button class="ghost" id="playerMessageBtn">发私信</button></div>`:!isSelf&&currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，不能关注玩家或发送私信。</div>':""}${!isSelf?qyReportButtonMarkup("player",userId,playerData.display_name||"玩家主页"):""}</div>
       <div class="public-player-stats"><div><strong>${Number(playerData.post_count)||0}</strong><small>发布帖子</small></div><div><strong>${Number(playerData.comment_count)||0}</strong><small>发表评论</small></div><div><strong>${Number(playerData.received_like_count)||0}</strong><small>获得点赞</small></div><div><strong>${Number(playerData.checkin_count)||0}</strong><small>签到次数</small></div></div></section>
       <section class="profile-public-section"><div class="profile-section-heading"><div><span class="profile-kicker">COMMUNITY POSTS</span><h3>最近发布的帖子</h3></div><span>${Number(playerData.post_count)||0} 篇</span></div><div class="profile-activity-list">${postHtml}</div></section>
       <section class="profile-public-section"><div class="profile-section-heading"><div><span class="profile-kicker">GAME REVIEWS</span><h3>游戏测评</h3></div><span>${publicReviews.length} 条近期评价</span></div><div class="profile-activity-list">${reviewHtml}</div></section>
@@ -3929,6 +4004,90 @@ async function adminAuditPage(page=0){
   await load(currentPage);
 }
 
+
+const QY_REPORT_STATUS_LABELS={pending:"待处理",reviewing:"处理中",action_taken:"已采取措施",dismissed:"已驳回"};
+async function adminContentReportsPage(){
+  const pageSize=30;let currentOffset=0;let currentTotal=0;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("玩家举报与内容治理","集中审核玩家账号、游戏资料、社区内容和聊天消息举报。举报记录仅管理员可见。")}
+    <div class="qy-report-admin-intro"><strong>处理原则</strong><p>先核实内容与证据，再通过现有玩家管理、社区审核、游戏/公告/兑换码管理功能采取措施；完成后回到此处记录处理结果。私信和群聊举报仅显示举报人提交的相关消息快照，不开放整个聊天记录。</p></div>
+    <div class="qy-report-admin-counts" id="qyReportAdminCounts"><div class="qy-report-count-card"><strong>—</strong><span>待处理</span></div><div class="qy-report-count-card"><strong>—</strong><span>处理中</span></div><div class="qy-report-count-card"><strong>—</strong><span>已采取措施</span></div><div class="qy-report-count-card"><strong>—</strong><span>已驳回</span></div></div>
+    <form class="qy-report-admin-filter" id="qyReportAdminFilter"><label><span>处理状态</span><select name="status"><option value="">全部状态</option><option value="pending">待处理</option><option value="reviewing">处理中</option><option value="action_taken">已采取措施</option><option value="dismissed">已驳回</option></select></label><label><span>举报对象</span><select name="target_type"><option value="">全部类型</option>${Object.entries(QY_REPORT_TYPE_LABELS).map(([value,label])=>`<option value="${value}">${safe(label)}</option>`).join("")}</select></label><label class="qy-report-search"><span>关键词</span><input name="search" type="search" maxlength="100" placeholder="内容、玩家昵称或编号"></label><button class="primary" type="submit">筛选</button><button class="ghost" id="qyReportFilterReset" type="button">重置</button></form>
+    <div class="qy-report-admin-list" id="qyReportAdminList"><div class="profile-loading">正在读取举报记录…</div></div>
+    <div class="qy-report-admin-pagination" id="qyReportAdminPagination"></div>
+  </section>`;
+  const filter=$("#qyReportAdminFilter"),list=$("#qyReportAdminList"),pager=$("#qyReportAdminPagination"),counts=$("#qyReportAdminCounts");
+  const routeFor=item=>{
+    const route=String(item?.target_snapshot?.route||"");
+    return /^#[a-z0-9/_-]+$/i.test(route)?route:"";
+  };
+  const renderCard=item=>{
+    const typeLabel=QY_REPORT_TYPE_LABELS[item.target_type]||item.target_type;
+    const reasonLabel=QY_REPORT_REASON_LABELS[item.reason]||item.reason;
+    const when=item.created_at?new Date(item.created_at).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",hour12:false}):"时间未知";
+    const targetRoute=routeFor(item);
+    const attachmentPaths=Array.isArray(item.target_snapshot?.attachments)?item.target_snapshot.attachments.filter(x=>typeof x==="string"&&x.length<500):[];
+    const isPrivate=["dm_message","group_message"].includes(item.target_type);
+    const moderationHref=item.target_type==="player"?"#admin/players":["community_post","community_comment","game_review"].includes(item.target_type)?"#admin/community":item.target_type==="announcement"?"#admin/announcements":item.target_type==="redeem_code"?"#admin/codes":item.target_type==="game"?"#admin/games":["dm_message","group_message"].includes(item.target_type)&&item.target_owner_id?"#admin/players":"";
+    return `<article class="qy-report-card" data-report-card="${Number(item.id)}">
+      <header class="qy-report-card-head"><div><span class="qy-report-id">举报 #${Number(item.id)}</span><span class="qy-report-type">${safe(typeLabel)}</span><span class="qy-report-status status-${safe(item.status)}">${safe(QY_REPORT_STATUS_LABELS[item.status]||item.status)}</span></div><time>${safe(when)}</time></header>
+      <div class="qy-report-card-title"><strong>${safe(item.target_title||"未命名内容")}</strong><small>举报人：${safe(item.reporter_name||"已注销玩家")}${item.target_owner_name?` · 内容发布者：${safe(item.target_owner_name)}`:""}</small></div>
+      <div class="qy-report-reason"><b>举报原因</b><span>${safe(reasonLabel)}</span></div>
+      ${item.target_excerpt?`<div class="qy-report-quoted"><b>被举报内容摘要</b><p>${safe(item.target_excerpt)}</p></div>`:""}
+      ${item.details?`<div class="qy-report-details"><b>举报人补充说明</b><p>${safe(item.details).replace(/\n/g,"<br>")}</p></div>`:""}
+      ${attachmentPaths.length?`<div class="qy-report-attachments"><b>举报消息附件</b><div>${attachmentPaths.map((path,index)=>`<button type="button" class="qy-report-attachment-button" data-qy-report-attachment="${safe(path)}">查看附件 ${index+1}</button>`).join("")}</div></div>`:""}
+      <div class="qy-report-card-links">${targetRoute&&!isPrivate?`<a class="ghost" href="${safe(targetRoute)}">查看相关内容 ↗</a>`:""}${moderationHref?`<a class="ghost" href="${moderationHref}">打开对应管理模块 ↗</a>`:""}</div>
+      <form class="qy-report-review-form" data-qy-report-review="${Number(item.id)}"><label><span>处理状态</span><select name="status">${Object.entries(QY_REPORT_STATUS_LABELS).map(([value,label])=>`<option value="${value}" ${item.status===value?"selected":""}>${safe(label)}</option>`).join("")}</select></label><label class="qy-report-admin-note"><span>管理员处理备注${["action_taken","dismissed"].includes(item.status)?"（完成/驳回时必填）":""}</span><textarea name="admin_note" rows="2" maxlength="2000" placeholder="记录核查结果、采取的措施或驳回理由…">${safe(item.admin_note||"")}</textarea></label><div class="qy-report-review-actions"><button type="submit" class="primary">保存处理结果</button><small data-report-save-message role="status"></small></div></form>
+    </article>`;
+  };
+  const load=async(offset=0)=>{
+    currentOffset=Math.max(0,offset);list.innerHTML='<div class="profile-loading">正在读取举报记录…</div>';pager.innerHTML="";
+    try{
+      const {data:result,error}=await supabase.rpc("qy_admin_list_content_reports",{
+        p_status:filter.elements.status.value||null,p_target_type:filter.elements.target_type.value||null,
+        p_search:filter.elements.search.value.trim()||null,p_limit:pageSize,p_offset:currentOffset
+      });
+      if(error)throw error;
+      const payload=result&&typeof result==="object"?result:{};
+      const items=Array.isArray(payload.items)?payload.items:[];currentTotal=Math.max(0,Number(payload.total)||0);
+      const totals=payload.counts||{};
+      counts.innerHTML=["pending","reviewing","action_taken","dismissed"].map(status=>`<div class="qy-report-count-card"><strong>${Number(totals[status])||0}</strong><span>${safe(QY_REPORT_STATUS_LABELS[status])}</span></div>`).join("");
+      list.innerHTML=items.map(renderCard).join("")||'<div class="panel empty"><strong>没有找到举报记录</strong><p>可以调整筛选条件，或等待玩家提交新的举报。</p></div>';
+      pager.innerHTML=`<span>共 ${currentTotal.toLocaleString("zh-CN")} 条 · 当前 ${currentTotal?currentOffset+1:0}–${Math.min(currentOffset+items.length,currentTotal)}</span><div><button type="button" class="ghost" data-report-page-prev ${currentOffset<=0?"disabled":""}>上一页</button><button type="button" class="ghost" data-report-page-next ${currentOffset+pageSize>=currentTotal?"disabled":""}>下一页</button></div>`;
+    }catch(error){list.innerHTML=`<div class="panel empty"><strong>举报记录读取失败</strong><p>${safe(error.message||"请确认已执行迁移 052，并检查管理员权限。")} </p></div>`;counts.innerHTML="";}
+  };
+  filter.addEventListener("submit",event=>{event.preventDefault();load(0)});
+  $("#qyReportFilterReset")?.addEventListener("click",()=>{filter.reset();load(0)});
+  pager.addEventListener("click",event=>{
+    const prev=event.target.closest("[data-report-page-prev]"),next=event.target.closest("[data-report-page-next]");
+    if(prev&&!prev.disabled)load(Math.max(0,currentOffset-pageSize));
+    if(next&&!next.disabled)load(currentOffset+pageSize);
+  });
+  list.addEventListener("click",async event=>{
+    const button=event.target.closest("[data-qy-report-attachment]");if(!button)return;
+    button.disabled=true;const original=button.textContent;button.textContent="正在生成安全链接…";
+    try{
+      const {data:link,error}=await supabase.storage.from("qy-chat-media").createSignedUrl(button.dataset.qyReportAttachment,600);
+      if(error)throw error;if(!link?.signedUrl)throw new Error("无法生成附件访问链接。");
+      const preview=document.createElement("div");preview.className="qy-report-attachment-preview";
+      preview.innerHTML=`<div role="dialog" aria-modal="true" aria-label="举报附件预览"><button type="button" class="ghost" data-close-attachment>关闭</button><img src="${safe(link.signedUrl)}" alt="举报消息附件"></div>`;
+      preview.addEventListener("click",event=>{if(event.target===preview||event.target.closest("[data-close-attachment]"))preview.remove();});document.body.append(preview);
+    }catch(error){toast(error.message||"附件读取失败");}
+    finally{button.disabled=false;button.textContent=original;}
+  });
+  list.addEventListener("submit",async event=>{
+    const form=event.target.closest("[data-qy-report-review]");if(!form)return;
+    event.preventDefault();const button=form.querySelector('[type="submit"]'),message=form.querySelector("[data-report-save-message]");
+    button.disabled=true;message.textContent="正在保存…";
+    try{
+      const {error}=await supabase.rpc("qy_admin_update_content_report",{
+        p_report_id:Number(form.dataset.qyReportReview),p_status:form.elements.status.value,p_admin_note:form.elements.admin_note.value.trim()
+      });
+      if(error)throw error;toast("举报处理结果已保存。");await load(currentOffset);
+    }catch(error){message.textContent=error.message||"保存失败，请稍后重试。";message.classList.add("is-error");button.disabled=false;}
+  });
+  await load(0);
+}
+
 async function adminPage(section="overview",subsection=null){
   if(!supabase||!activeSession?.user?.id){
     app.innerHTML=`<section class="panel empty"><h2>青衣网站管理后台</h2><p>请先登录具有网站管理员权限的账号。</p><button class="primary" id="adminLoginBtn" type="button">登录 / 注册</button></section>`;
@@ -3944,6 +4103,7 @@ async function adminPage(section="overview",subsection=null){
     if(section==="codes"){await adminCodesPage();return}
     if(section==="players"){await adminPlayersPage();return}
     if(section==="community"){await adminCommunityPage(["posts","comments","reviews","avatars"].includes(subsection)?subsection:"posts");return}
+    if(section==="reports"){await adminContentReportsPage();return}
     if(section==="audit"){await adminAuditPage();return}
     if(section==="stats"){await adminStatsPage(30);return}
     if(section==="shop"){await adminShopPage(["products","categories","orders","campaigns"].includes(subsection)?subsection:"overview");return}
@@ -3962,6 +4122,7 @@ async function adminPage(section="overview",subsection=null){
         <a class="admin-stat-card admin-module-stat-card" href="#admin/operators"><span class="admin-stat-icon">🔐</span><strong>→</strong><b>游戏运营后台模板</b><small>集中保存游戏运营地址、账号及加密密码</small></a>
         <a class="admin-stat-card admin-module-stat-card" href="#admin/stats"><span class="admin-stat-icon">📈</span><strong>→</strong><b>数据统计</b><small>玩家、内容与社区活动趋势分析</small></a>
         <a class="admin-stat-card admin-module-stat-card" href="#admin/shop"><span class="admin-stat-icon">🛍️</span><strong>→</strong><b>青衣商城</b><small>商品目录、分类、积分定价、订单与库存</small></a>
+        <a class="admin-stat-card admin-module-stat-card" href="#admin/reports"><span class="admin-stat-icon">🛡️</span><strong>→</strong><b>玩家举报与内容治理</b><small>审核举报、记录处理结果及跟进违规内容</small></a>
       </div>
       <section class="admin-audit-card"><div class="admin-section-heading"><div><h2>最近管理操作</h2><p>仅展示由管理员权限操作产生的记录。</p></div><a href="#admin/audit">查看全部 →</a></div>${audit?.length?`<div class="admin-audit-list">${audit.map(item=>`<div><span>${safe(actionLabels[item.action]||item.action)}</span><strong>${safe(item.entity_type)} · ${safe(item.entity_id||"—")}</strong><time>${safe(new Date(item.created_at).toLocaleString("zh-CN"))}</time></div>`).join("")}</div>`:'<p class="admin-empty-note">暂无管理操作记录。</p>'}</section></section>`;
   }catch(error){app.innerHTML=`<section class="panel empty"><h2>管理后台加载失败</h2><p>${safe(error.message||"请确认已执行第五阶段数据库迁移。")}</p><a href="#home">返回首页</a></section>`}
@@ -4395,6 +4556,7 @@ async function loadCommunityFeed(followOnly=false){
           <a class="ghost" href="#community-post/${p.id}">查看讨论 →</a>
           ${own&&!currentViewerIsBanned&&!p.is_locked?`<button class="ghost" data-post-edit="${p.id}">编辑</button>`:""}
           ${own&&!currentViewerIsBanned?`<button class="ghost danger-text" data-post-delete="${p.id}">删除</button>`:""}
+          ${!own?qyReportButtonMarkup("community_post",p.id,p.title||"社区帖子"):""}
         </div>
       </article>`;
     }).join("");
@@ -4459,10 +4621,10 @@ async function communityPostPage(postId){
     app.innerHTML=`<button class="ghost" onclick="location.hash='community/forum'">← 返回社区</button>
       <article class="panel community-post-detail"><div class="community-post-meta"><span><a class="player-name-link" href="#player/${p.author_id}">${safe(author?.display_name||"青衣玩家")}</a>${postAuthorCard?.level?`<span class="mini-player-rank">Lv.${Number(postAuthorCard.level)} ${safe(postAuthorCard.level_title||"")}</span>`:""}${postAuthorCard?.featured_icon?`<span class="mini-featured-badge">${safe(postAuthorCard.featured_icon)} ${safe(postAuthorCard.featured_title)}</span>`:""}</span><span>${safe(new Date(p.created_at).toLocaleString("zh-CN"))}</span>${locked?'<span class="pill">已锁定</span>':""}</div>
       <h1>${safe(p.title)}</h1><p class="community-post-category">${safe(communityCategoryLabel(p.category))} · 投递至：${safe(communityPostTargetLabel(p))}</p><div class="community-post-content">${safe(p.content).replace(/\n/g,"<br>")}</div>
-      <div class="community-post-actions"><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCount}</span>${canInteract&&!locked?`<button class="ghost" id="detailLike">${liked?"取消点赞":"点赞"}</button>`:""}${own&&!currentViewerIsBanned&&!locked?`<button class="ghost" id="detailEdit">编辑帖子</button>`:""}${own&&!currentViewerIsBanned?`<button class="ghost danger-text" id="detailDelete">删除帖子</button>`:""}</div></article>
+      <div class="community-post-actions"><span>浏览 ${Number(p.view_count)||0}</span><span>点赞 ${likeCount}</span>${canInteract&&!locked?`<button class="ghost" id="detailLike">${liked?"取消点赞":"点赞"}</button>`:""}${own&&!currentViewerIsBanned&&!locked?`<button class="ghost" id="detailEdit">编辑帖子</button>`:""}${own&&!currentViewerIsBanned?`<button class="ghost danger-text" id="detailDelete">删除帖子</button>`:""}${!own?qyReportButtonMarkup("community_post",p.id,p.title||"社区帖子"):""}</div></article>
       <section class="community-comments"><h2>评论（${comments?.length||0}）</h2>
       ${canInteract&&!locked?`<form id="commentForm" class="panel community-compose"><textarea id="commentContent" rows="3" maxlength="3000" required placeholder="写下你的评论…"></textarea><button class="primary" type="submit">发表评论</button><p id="commentMessage" class="profile-message"></p></form>`:currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，不能发表评论、回复、点赞或修改社区内容。</div>':locked?'<div class="panel empty">帖子已锁定，暂时不能继续评论或回复。</div>': '<div class="panel empty">登录后即可发表评论。</div>'}
-      <div class="community-comment-list">${(comments||[]).map(c=>{const ca=nm.get(c.author_id);return `<article class="community-comment"><div class="community-post-meta"><strong><a class="player-name-link" href="#player/${c.author_id}">${safe(ca?.display_name||"青衣玩家")}</a>${playerCardMap.get(c.author_id)?.level?`<span class="mini-player-rank">Lv.${Number(playerCardMap.get(c.author_id).level)} ${safe(playerCardMap.get(c.author_id).level_title||"")}</span>`:""}${playerCardMap.get(c.author_id)?.featured_icon?`<span class="mini-featured-badge">${safe(playerCardMap.get(c.author_id).featured_icon)} ${safe(playerCardMap.get(c.author_id).featured_title)}</span>`:""}</strong><span>${safe(new Date(c.created_at).toLocaleString("zh-CN"))}</span></div><p>${safe(c.content).replace(/\n/g,"<br>")}</p>${c.parent_comment_id?'<small>回复评论</small>':""}${canInteract&&!locked?`<button class="ghost" data-comment-like="${c.id}">${(commentLikes||[]).some(x=>x.comment_id===c.id&&x.user_id===activeSession.user.id)?"取消赞":"点赞"} · ${(commentLikes||[]).filter(x=>x.comment_id===c.id).length}</button><button class="ghost" data-reply="${c.id}">回复</button>`:""}${activeSession&&!currentViewerIsBanned&&c.author_id===activeSession.user.id&&!locked?`<button class="ghost" data-comment-edit="${c.id}">编辑</button><button class="ghost" data-comment-delete="${c.id}">删除</button>`:""}</article>`}).join("")||'<div class="panel empty">还没有评论。</div>'}</div></section>`;
+      <div class="community-comment-list">${(comments||[]).map(c=>{const ca=nm.get(c.author_id);return `<article class="community-comment"><div class="community-post-meta"><strong><a class="player-name-link" href="#player/${c.author_id}">${safe(ca?.display_name||"青衣玩家")}</a>${playerCardMap.get(c.author_id)?.level?`<span class="mini-player-rank">Lv.${Number(playerCardMap.get(c.author_id).level)} ${safe(playerCardMap.get(c.author_id).level_title||"")}</span>`:""}${playerCardMap.get(c.author_id)?.featured_icon?`<span class="mini-featured-badge">${safe(playerCardMap.get(c.author_id).featured_icon)} ${safe(playerCardMap.get(c.author_id).featured_title)}</span>`:""}</strong><span>${safe(new Date(c.created_at).toLocaleString("zh-CN"))}</span></div><p>${safe(c.content).replace(/\n/g,"<br>")}</p>${c.parent_comment_id?'<small>回复评论</small>':""}${canInteract&&!locked?`<button class="ghost" data-comment-like="${c.id}">${(commentLikes||[]).some(x=>x.comment_id===c.id&&x.user_id===activeSession.user.id)?"取消赞":"点赞"} · ${(commentLikes||[]).filter(x=>x.comment_id===c.id).length}</button><button class="ghost" data-reply="${c.id}">回复</button>`:""}${activeSession&&!currentViewerIsBanned&&c.author_id===activeSession.user.id&&!locked?`<button class="ghost" data-comment-edit="${c.id}">编辑</button><button class="ghost" data-comment-delete="${c.id}">删除</button>`:""}${c.author_id!==activeSession?.user?.id?qyReportButtonMarkup("community_comment",c.id,"社区评论"):""}</article>`}).join("")||'<div class="panel empty">还没有评论。</div>'}</div></section>`;
     $("#detailLike")?.addEventListener("click",async()=>{try{const {data:x,error:e}=await supabase.from("community_likes").select("id").eq("post_id",postId).eq("user_id",activeSession.user.id).maybeSingle();if(e)throw e;const q=x?await supabase.from("community_likes").delete().eq("id",x.id):await supabase.from("community_likes").insert({post_id:postId,user_id:activeSession.user.id});if(q.error)throw q.error;await communityPostPage(postId)}catch(err){toast(err.message)}});
     $("#detailEdit")?.addEventListener("click",()=>editPost(postId).then(()=>communityPostPage(postId)));
     $("#detailDelete")?.addEventListener("click",async()=>{if(confirm("确定删除帖子吗？")){const {error:e}=await supabase.from("community_posts").delete().eq("id",postId);if(e)toast(e.message);else location.hash="community/forum"}});
@@ -4978,6 +5140,7 @@ if(authReady()){
   });
 }
 updateAuthUI();
+bindQyContentReportDelegation();
 
 window.addEventListener("hashchange",route);
 window.addEventListener("hashchange",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});

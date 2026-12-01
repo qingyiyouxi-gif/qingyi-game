@@ -36,6 +36,17 @@
   </div>
 </header>
 <main id="app"><div class="loading">正在载入青衣游戏…</div></main>
+<footer class="site-legal-footer" aria-label="网站政策与联系信息">
+  <div class="site-legal-footer-inner">
+    <span>© 2026 青衣游戏 · QINGYI GAME</span>
+    <nav aria-label="法律与政策链接">
+      <a href="./terms.html">服务条款</a>
+      <a href="./privacy.html">隐私政策</a>
+      <a href="./reporting.html">版权投诉与内容举报</a>
+      <a href="mailto:qingyiyouxi@gmail.com">联系邮箱</a>
+    </nav>
+  </div>
+</footer>
 <nav class="mobile-nav" aria-label="底部导航">
   <a href="#home" data-nav-route="home"><span class="nav-icon">⌂</span><span>首页</span></a>
   <a href="#announcements" data-nav-route="announcements"><span class="nav-icon">▤</span><span>公告</span></a>
@@ -55,6 +66,10 @@
       <label id="displayNameWrap" hidden>玩家昵称<input id="authDisplayName" maxlength="24" autocomplete="nickname" placeholder="请输入玩家昵称"></label>
       <label>电子邮箱<input id="authEmail" type="email" required maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
       <label>密码<input id="authPassword" type="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="至少 8 位"></label>
+      <div class="auth-legal-consent" id="authLegalConsentWrap" hidden>
+        <label class="auth-legal-consent-check"><input id="authLegalConsent" type="checkbox"><span>我已阅读并同意青衣游戏的服务条款与隐私政策。</span></label>
+        <div class="auth-legal-consent-links"><a href="./terms.html" target="_blank" rel="noopener noreferrer">服务条款</a><span>·</span><a href="./privacy.html" target="_blank" rel="noopener noreferrer">隐私政策</a></div>
+      </div>
       <button class="primary auth-submit" id="authSubmit" type="submit">登录</button>
     </form>
     <button class="auth-reset" id="authReset" type="button">忘记密码？发送重置邮件</button>
@@ -63,4 +78,5 @@
   </section>
 </div>
 <script type="module" src="./src/app.js"></script>
+<script type="module" src="./src/legal-consent.js"></script>
 </body></html>

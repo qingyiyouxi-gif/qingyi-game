@@ -1264,8 +1264,94 @@ async function refreshViewerBanStatus(){
 function renderDmInboxRows(rows){
   return rows.length?rows.map(x=>`<a class="dm-thread" href="#messages/${x.other_user_id}"><div class="dm-avatar">${x.avatar_url?`<img src="${safe(x.avatar_url)}" alt="">`:"♙"}</div><div class="dm-thread-main"><div class="dm-thread-top"><strong>${safe(x.display_name||"青衣玩家")}</strong><small>${safe(dmDate(x.last_message_at))}</small></div><p>${safe(x.last_message||"")}</p></div>${Number(x.unread_count)>0?`<span class="dm-unread">${Number(x.unread_count)}</span>`:""}</a>`).join(""):'<div class="empty">还没有私信会话。进入其他玩家主页，点击「发私信」即可开始交流。</div>';
 }
+
+function renderDmAttachmentMarkup(attachments){
+  const paths=Array.isArray(attachments)?attachments.filter(path=>typeof path==="string"&&path.startsWith("dm/")||typeof path==="string"&&path.startsWith("groups/")):[];
+  if(!paths.length)return "";
+  return `<div class="dm-attachments">${paths.slice(0,4).map((path,index)=>`<a class="dm-attachment-link" data-dm-attachment-path="${safe(path)}" href="#" target="_blank" rel="noopener noreferrer" aria-label="查看聊天图片 ${index+1}"><span>图片 ${index+1} · 正在加载</span></a>`).join("")}</div>`;
+}
+async function hydrateDmMessageAttachments(container){
+  if(!container||!supabase?.storage)return;
+  const links=[...container.querySelectorAll("[data-dm-attachment-path]")];
+  await Promise.all(links.map(async link=>{
+    const path=link.dataset.dmAttachmentPath||"";
+    if(!/^(?:dm|groups)\/[0-9a-f-]+\/[0-9a-f-]+\/[a-z0-9._-]+\.(?:jpe?g|png|webp|gif)$/i.test(path)){
+      link.textContent="图片路径无效";return;
+    }
+    try{
+      const {data,error}=await supabase.storage.from("qy-chat-media").createSignedUrl(path,3600);
+      if(error||!data?.signedUrl)throw error||new Error("无法生成图片链接");
+      link.href=data.signedUrl;
+      link.innerHTML=`<img src="${safe(data.signedUrl)}" alt="聊天图片" loading="lazy">`;
+    }catch{
+      link.textContent="图片暂时无法加载";
+      link.classList.add("is-unavailable");
+    }
+  }));
+}
+function createDmImagePicker(inputId,previewId){
+  const input=document.getElementById(inputId),preview=document.getElementById(previewId);
+  const files=[];
+  if(!input||!preview)return {getFiles:()=>[],clear:()=>{}};
+  const render=()=>{
+    preview.querySelectorAll("[data-preview-url]").forEach(item=>URL.revokeObjectURL(item.dataset.previewUrl));
+    preview.innerHTML=files.map((file,index)=>{
+      const url=URL.createObjectURL(file);
+      return `<div class="dm-image-preview-item"><img src="${url}" alt="待发送图片"><button type="button" data-remove-chat-image="${index}" data-preview-url="${url}" aria-label="移除图片">×</button></div>`;
+    }).join("");
+  };
+  input.addEventListener("change",()=>{
+    const chosen=Array.from(input.files||[]);
+    for(const file of chosen){
+      if(files.length>=4){toast("每条消息最多上传 4 张图片。");break;}
+      if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){toast("图片仅支持 JPG、PNG、WEBP 或 GIF。");continue;}
+      if(file.size>5*1024*1024){toast("单张图片不能超过 5 MB。");continue;}
+      files.push(file);
+    }
+    input.value="";
+    render();
+  });
+  preview.addEventListener("click",event=>{
+    const button=event.target.closest("[data-remove-chat-image]");
+    if(!button)return;
+    files.splice(Number(button.dataset.removeChatImage),1);
+    render();
+  });
+  return {
+    getFiles:()=>files.slice(),
+    clear:()=>{files.length=0;render();input.value="";}
+  };
+}
+async function uploadDmImageFiles(files,{kind,conversationId,senderId}){
+  if(!Array.isArray(files)||!files.length)return [];
+  if(!supabase?.storage)throw new Error("图片存储服务暂不可用，请稍后重试。");
+  const uploaded=[];
+  const extByType={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
+  try{
+    for(const file of files){
+      if(!extByType[file.type])throw new Error("图片格式不受支持。");
+      if(file.size>5*1024*1024)throw new Error("单张图片不能超过 5 MB。");
+      const token=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${Math.random().toString(36).slice(2,12)}`;
+      const path=kind==="group"
+        ?`groups/${conversationId}/${senderId}/${token}.${extByType[file.type]}`
+        :`dm/${senderId}/${conversationId}/${token}.${extByType[file.type]}`;
+      const {error}=await supabase.storage.from("qy-chat-media").upload(path,file,{cacheControl:"3600",upsert:false,contentType:file.type});
+      if(error)throw error;
+      uploaded.push(path);
+    }
+    return uploaded;
+  }catch(error){
+    if(uploaded.length){try{await supabase.storage.from("qy-chat-media").remove(uploaded)}catch{}}
+    throw error;
+  }
+}
+async function removeUnsentDmImages(paths){
+  if(!Array.isArray(paths)||!paths.length||!supabase?.storage)return;
+  try{await supabase.storage.from("qy-chat-media").remove(paths)}catch{}
+}
+
 function renderDmMessageRows(items){
-  return items.map(m=>`<div class="dm-message ${m.sender_id===activeSession?.user?.id?"mine":"theirs"}" data-message-id="${safe(m.id)}"><div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession?.user?.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${safe(m.id)}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
+  return items.map(m=>`<div class="dm-message ${m.sender_id===activeSession?.user?.id?"mine":"theirs"}" data-message-id="${safe(m.id)}"><div class="dm-bubble">${safe(m.content||"").replace(/\n/g,"<br>")}${renderDmAttachmentMarkup(m.attachments)}</div><small>${safe(dmDate(m.created_at))}${m.sender_id===activeSession?.user?.id?" · 我":""}</small><button class="dm-delete" data-dm-delete="${safe(m.id)}">删除</button></div>`).join("")||'<div class="empty">还没有消息，发送第一条私信吧。</div>';
 }
 function renderDmGroupRows(rows){
   return rows.length?rows.map(x=>{
@@ -1277,7 +1363,7 @@ function renderDmGroupRows(rows){
 function renderDmGroupMessageRows(items){
   return items.map(m=>{
     const mine=m.sender_id===activeSession?.user?.id;
-    return `<div class="dm-message ${mine?"mine":"theirs"}" data-message-id="${safe(m.id)}">${mine?"":`<small class="dm-group-sender">${safe(m.display_name||"青衣玩家")}</small>`}<div class="dm-bubble">${safe(m.content).replace(/\n/g,"<br>")}</div><small>${safe(dmDate(m.created_at))}${mine?" · 我":""}</small></div>`;
+    return `<div class="dm-message ${mine?"mine":"theirs"}" data-message-id="${safe(m.id)}">${mine?"":`<small class="dm-group-sender">${safe(m.display_name||"青衣玩家")}</small>`}<div class="dm-bubble">${safe(m.content||"").replace(/\n/g,"<br>")}${renderDmAttachmentMarkup(m.attachments)}</div><small>${safe(dmDate(m.created_at))}${mine?" · 我":""}</small></div>`;
   }).join("")||'<div class="empty">群聊还没有消息，发送第一条消息吧。</div>';
 }
 function bindDmDeleteActions(container,otherUserId){
@@ -1372,6 +1458,7 @@ async function refreshLiveDmSurface(userId,expectedSenderId=null){
     const routeAfterLoad=currentDmRoute();
     if(activeSession?.user?.id!==userId||routeAfterLoad?.type!=="group"||routeAfterLoad.groupId!==route.groupId||!$("#dmMessages"))return false;
     messageHost.innerHTML=renderDmGroupMessageRows(Array.isArray(data)?data:[]);
+    await hydrateDmMessageAttachments(messageHost);
     if(wasAtBottom)messageHost.scrollTop=messageHost.scrollHeight;
     return true;
   }
@@ -1385,6 +1472,7 @@ async function refreshLiveDmSurface(userId,expectedSenderId=null){
   if(activeSession?.user?.id!==userId||routeAfterLoad?.type!=="conversation"||String(routeAfterLoad.otherUserId)!==String(route.otherUserId)||!$("#dmMessages"))return false;
   const rows=Array.isArray(data)?data:[];
   messageHost.innerHTML=renderDmMessageRows(rows);
+  await hydrateDmMessageAttachments(messageHost);
   messageHost.dataset.lastMessageId=rows.length?String(rows[rows.length-1].id):"";
   bindDmDeleteActions(messageHost,route.otherUserId);
   if(wasAtBottom)messageHost.scrollTop=messageHost.scrollHeight;
@@ -1436,18 +1524,31 @@ async function messagesPage(otherUserId=null,groupId=null){
     const blocked=!!blockInfo?.i_blocked,blockedBy=!!blockInfo?.blocked_by;
     box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar">${profile.avatar_url?`<img src="${safe(profile.avatar_url)}" alt="">`:"♙"}</div><div><strong>${safe(profile.display_name||"青衣玩家")}</strong><small>一对一私信</small></div><button class="ghost" id="dmBlockBtn">${blocked?"取消屏蔽":"屏蔽玩家"}</button></div>
       <div class="dm-messages" id="dmMessages">${renderDmMessageRows(rows)}</div>
-      ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史消息，但不能发送新私信。</div>':blockedBy?'<div class="dm-block-note">你已被对方屏蔽，无法发送消息。</div>':blocked?'<div class="dm-block-note">你已屏蔽该玩家，取消屏蔽后才能继续发送消息。</div>':`<form id="dmSendForm" class="dm-send-form"><textarea id="dmMessageText" maxlength="4000" rows="3" required placeholder="输入私信内容…"></textarea><div><small>请勿发送个人敏感信息或骚扰内容。</small><button class="primary" type="submit">发送</button></div><p id="dmSendStatus" class="profile-message" role="status"></p></form>`}`;
+      ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史消息，但不能发送新私信。</div>':blockedBy?'<div class="dm-block-note">你已被对方屏蔽，无法发送消息。</div>':blocked?'<div class="dm-block-note">你已屏蔽该玩家，取消屏蔽后才能继续发送消息。</div>':`<form id="dmSendForm" class="dm-send-form"><textarea id="dmMessageText" maxlength="4000" rows="3" placeholder="输入私信内容…（也可以只发送图片）"></textarea><div class="dm-composer-tools"><label class="dm-image-picker-button">＋ 图片<input id="dmMessageImages" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><small>最多 4 张，每张不超过 5 MB</small><button class="primary" type="submit">发送</button></div><div class="dm-image-preview" id="dmMessageImagePreview"></div><p id="dmSendStatus" class="profile-message" role="status"></p></form>`}`;
     const msgBox=$("#dmMessages");
+    await hydrateDmMessageAttachments(msgBox);
     if(msgBox){msgBox.scrollTop=msgBox.scrollHeight;msgBox.dataset.lastMessageId=rows.length?String(rows[rows.length-1].id):"";}
     bindDmDeleteActions(msgBox,otherUserId);
     $("#dmBlockBtn")?.addEventListener("click",async()=>{
       try{const {error}=await supabase.rpc(blocked?"qy_dm_unblock_user":"qy_dm_block_user",{p_other_user_id:otherUserId});if(error)throw error;toast(blocked?"已取消屏蔽":"已屏蔽玩家");await messagesPage(otherUserId)}catch(err){toast(err.message||"操作失败")}
     });
+    const dmImagePicker=createDmImagePicker("dmMessageImages","dmMessageImagePreview");
     $("#dmSendForm")?.addEventListener("submit",async e=>{
-      e.preventDefault();const button=e.currentTarget.querySelector("button"),input=$("#dmMessageText"),status=$("#dmSendStatus"),content=input.value.trim();
-      if(!content)return;button.disabled=true;status.textContent="正在发送…";
-      try{const {error}=await supabase.rpc("qy_dm_send_message",{p_recipient_id:otherUserId,p_content:content});if(error)throw error;await messagesPage(otherUserId)}
-      catch(err){status.textContent=err.message||"发送失败";status.classList.add("error");button.disabled=false}
+      e.preventDefault();
+      const form=e.currentTarget,button=form.querySelector('[type="submit"]'),input=$("#dmMessageText"),status=$("#dmSendStatus"),content=input.value.trim(),files=dmImagePicker.getFiles();
+      if(!content&&!files.length)return;
+      button.disabled=true;status.textContent=files.length?"正在上传图片并发送…":"正在发送…";status.classList.remove("error");
+      let uploadedPaths=[],messageSaved=false;
+      try{
+        if(files.length)uploadedPaths=await uploadDmImageFiles(files,{kind:"dm",conversationId:otherUserId,senderId:activeSession.user.id});
+        const {error}=await supabase.rpc("qy_dm_send_message_with_attachments",{p_recipient_id:otherUserId,p_content:content||"图片消息",p_attachments:uploadedPaths});
+        if(error)throw error;
+        messageSaved=true;dmImagePicker.clear();input.value="";
+        await messagesPage(otherUserId);
+      }catch(err){
+        if(uploadedPaths.length&&!messageSaved)await removeUnsentDmImages(uploadedPaths);
+        status.textContent=err.message||"发送失败";status.classList.add("error");button.disabled=false;
+      }
     });
   }catch(err){box.innerHTML=`<div class="empty">无法打开私信：${safe(err.message||"请稍后重试")}</div>`}
 }
@@ -1469,16 +1570,26 @@ async function dmGroupChatPage(groupId){
     box.innerHTML=`<div class="dm-chat-head"><div class="dm-avatar dm-group-avatar">${avatarMarkup}</div><div class="dm-group-title"><button type="button" class="dm-group-detail-link" id="dmOpenGroupDetails">${safe(details.group_name||"青衣群聊")} <span aria-hidden="true">›</span></button><small>${Number(details.member_count)||0} 位成员 · ${safe(memberSummary)}${details.is_default?" · 官方群":""}</small>${details.announcement?`<p class="dm-chat-announcement">${safe(details.announcement)}</p>`:""}</div><a class="ghost dm-back-link" href="#messages">返回</a></div>
       ${details.is_muted?`<div class="dm-group-muted-banner">🔇 本群已开启全员禁言${canManage?"，群主和管理员仍可发言。":"，你暂时不能发送消息。"}</div>`:""}
       <div class="dm-messages" id="dmMessages">${renderDmGroupMessageRows(rows)}</div>
-      ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史群聊，但不能发送新消息。</div>':(details.is_muted&&!canManage?'<div class="community-restriction-note">本群已开启全员禁言，你可以查看消息和群聊详情。</div>':`<form id="dmGroupSendForm" class="dm-send-form"><textarea id="dmGroupMessageText" maxlength="4000" rows="3" required placeholder="发送群聊消息…"></textarea><div><small>请尊重群内成员，禁止骚扰和发送敏感信息。</small><button class="primary" type="submit">发送</button></div><p id="dmGroupSendStatus" class="profile-message" role="status"></p></form>`)}`;
+      ${currentViewerIsBanned?'<div class="community-restriction-note">账号目前受到互动限制，可以查看历史群聊，但不能发送新消息。</div>':(details.is_muted&&!canManage?'<div class="community-restriction-note">本群已开启全员禁言，你可以查看消息和群聊详情。</div>':`<form id="dmGroupSendForm" class="dm-send-form"><textarea id="dmGroupMessageText" maxlength="4000" rows="3" placeholder="发送群聊消息…（也可以只发送图片）"></textarea><div class="dm-composer-tools"><label class="dm-image-picker-button">＋ 图片<input id="dmGroupMessageImages" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label><small>最多 4 张，每张不超过 5 MB</small><button class="primary" type="submit">发送</button></div><div class="dm-image-preview" id="dmGroupMessageImagePreview"></div><p id="dmGroupSendStatus" class="profile-message" role="status"></p></form>`)}`;
     $("#dmOpenGroupDetails")?.addEventListener("click",()=>{location.hash=`messages/group-details/${encodeURIComponent(groupId)}`;});
-    const messageHost=$("#dmMessages");if(messageHost)messageHost.scrollTop=messageHost.scrollHeight;
+    const messageHost=$("#dmMessages");await hydrateDmMessageAttachments(messageHost);if(messageHost)messageHost.scrollTop=messageHost.scrollHeight;
+    const groupImagePicker=createDmImagePicker("dmGroupMessageImages","dmGroupMessageImagePreview");
     $("#dmGroupSendForm")?.addEventListener("submit",async event=>{
-      event.preventDefault();const button=event.currentTarget.querySelector('[type="submit"]'),input=$("#dmGroupMessageText"),status=$("#dmGroupSendStatus"),content=input.value.trim();
-      if(!content)return;button.disabled=true;status.textContent="正在发送…";
+      event.preventDefault();
+      const form=event.currentTarget,button=form.querySelector('[type="submit"]'),input=$("#dmGroupMessageText"),status=$("#dmGroupSendStatus"),content=input.value.trim(),files=groupImagePicker.getFiles();
+      if(!content&&!files.length)return;
+      button.disabled=true;status.textContent=files.length?"正在上传图片并发送…":"正在发送…";status.classList.remove("error");
+      let uploadedPaths=[],messageSaved=false;
       try{
-        const {error}=await supabase.rpc("qy_dm_group_send_message",{p_group_id:groupId,p_content:content});if(error)throw error;
-        input.value="";await refreshLiveDmSurface(activeSession.user.id);button.disabled=false;status.textContent="";
-      }catch(error){status.textContent=error.message||"发送失败";status.classList.add("error");button.disabled=false;}
+        if(files.length)uploadedPaths=await uploadDmImageFiles(files,{kind:"group",conversationId:groupId,senderId:activeSession.user.id});
+        const {error}=await supabase.rpc("qy_dm_group_send_message_with_attachments",{p_group_id:groupId,p_content:content||"图片消息",p_attachments:uploadedPaths});
+        if(error)throw error;
+        messageSaved=true;groupImagePicker.clear();input.value="";
+        await refreshLiveDmSurface(activeSession.user.id);button.disabled=false;status.textContent="";
+      }catch(error){
+        if(uploadedPaths.length&&!messageSaved)await removeUnsentDmImages(uploadedPaths);
+        status.textContent=error.message||"发送失败";status.classList.add("error");button.disabled=false;
+      }
     });
   }catch(error){box.innerHTML=`<div class="empty">无法打开群聊：${safe(error.message||"请稍后重试")}</div>`;}
 }
@@ -3442,18 +3553,52 @@ async function adminPage(section="overview",subsection=null){
 
 function supportPage(){
   const c=data?.contact||{};
-  const available=v=>typeof v==="string"&&v.trim()&&v.trim()!=="暂无";
-  const cards=[];
-  if(available(c.email))cards.push(`<article class="support-contact-card support-contact-primary"><span class="support-contact-icon">✉</span><div class="support-contact-copy"><small>EMAIL SUPPORT</small><h3>客服邮箱</h3><p>${safe(c.email)}</p></div><div class="support-contact-actions"><a href="mailto:${safe(c.email)}" class="support-action-primary">发送邮件 ↗</a><button type="button" class="support-action-copy" data-copy="${safe(c.email)}" aria-label="复制客服邮箱">复制</button></div></article>`);
-  if(available(c.wechat))cards.push(`<article class="support-contact-card"><span class="support-contact-icon">微</span><div class="support-contact-copy"><small>WECHAT</small><h3>微信联系</h3><p>${safe(c.wechat)}</p></div><button class="support-action-copy" type="button" data-copy="${safe(c.wechat)}">复制微信号</button></article>`);
-  if(available(c.telegramSupport))cards.push(`<article class="support-contact-card"><span class="support-contact-icon">✈</span><div class="support-contact-copy"><small>TELEGRAM</small><h3>Telegram 客服</h3><p>${safe(c.telegramSupport)}</p></div><button class="support-action-copy" type="button" data-copy="${safe(c.telegramSupport)}">复制账号</button></article>`);
-  if(available(c.qq))cards.push(`<article class="support-contact-card"><span class="support-contact-icon">Q</span><div class="support-contact-copy"><small>QQ SERVICE</small><h3>QQ 客服</h3><p>${safe(c.qq)}</p></div><button class="support-action-copy" type="button" data-copy="${safe(c.qq)}">复制账号</button></article>`);
   app.innerHTML=`<section class="support-page support-page-modern">
-    <div class="support-hero support-hero-modern"><div class="support-hero-copy"><span class="home-section-eyebrow">GAME SUPPORT</span><h1>游戏售后客服</h1><p>遇到游戏、账号、充值或平台使用问题？通过以下现有渠道联系青衣客服。</p><div class="support-status-line"><span class="support-status-dot"></span><span>服务时间</span><strong>${safe(c.hours||"请通过客服渠道确认")}</strong></div></div><div class="support-hero-art" aria-hidden="true"><span>青</span><i>QINGYI<br>SUPPORT</i></div></div>
-    <div class="support-section-heading support-heading-modern"><div><span class="profile-kicker">CONTACT CHANNELS</span><h2>选择适合你的联系方式</h2><p>联系方式沿用网站现有资料，点击按钮即可发送邮件或复制账号。</p></div><span class="support-contact-count">${cards.length} 个渠道</span></div>
-    <div class="support-contact-grid">${cards.join("")||'<div class="home-empty-card">暂无客服联系方式。</div>'}</div>
-    <aside class="support-safety-panel support-safety-panel-standalone"><span class="support-safety-icon">盾</span><span class="profile-kicker">ACCOUNT SAFETY</span><h2>账号安全提醒</h2><p>请妥善保管自己的账号信息，谨慎核实联系对象。</p><ul><li>请勿向任何人透露账号密码。</li><li>不要提供邮箱验证码或登录验证码。</li><li>涉及充值及账号归属问题，请先通过客服渠道核实。</li></ul></aside>
+    <div class="support-hero support-hero-modern">
+      <div class="support-hero-copy">
+        <span class="home-section-eyebrow">QINGYI ONLINE SUPPORT</span>
+        <h1>游戏售后客服</h1>
+        <p>游戏、账号、充值或网站使用问题，都可以直接通过青衣游戏站内私信联系网站客服。</p>
+        <div class="support-status-line"><span class="support-status-dot"></span><span>服务时间</span><strong>${safe(c.hours||"每日在线处理留言")}</strong></div>
+      </div>
+      <div class="support-hero-art" aria-hidden="true"><span>青</span><i>QINGYI<br>SUPPORT</i></div>
+    </div>
+    <section class="support-internal-card">
+      <span class="support-internal-icon">✉</span>
+      <div class="support-internal-copy">
+        <span class="profile-kicker">IN-APP CUSTOMER SERVICE</span>
+        <h2>一键联系网站客服</h2>
+        <p>无需跳转 Telegram、微信或其他外部平台。登录后即可进入青衣游戏私信会话，提交问题并在站内继续沟通。</p>
+        <ul><li>账号登录、注册及资料问题</li><li>游戏公告、兑换码及开服信息问题</li><li>充值、订单及商城咨询</li><li>网站功能异常与建议反馈</li></ul>
+        <button type="button" class="primary support-open-chat" id="supportOpenChat">私信网站客服 →</button>
+        <small class="support-internal-note">请勿在私信中发送账号密码、邮箱验证码或支付密码。</small>
+        <p class="profile-message" id="supportOpenChatStatus" role="status"></p>
+      </div>
+    </section>
+    <aside class="support-safety-panel support-safety-panel-standalone"><span class="support-safety-icon">盾</span><span class="profile-kicker">ACCOUNT SAFETY</span><h2>账号安全提醒</h2><p>为保障账号与财产安全，客服不会向你索取登录密码或邮箱验证码。</p><ul><li>请通过网站内的客服私信联系官方人员。</li><li>涉及充值及账号归属问题，请提供必要订单信息，但不要发送支付密码。</li><li>请勿相信私下承诺退款、代充或索取验证码的陌生账号。</li></ul></aside>
   </section>`;
+  $("#supportOpenChat")?.addEventListener("click",async event=>{
+    const button=event.currentTarget,status=$("#supportOpenChatStatus");
+    if(!activeSession){openAuth();return;}
+    if(!supabase){status.textContent="消息服务暂不可用，请稍后重试。";status.classList.add("error");return;}
+    button.disabled=true;status.textContent="正在连接网站客服…";status.classList.remove("error");
+    try{
+      const {data:contact,error}=await supabase.rpc("qy_get_website_support_user");
+      if(error)throw error;
+      const supportId=contact?.user_id||contact?.id;
+      if(!supportId)throw new Error("网站客服账号尚未配置，请联系网站管理员。");
+      if(String(supportId)===String(activeSession.user.id)){
+        location.hash="#messages";
+        toast("当前登录账号是网站客服账号，已为你打开消息中心。");
+        return;
+      }
+      location.hash=`#messages/${encodeURIComponent(supportId)}`;
+    }catch(error){
+      status.textContent=error.message||"暂时无法连接网站客服，请稍后重试。";
+      status.classList.add("error");
+      button.disabled=false;
+    }
+  });
 }
 function communityGroupsPage(){
   const c=data?.contact||{};

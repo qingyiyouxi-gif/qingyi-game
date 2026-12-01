@@ -67,38 +67,50 @@
         {
           "code": "WJDR666",
           "reward": "【资源奖励】寒冬之星：88.88w ｜ 钻石：48.88w",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WJDR777",
           "reward": "【加速道具】24小时通用加速：30 ｜ 1小时通用加速：188",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WJDR888",
           "reward": "【资源与道具】1K安全资源箱：1w ｜ 100K统帅经验 ｜ 高级迁城：5",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WJDR999",
           "reward": "【英雄与宝箱】3代英雄：各1个 ｜ 英雄装备幸运宝箱：488\n【钥匙】黄金钥匙：488 ｜ 白银钥匙：188",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WJDR168",
           "reward": "【外观奖励】城堡外观「蟠龙献瑞」 ｜ 行军外观「祥云瑞兽」",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WJDR188",
           "reward": "【装饰奖励】祥龙贺岁头像框 ｜ 新年焰火铭牌",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "BC003",
@@ -228,32 +240,42 @@
         {
           "code": "VIP111",
           "reward": "【福利】代金券：1,888 ｜ 时间结晶：10",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP222",
           "reward": "【女神牌】奇迹女神牌：88 ｜ 传说女神牌：188\n【契约道具】星之契：88 ｜ 星之愿：188",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP333",
           "reward": "【宝石】随机3阶宝石盒：50\n【古遗物碎片】随机史诗：288 ｜ 随机传说：188 ｜ 随机奇迹：88",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP444",
           "reward": "【养成资源】历战精华：16.66w ｜ 罗拉：88w\n【锻造材料】粗炼石：18.8w ｜ 粗锻石：8,888",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP555",
           "reward": "【技能养成】自选技能碎片箱：188 ｜ 结缘绳：88",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         }
       ],
       "rechargePackages": {
@@ -578,14 +600,18 @@
         {
           "code": "WZ666",
           "reward": "【英雄】自选神话英雄：50 ｜ 自选传奇英雄：100\n【资源与道具】代金券：500 ｜ 招募令：200 ｜ 银两：50w ｜ 体力：200",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WZ888",
           "reward": "【福利】代金券：1,000 ｜ 体力：500",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         }
       ],
       "rechargePackages": {
@@ -686,14 +712,18 @@
         {
           "code": "VIP666",
           "reward": "【资源与道具】代金券：1,111 ｜ 体力：2,000 ｜ 金币：5w ｜ 钻石：8,888",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP777",
           "reward": "【福利】代金券：5,000",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         }
       ],
       "rechargePackages": {
@@ -822,38 +852,50 @@
         {
           "code": "WL666",
           "reward": "奖励内容暂未提供",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WL777",
           "reward": "奖励内容暂未提供",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WL888",
           "reward": "奖励内容暂未提供",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WL999",
           "reward": "奖励内容暂未提供",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WL000",
           "reward": "奖励内容暂未提供",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "WLXQ2026",
           "reward": "【福利】钻石：500 ｜ 代金：50w",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         }
       ]
     },
@@ -885,14 +927,18 @@
         {
           "code": "JJDMGC",
           "reward": "【角色与特殊道具】黑崎一护·卍解 ｜ 虚化之力：1\n【养成资源】灵玉：1,888 ｜ 环币：88.88w\n【抽取道具】抽取券：188 ｜ 刻印抽取券：188\n【强化材料】灵力滋养剂：18 ｜ 刻印之芯：30",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "JJDMGC2",
           "reward": "【抽取资源】灵玉：8,888 ｜ 限定抽取券：88 ｜ 限定刻印抽取券：88",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "JJDM",
@@ -977,8 +1023,10 @@
         {
           "code": "wujingongce",
           "reward": "【公测福利】寒霜之星：50w",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "公测福利"
+          "expiresAt": null,
+          "source": "公测福利",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         }
       ],
       "dailyBenefits": "开局七天，每日可领取寒霜之星×88888。"
@@ -1175,92 +1223,122 @@
         {
           "code": "VIP111",
           "reward": "资源道具（具体内容未提供）",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "普通兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "普通兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP666",
           "reward": "资源道具（具体内容未提供）",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "普通兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "普通兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP777",
           "reward": "资源道具（具体内容未提供）",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "普通兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "普通兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP888",
           "reward": "资源道具（具体内容未提供）",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "普通兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "普通兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP999",
           "reward": "资源道具（具体内容未提供）",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "普通兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "普通兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "SVIP111",
           "reward": "资源道具（具体内容未提供）",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "普通兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "普通兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "SVIP666",
           "reward": "资源道具（具体内容未提供）",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "普通兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "普通兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "SVIP888",
           "reward": "资源道具（具体内容未提供）",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "普通兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "普通兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "SVIP999",
           "reward": "资源道具（具体内容未提供）",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "普通兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "普通兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "VIP555",
           "reward": "趣味兑换码｜如有任何问题请随时反馈",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "趣味兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "趣味兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "chengzhu111",
           "reward": "【五选一专属兑换码】金钞 × 6000\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "五选一兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "五选一兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "chengzhu666",
           "reward": "【五选一专属兑换码】高级迁城令 × 16\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "五选一兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "五选一兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "chengzhu777",
           "reward": "【五选一专属兑换码】通用加速24小时 × 16\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "五选一兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "五选一兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "chengzhu888",
           "reward": "【五选一专属兑换码】御窑金砖 × 1200\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "五选一兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "五选一兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         },
         {
           "code": "chengzhu999",
           "reward": "【五选一专属兑换码】对决宝钱 × 1200\n注意：五个兑换码只能任选一个使用；使用后其余四个将无法使用，请谨慎选择。",
-          "expiresAt": "2099-12-31T23:59:59+08:00",
-          "source": "五选一兑换码｜永久有效"
+          "expiresAt": null,
+          "source": "五选一兑换码｜永久有效",
+          "expiryMode": "permanent",
+          "expiryLabel": "永久有效"
         }
       ],
       "notice": "不要使用翻墙软件进行游戏和登录站址，以免无法打开网页。手机网页建议使用内置浏览器、QQ浏览器或谷歌浏览器；PC网页端同样适用。"

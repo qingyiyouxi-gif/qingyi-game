@@ -30,6 +30,13 @@ let notificationPreferencesUserId = null;
 let notificationPreferencesLoadPromise = null;
 const safe = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateKey = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+function currentChinaAnnouncementTimestamp(now=new Date()){
+  const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{
+    timeZone:"Asia/Shanghai",year:"numeric",month:"2-digit",day:"2-digit",
+    hour:"2-digit",minute:"2-digit",hourCycle:"h23"
+  }).formatToParts(now).map(part=>[part.type,part.value]));
+  return {date:`${parts.year}-${parts.month}-${parts.day}`,publishTime:`${parts.hour}:${parts.minute}`};
+}
 function announcementPublishedTimestamp(row){
   const date=String(row?.date||"").trim(),time=String(row?.publish_time||row?.publishTime||"").trim();
   if(/^\d{4}-\d{2}-\d{2}$/.test(date)){
@@ -2574,7 +2581,7 @@ function adminAnnouncementEditor(sourceKey,detailContext=null){
     <label class="admin-form-field" id="adminAnnouncementGameWrap"><span>所属游戏</span><select name="game_id" ${detailContext?.lockGame?"disabled":""}>${gameOptions}</select></label>
     <label class="admin-form-field admin-form-field-wide" id="adminAnnouncementRelatedGamesWrap"><span>关联游戏（可多选；新游上架公告至少选择一款）</span><select name="related_game_ids" multiple size="5">${relatedGameOptions}</select></label>
     <label class="admin-form-field"><span>公告类型</span><select name="category">${(scope==="site"?["新游上架","青衣游戏网站公告"]:["公告","活动","更新","新区","内测时间","公测时间","维护","攻略","福利","游戏上新"]).map(v=>`<option value="${safe(v)}" ${category===v?"selected":""}>${safe(v)}</option>`).join("")}</select></label>
-    ${adminHtmlField("公告标题","title",row?.title||"","text",'required maxlength="180"')}${adminHtmlField("发布日期","date",row?.date||dateKey(),"date",'required')}${adminHtmlField("发布时间","publish_time",row?.publish_time||"","time")}<label class="admin-form-field" id="adminAnnouncementBetaStartWrap" ${/内测/.test(category)?"":"hidden"}><span>内测开放时间（北京时间 UTC+8；到时自动从「准备中」转为「内测中」）</span><input name="beta_start_at" type="datetime-local" value="${safe(betaStartInputValue)}"></label><label class="admin-form-field" id="adminAnnouncementPublicReleaseWrap" ${/公测/.test(category)?"":"hidden"}><span>公测开放时间（北京时间 UTC+8；到时自动从「内测中」转为「已公测」）</span><input name="public_release_at" type="datetime-local" value="${safe(publicReleaseInputValue)}"></label>${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}
+    ${adminHtmlField("公告标题","title",row?.title||"","text",'required maxlength="180"')}<div class="admin-form-field admin-form-field-wide admin-announcement-publish-time"><span>发布时间（自动记录）</span><div class="admin-readonly-value"><strong>${row?.is_published?`${safe(row.date||"日期待补充")} ${safe(row.publish_time||"")}`:"首次发布时自动记录当前北京时间"}</strong><small>${row?.is_published?"编辑已发布公告不会改变原发布时间；撤下后重新发布时会更新为新的发布时间。":"不能手动选择发布时间；保存并发布或稍后发布时，系统会自动记录当时的北京时间（UTC+8）。"}</small></div></div><label class="admin-form-field" id="adminAnnouncementBetaStartWrap" ${/内测/.test(category)?"":"hidden"}><span>内测开放时间（北京时间 UTC+8；到时自动从「准备中」转为「内测中」）</span><input name="beta_start_at" type="datetime-local" value="${safe(betaStartInputValue)}"></label><label class="admin-form-field" id="adminAnnouncementPublicReleaseWrap" ${/公测/.test(category)?"":"hidden"}><span>公测开放时间（北京时间 UTC+8；到时自动从「内测中」转为「已公测」）</span><input name="public_release_at" type="datetime-local" value="${safe(publicReleaseInputValue)}"></label>${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}
     </div>${adminHtmlTextarea("公告正文","content",row?.content||"",'rows="10" required')}${adminHtmlTextarea("公告图片地址（每行一个；支持项目路径或 HTTPS 链接）","banner_images",(row?.banner_images||[]).join("\n"),'rows="3"')}
     <label class="admin-form-field admin-file-field"><span>上传公告图片（可多选，单张最大 10 MB）</span><input name="bannerFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
     ${adminHtmlTextarea("其他公告关联资料 JSON（例如 redeemCodes）","extra",JSON.stringify(extra,null,2),'rows="5" spellcheck="false"')}
@@ -2605,7 +2612,13 @@ function adminAnnouncementEditor(sourceKey,detailContext=null){
       if(!title||!content)throw new Error("公告标题和正文不能为空。");if(currentScope==="game"&&!gameId)throw new Error("请选择公告所属游戏。");
       const extras=adminJsonObject(form.elements.extra.value,"其他公告关联资料");
       const relatedGameIds=currentScope==="site"?[...form.elements.related_game_ids.selectedOptions].map(option=>option.value):[];
-      const category=categorySelect.value,date=form.elements.date.value,publishTime=form.elements.publish_time.value;
+      const category=categorySelect.value,isPublished=form.elements.is_published.checked;
+      const nowPublication=currentChinaAnnouncementTimestamp();
+      // 已发布公告编辑时保留原发布时间；草稿首次发布时，以本次保存瞬间的北京时间作为发布时间。
+      const publication=(row?.is_published)
+        ?{date:row.date||nowPublication.date,publishTime:row.publish_time||nowPublication.publishTime}
+        :(isPublished?nowPublication:{date:row?.date||nowPublication.date,publishTime:row?.publish_time||nowPublication.publishTime});
+      const {date,publishTime}=publication;
       if(currentScope==="site"&&category==="新游上架"&&!relatedGameIds.length)throw new Error("新游上架公告至少需要关联一款游戏。");
       let images=form.elements.banner_images.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
       const uploaded=[];for(const file of [...form.elements.bannerFiles.files])uploaded.push(await adminUploadImage(file,"announcements"));
@@ -2616,7 +2629,7 @@ function adminAnnouncementEditor(sourceKey,detailContext=null){
       if(publicReleaseRaw)contentData.publicReleaseAt=`${publicReleaseRaw}:00+08:00`;
       if(betaStartRaw)contentData.betaStartAt=`${betaStartRaw}:00+08:00`;
       const key=row?.source_key||`${currentScope==="site"?"site":`game:${gameId}`}:admin:${adminUniqueToken()}`;
-      const payload={source_key:key,scope:currentScope,game_id:currentScope==="game"?gameId:null,category,title,date,publish_time:publishTime,content,pinned:form.elements.pinned.checked,banner_images:images,sort_order:Number(form.elements.sort_order.value)||0,is_published:form.elements.is_published.checked,content_data:contentData};
+      const payload={source_key:key,scope:currentScope,game_id:currentScope==="game"?gameId:null,category,title,date,publish_time:publishTime,content,pinned:form.elements.pinned.checked,banner_images:images,sort_order:Number(form.elements.sort_order.value)||0,is_published:isPublished,content_data:contentData};
       const result=row?await supabase.from("qy_announcements").update(payload).eq("source_key",row.source_key):await supabase.from("qy_announcements").insert(payload);
       if(result.error)throw result.error;
       close();
@@ -2626,7 +2639,21 @@ function adminAnnouncementEditor(sourceKey,detailContext=null){
     }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;return}submit.disabled=false;
   });
 }
-async function adminToggleAnnouncement(key){const row=adminCache.announcements.find(x=>x.source_key===key);if(!row)return;const {error}=await supabase.from("qy_announcements").update({is_published:!row.is_published}).eq("source_key",key);if(error){toast(adminErrorText(error));return}toast(row.is_published?"公告已撤下。":"公告已发布。");await adminRefreshContent();await adminAnnouncementsPage()}
+async function adminToggleAnnouncement(key){
+  const row=adminCache.announcements.find(x=>x.source_key===key);if(!row)return;
+  const nextPublished=!row.is_published;
+  const update={is_published:nextPublished};
+  if(nextPublished){
+    const publication=currentChinaAnnouncementTimestamp();
+    update.date=publication.date;
+    update.publish_time=publication.publishTime;
+    update.content_data={...(row.content_data||{}),date:publication.date,publishTime:publication.publishTime};
+  }
+  const {error}=await supabase.from("qy_announcements").update(update).eq("source_key",key);
+  if(error){toast(adminErrorText(error));return}
+  toast(row.is_published?"公告已撤下。":"公告已发布，发布时间已自动记录为当前北京时间。");
+  await adminRefreshContent();await adminAnnouncementsPage();
+}
 async function adminPinAnnouncement(key){const row=adminCache.announcements.find(x=>x.source_key===key);if(!row)return;const {error}=await supabase.from("qy_announcements").update({pinned:!row.pinned,content_data:{...(row.content_data||{}),pinned:!row.pinned}}).eq("source_key",key);if(error){toast(adminErrorText(error));return}toast(row.pinned?"已取消置顶。":"公告已置顶。");await adminRefreshContent();await adminAnnouncementsPage()}
 async function adminDeleteAnnouncement(key){const row=adminCache.announcements.find(x=>x.source_key===key);if(!row||!confirm(`确定删除公告「${row.title}」吗？`))return;const {error}=await supabase.from("qy_announcements").delete().eq("source_key",key);if(error){toast(adminErrorText(error));return}toast("公告已删除。");await adminRefreshContent();await adminAnnouncementsPage()}
 async function adminLoadCodes(){

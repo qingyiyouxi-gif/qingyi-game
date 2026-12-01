@@ -215,3 +215,18 @@ python -m http.server 8000
 - 与兑换码 `id` 关联且标记 `autoType="redeem-code"` 的系统自动公告会同步迁移到新游戏；人工创建的公告保持原所属游戏。
 - 新增迁移：`supabase/migrations/202611300047_qy_admin_redeem_code_game_switch.sql`。执行前确认 010、022、037 已成功部署；不要重跑旧迁移。
 - 部署和回归测试见 `REDEEM-CODE-GAME-SWITCH-SETUP-20261130.md`。
+
+
+## 2026-12-01 准备中自动转内测（迁移 049）
+
+- 新增游戏公告分类“内测时间”和北京时间内测开放时间字段 `betaStartAt`。
+- 已发布的游戏专属内测公告到时后，由 041 原有每分钟 cron 任务将 `preparing` 转为 `beta`，并生成一次性的游戏专属内测开启公告。
+- 迁移 049 替换既有 `qy_process_due_public_releases()`，保留 `beta` → `public` 自动公测流程，不创建第二个 cron 任务。
+- 依赖 010、041 与现存 `qy-auto-public-release` cron job；未确认依赖前不要执行 049。详见 `AUTO-BETA-START-SETUP-20261201.md`。
+
+## 2026-12-01 准备中自动转内测（迁移 049）
+
+- 游戏专属公告分类新增“内测时间”，可填写北京时间 UTC+8 的结构化字段 `betaStartAt`。
+- 已发布的内测时间公告到时后，自动将 `preparing` 游戏状态切换为 `beta` / `内测中`，并生成游戏专属内测开启公告。
+- 迁移 049 替换 041 原有的 `qy_process_due_public_releases()`，让现有 `qy-auto-public-release` 每分钟任务同时处理 `preparing → beta` 与既有 `beta → public` 两个阶段；不会创建重复 cron 任务。
+- 依赖 010、041、pg_cron 及现有 `qy-auto-public-release` 任务。执行前必须确认依赖状态；不要重跑 001–048。详见 `AUTO-BETA-START-SETUP-20261201.md`。

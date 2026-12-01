@@ -4,7 +4,17 @@ const $ = (s, root=document) => root.querySelector(s);
 const app = $("#app");
 let data, currentGame = null;
 let contentDataSource = "json";
+let bootDataReady = false;
+let bootPageInteracted = false;
 let currentViewerIsBanned = false;
+const VIEWER_BAN_CACHE_TTL_MS = 20000;
+let viewerBanCache = {userId:null, checkedAt:0, value:false, promise:null};
+const ADMIN_PERMISSION_CACHE_TTL_MS = 30000;
+let adminPermissionCache = {userId:null, checkedAt:0, value:false, promise:null};
+let adminDetailDataCache = {userId:null, loadedAt:0, promise:null};
+const GAME_REVIEW_CACHE_TTL_MS = 20000;
+const gameReviewBundleCache = new Map();
+let sessionResolutionPromise = null;
 let homeCarouselTimer = null;
 let homeTickerTimers = [];
 let headerProfileUserId = null;
@@ -789,21 +799,92 @@ async function adminReturnToGameDetail(gameId,section="intro"){
     target?.scrollIntoView({behavior:"smooth",block:"start"});
   }));
 }
+async function ensureActiveSession(){
+  if(activeSession?.user?.id)return activeSession;
+  if(!supabase)return null;
+  if(!sessionResolutionPromise){
+    sessionResolutionPromise=getSession().then(session=>{
+      if(!activeSession?.user?.id&&session?.user?.id){
+        activeSession=session;
+        updateAuthUI();
+      }
+      return activeSession||session||null;
+    }).finally(()=>{sessionResolutionPromise=null;});
+  }
+  return sessionResolutionPromise;
+}
+async function getCachedAdminPermission({force=false}={}){
+  const userId=activeSession?.user?.id;
+  if(!userId||!supabase)return false;
+  const now=Date.now();
+  if(adminPermissionCache.userId!==userId){
+    adminPermissionCache={userId,checkedAt:0,value:false,promise:null};
+  }
+  if(!force&&adminPermissionCache.promise)return adminPermissionCache.promise;
+  if(!force&&adminPermissionCache.checkedAt&&now-adminPermissionCache.checkedAt<ADMIN_PERMISSION_CACHE_TTL_MS){
+    return adminPermissionCache.value;
+  }
+  const request=supabase.rpc("qy_is_admin").then(({data,error})=>{
+    if(error)throw error;
+    const value=data===true;
+    if(adminPermissionCache.userId===userId){
+      adminPermissionCache.value=value;
+      adminPermissionCache.checkedAt=Date.now();
+    }
+    return value;
+  }).finally(()=>{
+    if(adminPermissionCache.userId===userId)adminPermissionCache.promise=null;
+  });
+  adminPermissionCache.promise=request;
+  return request;
+}
+function invalidateAdminPermissionCache(){
+  adminPermissionCache={userId:activeSession?.user?.id||null,checkedAt:0,value:false,promise:null};
+}
+async function ensureAdminDetailData(){
+  const userId=activeSession?.user?.id;
+  if(!userId||!supabase)throw new Error("请先登录管理员账号。");
+  const now=Date.now();
+  if(adminDetailDataCache.userId===userId&&adminDetailDataCache.loadedAt&&now-adminDetailDataCache.loadedAt<30000
+    &&adminCache.games.length&&Array.isArray(adminCache.announcements)&&Array.isArray(adminCache.codes)){
+    return;
+  }
+  if(adminDetailDataCache.userId===userId&&adminDetailDataCache.promise)return adminDetailDataCache.promise;
+  const request=(async()=>{
+    const [gamesResult,announcementsResult,codesResult]=await Promise.all([
+      supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,updated_at").order("sort_order",{ascending:true}).order("id",{ascending:true}),
+      supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,created_at,updated_at"),
+      supabase.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,is_published,content_data,updated_at")
+    ]);
+    const failed=[gamesResult,announcementsResult,codesResult].find(result=>result.error);
+    if(failed)throw failed.error;
+    adminCache.games=sortGameRows(gamesResult.data||[]);
+    adminCache.announcements=(announcementsResult.data||[]).sort((a,b)=>
+      announcementPublishedTimestamp(b)-announcementPublishedTimestamp(a)
+      ||String(b.created_at||"").localeCompare(String(a.created_at||"")));
+    adminCache.codes=(codesResult.data||[]).sort((a,b)=>
+      String(a.game_id||"").localeCompare(String(b.game_id||""))||compareRedeemCodePublishOrder(a,b));
+    if(adminDetailDataCache.userId===userId)adminDetailDataCache.loadedAt=Date.now();
+  })();
+  adminDetailDataCache={userId,loadedAt:0,promise:request};
+  try{await request;}finally{
+    if(adminDetailDataCache.userId===userId)adminDetailDataCache.promise=null;
+  }
+}
+function invalidateAdminDetailDataCache(){
+  adminDetailDataCache={userId:activeSession?.user?.id||null,loadedAt:0,promise:null};
+}
 async function bindGameDetailAdminTools(gameId){
   const host=$("#gameDetailAdminTools");
   if(!host||!supabase)return;
   if(!activeSession?.user?.id){
-    try{const session=await getSession();if(session?.user?.id){activeSession=session;updateAuthUI();}}catch{}
+    try{await ensureActiveSession();}catch{}
   }
   if(!host.isConnected||!activeSession?.user?.id)return;
   try{
-    const {data:isAdmin,error}=await supabase.rpc("qy_is_admin");
-    if(error)throw error;
+    const isAdmin=await getCachedAdminPermission();
     if(isAdmin!==true||!host.isConnected)return;
-    await adminLoadGames();
-    const [annResult,codeResult]=await Promise.allSettled([adminLoadAnnouncements(),adminLoadCodes()]);
-    if(annResult.status!=="fulfilled")adminCache.announcements=[];
-    if(codeResult.status!=="fulfilled")adminCache.codes=[];
+    await ensureAdminDetailData();
     if(!host.isConnected||currentGame?.id!==gameId)return;
     host.hidden=false;
     const warning=annResult.status!=="fulfilled"||codeResult.status!=="fulfilled";
@@ -872,10 +953,7 @@ async function bindGameNotificationSubscription(gameId){
   };
   if(!supabase){button.disabled=true;button.textContent="订阅服务暂不可用";if(hint)hint.textContent="请稍后重试。";return;}
   if(!activeSession?.user?.id){
-    try{
-      const session=await getSession();
-      if(session?.user?.id){activeSession=session;updateAuthUI();}
-    }catch{}
+    try{await ensureActiveSession();}catch{}
   }
   if(!button.isConnected)return;
   if(!activeSession?.user?.id){
@@ -919,6 +997,50 @@ async function bindGameNotificationSubscription(gameId){
 
 let selectedGameReviewRating=5;
 let gameReviewLoadingFor=null;
+async function loadGameReviewBundle(gameId,userId){
+  const key=`${gameId}:${userId||"guest"}`;
+  const now=Date.now();
+  const cached=gameReviewBundleCache.get(key);
+  if(cached&&now-cached.loadedAt<GAME_REVIEW_CACHE_TTL_MS)return cached.value;
+  if(cached?.promise)return cached.promise;
+  const promise=(async()=>{
+    const [recentResult,mineResult,summaryResult]=await Promise.all([
+      supabase.from("game_reviews")
+        .select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at")
+        .eq("game_id",gameId).order("created_at",{ascending:false}).limit(40),
+      userId
+        ?supabase.from("game_reviews").select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at")
+          .eq("game_id",gameId).eq("user_id",userId).maybeSingle()
+        :Promise.resolve({data:null,error:null}),
+      supabase.rpc("qy_get_game_review_summary",{p_game_id:gameId})
+    ]);
+    if(recentResult.error)throw recentResult.error;
+    if(mineResult.error)throw mineResult.error;
+    if(summaryResult.error)throw summaryResult.error;
+    const summary=summaryResult.data||{};
+    const distribution=summary.distribution&&typeof summary.distribution==="object"?summary.distribution:{};
+    const value={
+      reviews:Array.isArray(recentResult.data)?recentResult.data:[],
+      mine:mineResult.data||null,
+      total:Number(summary.total)||0,
+      average:summary.average===null||summary.average===undefined?null:Number(summary.average),
+      distribution:{1:Number(distribution["1"])||0,2:Number(distribution["2"])||0,3:Number(distribution["3"])||0,4:Number(distribution["4"])||0,5:Number(distribution["5"])||0}
+    };
+    gameReviewBundleCache.set(key,{loadedAt:Date.now(),value});
+    if(gameReviewBundleCache.size>30){
+      const oldest=gameReviewBundleCache.keys().next().value;
+      if(oldest)gameReviewBundleCache.delete(oldest);
+    }
+    return value;
+  })();
+  gameReviewBundleCache.set(key,{loadedAt:0,promise});
+  try{return await promise;}catch(error){gameReviewBundleCache.delete(key);throw error;}
+}
+function invalidateGameReviewBundle(gameId,userId){
+  gameReviewBundleCache.delete(`${gameId}:${userId||"guest"}`);
+  // A rating submitted by this user also changes the aggregate seen by all visitors.
+  for(const key of gameReviewBundleCache.keys())if(key.startsWith(`${gameId}:`))gameReviewBundleCache.delete(key);
+}
 async function bindGameReviewSection(gameId){
   const section=$("#gameReviewSection");
   if(!section||!gameId)return;
@@ -933,41 +1055,21 @@ async function bindGameReviewSection(gameId){
     if(listHost)listHost.innerHTML='<div class="game-detail-empty">暂时无法读取玩家评价。</div>';
   };
   if(!supabase){showError("评分服务暂不可用，请稍后重试。");return;}
+  if(!activeSession?.user?.id){
+    try{await ensureActiveSession();}catch{}
+    if(!section.isConnected)return;
+  }
   gameReviewLoadingFor=gameId;
   if(averageEl)averageEl.textContent="…";
   if(countEl)countEl.textContent="正在统计玩家评分";
   if(listHost)listHost.innerHTML='<div class="profile-loading">正在读取玩家评价…</div>';
   try{
-    const [{data:recent,error:recentError,count:totalCount},{data:mine,error:mineError}]=await Promise.all([
-      supabase.from("game_reviews")
-        .select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at",{count:"exact"})
-        .eq("game_id",gameId).order("created_at",{ascending:false}).limit(40),
-      activeSession?.user?.id
-        ? supabase.from("game_reviews").select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at")
-            .eq("game_id",gameId).eq("user_id",activeSession.user.id).maybeSingle()
-        : Promise.resolve({data:null,error:null})
-    ]);
-    if(recentError)throw recentError;
-    if(mineError)throw mineError;
-    const reviews=Array.isArray(recent)?recent:[];
-    let sum=0,count=0;
-    const distribution={1:0,2:0,3:0,4:0,5:0};
-    // 以分页方式读取所有评分，避免 PostgREST 单页行数上限令平均分失真。
-    for(let from=0;from<100000;from+=1000){
-      const {data:batch,error}=await supabase.from("game_reviews").select("rating")
-        .eq("game_id",gameId).order("created_at",{ascending:true}).range(from,from+999);
-      if(error)throw error;
-      const rows=Array.isArray(batch)?batch:[];
-      rows.forEach(row=>{
-        const rating=Number(row.rating);
-        if(!Number.isInteger(rating)||rating<1||rating>5)return;
-        sum+=rating;count+=1;distribution[rating]+=1;
-      });
-      if(rows.length<1000)break;
-    }
+    const userId=activeSession?.user?.id||null;
+    const bundle=await loadGameReviewBundle(gameId,userId);
+    const reviews=bundle.reviews;
+    const count=bundle.total,average=bundle.average,distribution=bundle.distribution;
     if(!section.isConnected||gameReviewLoadingFor!==gameId||currentGame?.id!==gameId)return;
-    const average=count?sum/count:null;
-    if(averageEl)averageEl.textContent=average===null?"—":average.toFixed(1);
+    if(averageEl)averageEl.textContent=average===null||!Number.isFinite(average)?"—":average.toFixed(1);
     if(countEl)countEl.textContent=count?`${count.toLocaleString("zh-CN")} 位玩家参与评分`:"暂无玩家评分，欢迎成为第一位评价者。";
     const heroRating=$("#gameHeroRating");
     if(heroRating)heroRating.textContent=average===null?"暂无评分":`★ ${average.toFixed(1)} / 5`;
@@ -979,7 +1081,7 @@ async function bindGameReviewSection(gameId){
         formHost.innerHTML=`<div class="game-review-login"><p>登录青衣账号后即可为这款游戏评分和发表评论。</p><button type="button" class="primary" id="gameReviewLogin">登录 / 注册</button></div>`;
         $("#gameReviewLogin")?.addEventListener("click",openAuth);
       }else{
-        const mineRow=mine||null;
+        const mineRow=bundle.mine||null;
         selectedGameReviewRating=Math.max(1,Math.min(5,Number(mineRow?.rating)||5));
         formHost.innerHTML=`<form class="game-review-form" id="gameReviewForm">
           <div class="game-review-form-heading"><strong>${mineRow?"修改我的评价":"写下你的游戏评价"}</strong><small>每位玩家对每款游戏保留一条评分，可随时修改</small></div>
@@ -1012,6 +1114,7 @@ async function bindGameReviewSection(gameId){
               game_id:gameId,user_id:userId,display_name,rating:selectedGameReviewRating,comment
             },{onConflict:"game_id,user_id"});
             if(error)throw error;
+            invalidateGameReviewBundle(gameId,userId);
             toast("游戏评价已保存。");
             await bindGameReviewSection(gameId);
           }catch(error){
@@ -1030,7 +1133,11 @@ async function bindGameReviewSection(gameId){
     }
   }catch(error){
     console.warn("读取游戏评分失败：",error?.message||error);
-    showError(error?.message||"读取游戏评分失败，请稍后重试。");
+    const raw=String(error?.message||"");
+    const message=/qy_get_game_review_summary|function .*does not exist|schema cache/i.test(raw)
+      ?"评分聚合服务尚未部署，请管理员先执行 202612010050_qy_game_review_summary_performance.sql。"
+      :(error?.message||"读取游戏评分失败，请稍后重试。");
+    showError(message);
   }
 }
 
@@ -1164,7 +1271,6 @@ async function profileDashboardPage(){
       {data:publicInfo,error:publicInfoError},
       {data:postRows,error:postsError},
       {data:reviewRows,error:reviewsError},
-      {count:postCount,error:postCountError},
       {count:reviewCount,error:reviewCountError},
       {data:followInfo,error:followError},
       {data:featured,error:featuredError}
@@ -1174,7 +1280,6 @@ async function profileDashboardPage(){
       supabase.rpc("qy_get_public_player_profile",{p_user_id:uid}),
       supabase.from("community_posts").select("id,game_id,target_type,category,title,content,status,is_locked,created_at,view_count,like_count").eq("author_id",uid).order("created_at",{ascending:false}).limit(2),
       supabase.from("game_reviews").select("id,game_id,user_id,display_name,rating,comment,created_at,updated_at").eq("user_id",uid).order("updated_at",{ascending:false}).limit(2),
-      supabase.from("community_posts").select("id",{count:"exact",head:true}).eq("author_id",uid),
       supabase.from("game_reviews").select("id",{count:"exact",head:true}).eq("user_id",uid),
       supabase.rpc("qy_get_player_follow_info",{p_target_user_id:uid}),
       supabase.rpc("qy_get_my_featured_achievement")
@@ -1183,6 +1288,7 @@ async function profileDashboardPage(){
     if(statsError)throw statsError;
     if(postsError)throw postsError;
     if(reviewsError)throw reviewsError;
+    if(reviewCountError)throw reviewCountError;
     if(featuredError)throw featuredError;
     const bio=typeof publicInfo?.bio==="string"?publicInfo.bio:"";
     const level=Math.max(1,Number(stats.level)||1);
@@ -1192,7 +1298,7 @@ async function profileDashboardPage(){
     const title=level>=50?"青衣宗师":level>=30?"一代名侠":level>=20?"江湖高手":level>=10?"青衣侠客":level>=5?"江湖新秀":"初入江湖";
     const posts=Array.isArray(postRows)?postRows:[];
     const reviews=Array.isArray(reviewRows)?reviewRows:[];
-    const postTotal=Number.isFinite(postCount)?postCount:Number(publicInfo?.post_count)||posts.length;
+    const postTotal=Number(publicInfo?.post_count)||posts.length;
     const reviewTotal=Number.isFinite(reviewCount)?reviewCount:Number(publicInfo?.review_count)||reviews.length;
     const followers=Number(followInfo?.follower_count)||0;
     const following=Number(followInfo?.following_count)||0;
@@ -1355,13 +1461,25 @@ async function profileLedgerPage(kind="points"){
   }
   await loadMore();
 }
-async function refreshViewerBanStatus(){
-  currentViewerIsBanned=false;
-  if(!activeSession?.user?.id||!supabase)return false;
-  const {data:profile,error}=await supabase.from("qy_profiles").select("is_banned").eq("id",activeSession.user.id).maybeSingle();
-  if(error)throw error;
-  currentViewerIsBanned=!!profile?.is_banned;
-  return currentViewerIsBanned;
+async function refreshViewerBanStatus({force=false}={}){
+  const userId=activeSession?.user?.id;
+  if(!userId||!supabase){currentViewerIsBanned=false;return false;}
+  const now=Date.now();
+  if(viewerBanCache.userId!==userId)viewerBanCache={userId,checkedAt:0,value:false,promise:null};
+  if(!force&&viewerBanCache.promise)return viewerBanCache.promise;
+  if(!force&&viewerBanCache.checkedAt&&now-viewerBanCache.checkedAt<VIEWER_BAN_CACHE_TTL_MS){
+    currentViewerIsBanned=viewerBanCache.value;return viewerBanCache.value;
+  }
+  const request=supabase.from("qy_profiles").select("is_banned").eq("id",userId).maybeSingle().then(({data:profile,error})=>{
+    if(error)throw error;
+    const value=!!profile?.is_banned;
+    if(viewerBanCache.userId===userId){
+      viewerBanCache.value=value;viewerBanCache.checkedAt=Date.now();
+    }
+    currentViewerIsBanned=value;return value;
+  }).finally(()=>{if(viewerBanCache.userId===userId)viewerBanCache.promise=null;});
+  viewerBanCache.promise=request;
+  return request;
 }
 
 function renderDmInboxRows(rows){
@@ -2105,6 +2223,7 @@ async function adminUploadImage(file,folder){
   return publicData.publicUrl;
 }
 async function adminRefreshContent(){
+  invalidateAdminDetailDataCache();
   try{data=await loadContentFromSupabase(data||{});}catch(error){console.warn("刷新前台内容缓存失败",error)}
 }
 function adminPageHeader(title,description){
@@ -3668,7 +3787,7 @@ async function adminPage(section="overview",subsection=null){
   }
   app.innerHTML=`<section class="panel empty"><div class="loading-spinner"></div><p>正在验证管理员权限…</p></section>`;
   try{
-    const {data:isAdmin,error:adminError}=await supabase.rpc("qy_is_admin");if(adminError)throw adminError;
+    const isAdmin=await getCachedAdminPermission();
     if(isAdmin!==true){app.innerHTML=`<section class="panel empty"><h2>无权访问</h2><p>当前账号没有青衣网站管理员权限。游戏运营后台与本管理后台相互独立。</p><a class="primary" href="#home">返回首页</a></section>`;return;}
     if(section==="games"){await adminGamesPage();return}
     if(section==="operators"){await adminGameOperatorsPage(subsection?decodeURIComponent(subsection):null);return}
@@ -4207,6 +4326,7 @@ async function communityPostPage(postId){
 }
 
 function route(){
+  if(!bootDataReady||!data)return;
   stopHomeTimers();
   stopGameServerCountdown();
   stopGameDetailScrollTracking();
@@ -4536,11 +4656,20 @@ function syncPlayerActivityTracking(userId){
     if(document.visibilityState==="visible"&&activeSession?.user?.id===userId)touchPlayerActivity(userId);
   },PLAYER_ACTIVITY_INTERVAL_MS);
 }
+let performanceCacheUserId=null;
+function resetUserPerformanceCaches(userId){
+  if(performanceCacheUserId===userId)return;
+  performanceCacheUserId=userId||null;
+  viewerBanCache={userId:userId||null,checkedAt:0,value:false,promise:null};
+  adminPermissionCache={userId:userId||null,checkedAt:0,value:false,promise:null};
+  adminDetailDataCache={userId:userId||null,loadedAt:0,promise:null};
+}
 function updateAuthUI(){
   const loginButton=$("#loginBtn");
   if(loginButton){loginButton.textContent=activeSession?"退出登录":"登录 / 注册";loginButton.title=activeSession?(activeSession.user?.email||"已登录"):"登录或注册";}
   const fallback=$("#headerAvatarFallback"),image=$("#headerAvatarImage");
   const uid=activeSession?.user?.id||null;
+  resetUserPerformanceCaches(uid);
   syncPlayerActivityTracking(uid);
   if(!uid){
     syncNotificationPolling(null);
@@ -4687,9 +4816,14 @@ function qyStartBuildVersionWatcher(){
 qyStartBuildVersionWatcher();
 
 if(authReady()){
-  getSession().then(s=>{activeSession=s;updateAuthUI()}).catch(()=>{});
+  ensureActiveSession().catch(()=>{});
   onAuthStateChange((_event,session)=>{
+    const previousUserId=activeSession?.user?.id||null;
     activeSession=session;
+    resetUserPerformanceCaches(activeSession?.user?.id||null);
+    if(previousUserId!==activeSession?.user?.id){
+      for(const key of gameReviewBundleCache.keys())if(key.endsWith(`:${previousUserId||"guest"}`))gameReviewBundleCache.delete(key);
+    }
     updateAuthUI();
     if(["shop","notifications"].includes(location.hash.slice(1).split("/")[0]))route();
   });
@@ -4699,4 +4833,34 @@ updateAuthUI();
 window.addEventListener("hashchange",route);
 window.addEventListener("hashchange",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});
 window.addEventListener("pageshow",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});
-fetch("./data/data.json").then(r=>{if(!r.ok)throw Error("数据加载失败");return r.json()}).then(async localData=>{data=await loadContentFromSupabase(localData);route()}).catch(err=>{app.innerHTML=`<div class="panel empty">网站数据加载失败：${safe(err.message)}</div>`});
+document.addEventListener("click",()=>{if(bootDataReady)bootPageInteracted=true;},{capture:true});
+document.addEventListener("input",()=>{if(bootDataReady)bootPageInteracted=true;},{capture:true});
+async function bootQingYiContent(){
+  try{
+    const response=await fetch("./data/data.json");
+    if(!response.ok)throw Error("数据加载失败");
+    const localData=await response.json();
+    data=localData;
+    bootDataReady=true;
+    const firstHash=location.hash;
+    route();
+
+    // 先用本地 JSON 完成首屏渲染；Supabase 内容在后台并行读取，避免首屏等待所有远端表。
+    const remoteData=await loadContentFromSupabase(localData);
+    if(remoteData!==localData){
+      data=remoteData;
+      // 如果玩家尚未操作当前页面，允许用最新在线内容静默替换首屏；
+      // 已切换路由或正在操作表单时只更新内存数据，不打断用户。
+      const active=document.activeElement;
+      const editing=active&&app.contains(active)&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+      if(location.hash===firstHash&&!bootPageInteracted&&!editing){
+        pendingGameScrollRestore=window.scrollY||0;
+        route();
+      }
+    }
+  }catch(error){
+    if(!bootDataReady)app.innerHTML=`<div class="panel empty">网站数据加载失败：${safe(error.message||"请稍后重试")}</div>`;
+    else console.warn("后台同步 Supabase 内容失败：",error?.message||error);
+  }
+}
+bootQingYiContent();

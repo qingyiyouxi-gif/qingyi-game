@@ -100,9 +100,23 @@ function openQyReportDialog({type,id,title}={}){
       });
       if(error)throw error;
       if(!result?.id)throw new Error("服务器未返回举报编号，请稍后在重试前确认是否已经提交。");
-      feedback.textContent=`举报已提交（编号 #${result.id}）。感谢你帮助维护青衣游戏社区。`;
+      const reportId=String(result.id);
+      feedback.textContent=`举报已提交（编号 #${reportId}）。请保存编号；处理结果有异议时，可在玩家服务中心 → 举报申诉中提交申诉。`;
       submit.textContent="已提交";
-      window.setTimeout(()=>closeQyReportDialog(overlay),1000);
+      const copyButton=document.createElement("button");
+      copyButton.type="button";
+      copyButton.className="secondary";
+      copyButton.textContent="复制举报编号";
+      copyButton.addEventListener("click",async()=>{
+        try{
+          if(!navigator.clipboard?.writeText)throw new Error("当前浏览器不支持自动复制");
+          await navigator.clipboard.writeText(reportId);
+          copyButton.textContent="编号已复制";
+        }catch{
+          feedback.textContent=`举报编号：#${reportId}。当前浏览器无法自动复制，请手动选择编号保存。`;
+        }
+      });
+      form.querySelector(".qy-report-form-actions")?.prepend(copyButton);
     }catch(error){feedback.textContent=error?.message||"举报提交失败，请稍后重试。";feedback.classList.add("is-error");submit.disabled=false;}
   });
   form.querySelector("select")?.focus({preventScroll:true});
@@ -251,49 +265,79 @@ function compareRedeemCodePublishOrder(a,b){
 }
 async function loadContentFromSupabase(fallback){
   if(!supabase)return fallback;
-  try{
-    const [gamesResult,announcementsResult,codesResult,settingsResult]=await Promise.all([
-      supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,created_at,published_at").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
-      supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,created_at").eq("is_published",true).order("sort_order",{ascending:true}),
-      supabase.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,is_published,content_data").eq("is_published",true).order("published_at",{ascending:true}).order("id",{ascending:true}),
-      supabase.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle()
-    ]);
-    const failed=[gamesResult,announcementsResult,codesResult,settingsResult].find(result=>result.error);
-    if(failed)throw failed.error;
-    if(!Array.isArray(gamesResult.data)||gamesResult.data.length===0)throw new Error("Supabase 内容库尚无已发布游戏，继续使用本地资料。");
-    const rows=announcementsResult.data||[];
-    const byGame=new Map();
-    const siteAnnouncements=[];
-    rows.forEach(row=>{
+  const queries=[
+    ["games",()=>supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,created_at,published_at").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true})],
+    ["announcements",()=>supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,created_at").eq("is_published",true).order("sort_order",{ascending:true})],
+    ["redeemCodes",()=>supabase.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,is_published,content_data").eq("is_published",true).order("published_at",{ascending:true}).order("id",{ascending:true})],
+    ["settings",()=>supabase.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle()]
+  ];
+  const settled=await Promise.allSettled(queries.map(([,run])=>run()));
+  const results={};
+  queries.forEach(([key],index)=>{
+    const item=settled[index];
+    if(item.status==="fulfilled"&&!item.value?.error){
+      results[key]={ok:true,data:item.value.data};
+    }else{
+      const error=item.status==="rejected"?item.reason:item.value?.error;
+      results[key]={ok:false,error};
+      console.warn(`青衣内容库 ${key} 读取失败，单独使用本地回退资料：`,error?.message||error);
+    }
+  });
+
+  const remoteGames=results.games?.ok&&Array.isArray(results.games.data)&&results.games.data.length>0
+    ?results.games.data:null;
+  if(!remoteGames){
+    console.warn("Supabase 游戏列表不可用或没有已发布游戏，使用本地游戏资料。");
+  }
+
+  const sourceGames=remoteGames|| (Array.isArray(fallback?.games)?fallback.games:[]);
+  const gameRows=results.announcements?.ok&&Array.isArray(results.announcements.data)
+    ?results.announcements.data:null;
+  const codeRows=results.redeemCodes?.ok&&Array.isArray(results.redeemCodes.data)
+    ?results.redeemCodes.data:null;
+  const announcementsByGame=new Map();
+  const siteAnnouncements=[];
+  if(gameRows){
+    gameRows.forEach(row=>{
       const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
       const item={...original,sourceKey:row.source_key,scope:row.scope,gameId:row.game_id||null,category:row.category,title:row.title,date:row.date,publishTime:row.publish_time,createdAt:row.created_at||original.createdAt||"",content:row.content,pinned:!!row.pinned,bannerImages:Array.isArray(row.banner_images)?row.banner_images:[]};
       if(row.scope==="site")siteAnnouncements.push(item);
-      else if(row.game_id){if(!byGame.has(row.game_id))byGame.set(row.game_id,[]);byGame.get(row.game_id).push({order:Number(row.sort_order)||0,item});}
+      else if(row.game_id){
+        if(!announcementsByGame.has(row.game_id))announcementsByGame.set(row.game_id,[]);
+        announcementsByGame.get(row.game_id).push({order:Number(row.sort_order)||0,item});
+      }
     });
-    const codesByGame=new Map();
-    (codesResult.data||[]).forEach(row=>{
+  }
+
+  const codesByGame=new Map();
+  if(codeRows){
+    codeRows.forEach(row=>{
       if(!codesByGame.has(row.game_id))codesByGame.set(row.game_id,[]);
       const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
       codesByGame.get(row.game_id).push({item:{...original,id:row.id,publishedAt:row.published_at||"",createdAt:row.created_at||"",sortOrder:Number(row.sort_order)||0,code:row.code,reward:row.reward,expiresAt:row.expires_at,source:row.source}});
     });
-    const games=sortGameRows(gamesResult.data.map(row=>{
-      const source=row.content_data&&typeof row.content_data==="object"?{...row.content_data}:{};
-      // 游戏运营后台 URL 与账号密码只存放在管理员专用模板，不进入公开游戏资料。
-      delete source.adminUrl;
-      return {...source,id:row.id,name:row.name,status:row.status,statusLabel:row.status_label,isBest:!!row.is_best,createdAt:row.created_at||source.createdAt||"",publishedAt:row.published_at||source.publishedAt||"",
-        announcements:(byGame.get(row.id)||[]).sort((a,b)=>a.order-b.order).map(x=>x.item),
-        redeemCodes:(codesByGame.get(row.id)||[]).map(x=>x.item).sort(compareRedeemCodePublishOrder)};
-    }));
-    const settings=settingsResult.data?.value&&typeof settingsResult.data.value==="object"?settingsResult.data.value:{};
-    contentDataSource="supabase";
-    return {...fallback,...settings,games,announcements:siteAnnouncements};
-  }catch(error){
-    contentDataSource="json";
-    console.warn("青衣内容库读取失败，已回退至本地 JSON：",error?.message||error);
-    return fallback;
   }
-}
 
+  const games=sortGameRows(sourceGames.map(row=>{
+    const source=row.content_data&&typeof row.content_data==="object"?{...row.content_data}:{...row};
+    // 游戏运营后台 URL 与账号密码只存放在管理员专用模板，不进入公开游戏资料。
+    delete source.adminUrl;
+    const localAnnouncements=Array.isArray(source.announcements)?source.announcements:[];
+    const localCodes=Array.isArray(source.redeemCodes)?source.redeemCodes:[];
+    const mappedAnnouncements=announcementsByGame.get(row.id);
+    const mappedCodes=codesByGame.get(row.id);
+    return {...source,id:row.id,name:row.name||source.name,status:row.status||source.status,statusLabel:row.status_label||source.statusLabel,isBest:row.is_best===undefined?!!source.isBest:!!row.is_best,createdAt:row.created_at||source.createdAt||"",publishedAt:row.published_at||source.publishedAt||"",
+      announcements:gameRows?(mappedAnnouncements||[]).sort((a,b)=>a.order-b.order).map(x=>x.item):localAnnouncements,
+      redeemCodes:codeRows?(mappedCodes||[]).map(x=>x.item).sort(compareRedeemCodePublishOrder):localCodes};
+  }));
+
+  const fallbackSiteAnnouncements=Array.isArray(fallback?.announcements)?fallback.announcements:[];
+  const settings=results.settings?.ok&&results.settings.data?.value&&typeof results.settings.data.value==="object"
+    ?results.settings.data.value:{};
+  const successfulResources=Object.values(results).filter(item=>item.ok).length;
+  contentDataSource=successfulResources===queries.length&&remoteGames?"supabase":successfulResources>0?"mixed":"json";
+  return {...fallback,...settings,games,announcements:gameRows?siteAnnouncements:fallbackSiteAnnouncements};
+}
 function contentImageUrl(value){
   if(typeof value!=="string"||!value.trim())return "";
   const raw=value.trim();
@@ -869,13 +913,13 @@ function detail(id){
   startGameServerCountdown();
   bindGameDetailAdminTools(g.id);
 }
-async function adminReturnToGameDetail(gameId,section="intro"){
+async function adminReturnToGameDetail(gameId){
+  const restoreY=Math.max(0,window.scrollY||0);
   await adminRefreshContent();
+  pendingGameScrollRestore=restoreY;
   detail(gameId);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    const target=document.getElementById(`game-section-${String(section||"intro")}`);
-    target?.scrollIntoView({behavior:"smooth",block:"start"});
-  }));
+  pendingGameScrollRestore=null;
+  requestAnimationFrame(()=>window.scrollTo({top:restoreY,behavior:"auto"}));
 }
 async function ensureActiveSession(){
   if(activeSession?.user?.id)return activeSession;
@@ -970,7 +1014,7 @@ async function bindGameDetailAdminTools(gameId){
       if(!button||!host.contains(button))return;
       const action=button.dataset.gameAdminAction;
       try{
-        await ensureAdminDetailData();
+        if(["edit-announcement","edit-code"].includes(action))await ensureAdminDetailData();
         if(!host.isConnected||currentGame?.id!==gameId)return;
         if(action==="publish-announcement")adminAnnouncementEditor(null,{gameId,returnToDetail:true,lockGame:true,category:"公告"});
         else if(action==="edit-announcement")adminOpenGameDetailPicker("announcement",gameId);
@@ -4011,6 +4055,7 @@ async function adminContentReportsPage(){
   app.innerHTML=`<section class="admin-shell">${adminPageHeader("玩家举报与内容治理","集中审核玩家账号、游戏资料、社区内容和聊天消息举报。举报记录仅管理员可见。")}
     <div class="qy-report-admin-intro"><strong>处理原则</strong><p>先核实内容与证据，再通过现有玩家管理、社区审核、游戏/公告/兑换码管理功能采取措施；完成后回到此处记录处理结果。私信和群聊举报仅显示举报人提交的相关消息快照，不开放整个聊天记录。</p></div>
     <div class="qy-report-admin-counts" id="qyReportAdminCounts"><div class="qy-report-count-card"><strong>—</strong><span>待处理</span></div><div class="qy-report-count-card"><strong>—</strong><span>处理中</span></div><div class="qy-report-count-card"><strong>—</strong><span>已采取措施</span></div><div class="qy-report-count-card"><strong>—</strong><span>已驳回</span></div></div>
+    <form class="qy-report-bulk-toolbar" id="qyReportBulkForm"><div><strong>批量审核当前页</strong><small>最多一次处理 100 条；完成或驳回时需填写处理说明。</small></div><button class="ghost" type="button" id="qyReportSelectAll">全选 / 取消全选</button><label><span>统一处理状态</span><select name="status"><option value="reviewing">处理中</option><option value="action_taken">已采取措施</option><option value="dismissed">已驳回</option><option value="pending">重新待处理</option></select></label><label><span>统一处理备注</span><input name="admin_note" maxlength="2000" placeholder="批量处理原因（完成/驳回必填）"></label><button class="primary" type="submit">应用批量处理</button><small id="qyReportBulkStatus" role="status"></small></form>
     <form class="qy-report-admin-filter" id="qyReportAdminFilter"><label><span>处理状态</span><select name="status"><option value="">全部状态</option><option value="pending">待处理</option><option value="reviewing">处理中</option><option value="action_taken">已采取措施</option><option value="dismissed">已驳回</option></select></label><label><span>举报对象</span><select name="target_type"><option value="">全部类型</option>${Object.entries(QY_REPORT_TYPE_LABELS).map(([value,label])=>`<option value="${value}">${safe(label)}</option>`).join("")}</select></label><label class="qy-report-search"><span>关键词</span><input name="search" type="search" maxlength="100" placeholder="内容、玩家昵称或编号"></label><button class="primary" type="submit">筛选</button><button class="ghost" id="qyReportFilterReset" type="button">重置</button></form>
     <div class="qy-report-admin-list" id="qyReportAdminList"><div class="profile-loading">正在读取举报记录…</div></div>
     <div class="qy-report-admin-pagination" id="qyReportAdminPagination"></div>
@@ -4029,13 +4074,14 @@ async function adminContentReportsPage(){
     const isPrivate=["dm_message","group_message"].includes(item.target_type);
     const moderationHref=item.target_type==="player"?"#admin/players":["community_post","community_comment","game_review"].includes(item.target_type)?"#admin/community":item.target_type==="announcement"?"#admin/announcements":item.target_type==="redeem_code"?"#admin/codes":item.target_type==="game"?"#admin/games":["dm_message","group_message"].includes(item.target_type)&&item.target_owner_id?"#admin/players":"";
     return `<article class="qy-report-card" data-report-card="${Number(item.id)}">
-      <header class="qy-report-card-head"><div><span class="qy-report-id">举报 #${Number(item.id)}</span><span class="qy-report-type">${safe(typeLabel)}</span><span class="qy-report-status status-${safe(item.status)}">${safe(QY_REPORT_STATUS_LABELS[item.status]||item.status)}</span></div><time>${safe(when)}</time></header>
+      <header class="qy-report-card-head"><div><label class="qy-report-select-label"><input type="checkbox" data-qy-report-select value="${Number(item.id)}" aria-label="选择举报 ${Number(item.id)}"></label><span class="qy-report-id">举报 #${Number(item.id)}</span><span class="qy-report-type">${safe(typeLabel)}</span><span class="qy-report-status status-${safe(item.status)}">${safe(QY_REPORT_STATUS_LABELS[item.status]||item.status)}</span></div><time>${safe(when)}</time></header>
       <div class="qy-report-card-title"><strong>${safe(item.target_title||"未命名内容")}</strong><small>举报人：${safe(item.reporter_name||"已注销玩家")}${item.target_owner_name?` · 内容发布者：${safe(item.target_owner_name)}`:""}</small></div>
       <div class="qy-report-reason"><b>举报原因</b><span>${safe(reasonLabel)}</span></div>
       ${item.target_excerpt?`<div class="qy-report-quoted"><b>被举报内容摘要</b><p>${safe(item.target_excerpt)}</p></div>`:""}
       ${item.details?`<div class="qy-report-details"><b>举报人补充说明</b><p>${safe(item.details).replace(/\n/g,"<br>")}</p></div>`:""}
       ${attachmentPaths.length?`<div class="qy-report-attachments"><b>举报消息附件</b><div>${attachmentPaths.map((path,index)=>`<button type="button" class="qy-report-attachment-button" data-qy-report-attachment="${safe(path)}">查看附件 ${index+1}</button>`).join("")}</div></div>`:""}
-      <div class="qy-report-card-links">${targetRoute&&!isPrivate?`<a class="ghost" href="${safe(targetRoute)}">查看相关内容 ↗</a>`:""}${moderationHref?`<a class="ghost" href="${moderationHref}">打开对应管理模块 ↗</a>`:""}</div>
+      <div class="qy-report-card-links">${targetRoute&&!isPrivate?`<a class="ghost" href="${safe(targetRoute)}">查看相关内容 ↗</a>`:""}${moderationHref?`<a class="ghost" href="${moderationHref}">打开对应管理模块 ↗</a>`:""}${item.target_owner_id?`<a class="ghost" href="#admin/appeals">玩家申诉与违规档案 ↗</a>`:""}</div>
+      ${item.target_owner_id&&item.status==="action_taken"?`<details class="qy-report-violation-details"><summary>记入玩家违规历史</summary><form class="qy-report-violation-form" data-qy-report-violation="${Number(item.id)}"><label><span>严重程度</span><select name="severity"><option value="low">轻微</option><option value="medium" selected>一般</option><option value="high">严重</option></select></label><label><span>处理措施</span><input name="action_taken" maxlength="300" minlength="3" required placeholder="例如：删除违规内容并发出警告"></label><label><span>内部备注（选填）</span><textarea name="admin_note" rows="2" maxlength="2000"></textarea></label><button class="secondary" type="submit">保存违规记录</button><small data-violation-save-message role="status"></small></form></details>`:""}
       <form class="qy-report-review-form" data-qy-report-review="${Number(item.id)}"><label><span>处理状态</span><select name="status">${Object.entries(QY_REPORT_STATUS_LABELS).map(([value,label])=>`<option value="${value}" ${item.status===value?"selected":""}>${safe(label)}</option>`).join("")}</select></label><label class="qy-report-admin-note"><span>管理员处理备注${["action_taken","dismissed"].includes(item.status)?"（完成/驳回时必填）":""}</span><textarea name="admin_note" rows="2" maxlength="2000" placeholder="记录核查结果、采取的措施或驳回理由…">${safe(item.admin_note||"")}</textarea></label><div class="qy-report-review-actions"><button type="submit" class="primary">保存处理结果</button><small data-report-save-message role="status"></small></div></form>
     </article>`;
   };
@@ -4075,17 +4121,90 @@ async function adminContentReportsPage(){
     finally{button.disabled=false;button.textContent=original;}
   });
   list.addEventListener("submit",async event=>{
-    const form=event.target.closest("[data-qy-report-review]");if(!form)return;
-    event.preventDefault();const button=form.querySelector('[type="submit"]'),message=form.querySelector("[data-report-save-message]");
-    button.disabled=true;message.textContent="正在保存…";
+    const reviewForm=event.target.closest("[data-qy-report-review]");
+    if(reviewForm){
+      event.preventDefault();const button=reviewForm.querySelector('[type="submit"]'),message=reviewForm.querySelector("[data-report-save-message]");
+      button.disabled=true;message.textContent="正在保存…";
+      try{
+        const {error}=await supabase.rpc("qy_admin_update_content_report",{
+          p_report_id:Number(reviewForm.dataset.qyReportReview),p_status:reviewForm.elements.status.value,p_admin_note:reviewForm.elements.admin_note.value.trim()
+        });
+        if(error)throw error;toast("举报处理结果已保存。");await load(currentOffset);
+      }catch(error){message.textContent=error.message||"保存失败，请稍后重试。";message.classList.add("is-error");button.disabled=false;}
+      return;
+    }
+    const violationForm=event.target.closest("[data-qy-report-violation]");
+    if(violationForm){
+      event.preventDefault();const button=violationForm.querySelector('[type="submit"]'),message=violationForm.querySelector("[data-violation-save-message]");
+      button.disabled=true;message.textContent="正在保存…";
+      try{
+        const {error}=await supabase.rpc("qy_admin_record_player_violation",{
+          p_report_id:Number(violationForm.dataset.qyReportViolation),p_severity:violationForm.elements.severity.value,
+          p_action_taken:violationForm.elements.action_taken.value.trim(),p_admin_note:violationForm.elements.admin_note.value.trim()
+        });
+        if(error)throw error;toast("玩家违规历史已记录。");await load(currentOffset);
+      }catch(error){message.textContent=error.message||"违规记录保存失败。";message.classList.add("is-error");button.disabled=false;}
+    }
+  });
+  $("#qyReportSelectAll")?.addEventListener("click",()=>{
+    const boxes=[...list.querySelectorAll("[data-qy-report-select]")],all=boxes.length>0&&boxes.every(box=>box.checked);
+    boxes.forEach(box=>box.checked=!all);
+    $("#qyReportSelectAll").textContent=all?"全选当前页":"取消全选";
+  });
+  $("#qyReportBulkForm")?.addEventListener("submit",async event=>{
+    event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]'),status=$("#qyReportBulkStatus");
+    const selected=[...list.querySelectorAll("[data-qy-report-select]:checked")].map(box=>Number(box.value)).filter(Number.isSafeInteger);
+    if(!selected.length){status.textContent="请先勾选需要处理的举报。";return;}
+    if(selected.length>100){status.textContent="每批最多选择 100 条。";return;}
+    const nextStatus=form.elements.status.value,note=form.elements.admin_note.value.trim();
+    if(["action_taken","dismissed"].includes(nextStatus)&&note.length<3){status.textContent="批量完成或驳回时，处理备注至少需要 3 个字符。";return;}
+    if(!confirm(`确定将当前选中的 ${selected.length} 条举报统一更新为“${QY_REPORT_STATUS_LABELS[nextStatus]}”吗？`))return;
+    button.disabled=true;status.textContent="正在批量处理…";
     try{
-      const {error}=await supabase.rpc("qy_admin_update_content_report",{
-        p_report_id:Number(form.dataset.qyReportReview),p_status:form.elements.status.value,p_admin_note:form.elements.admin_note.value.trim()
-      });
-      if(error)throw error;toast("举报处理结果已保存。");await load(currentOffset);
-    }catch(error){message.textContent=error.message||"保存失败，请稍后重试。";message.classList.add("is-error");button.disabled=false;}
+      const updates=selected.map(report_id=>({report_id,status:nextStatus,admin_note:note}));
+      const {data:updated,error}=await supabase.rpc("qy_admin_bulk_update_content_reports",{p_updates:updates});
+      if(error)throw error;toast(`已批量处理 ${Number(updated)||selected.length} 条举报。`);status.textContent="处理完成。";await load(currentOffset);
+    }catch(error){status.textContent=error.message||"批量处理失败。";status.classList.add("is-error");button.disabled=false;}
   });
   await load(0);
+}
+
+async function adminContentAppealsPage(){
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("举报申诉与违规档案","复核玩家对举报结果提出的申诉，并为已采取措施的玩家建立可追溯违规历史。")}
+    <section class="admin-support-panel"><div class="support-ticket-section-heading"><div><span class="profile-kicker">CONTENT REPORT APPEALS</span><h2>申诉审核队列</h2><p>通过申诉后，原举报自动回到“处理中”，管理员需要重新核查。</p></div><label class="admin-appeal-filter-label">状态<select id="adminAppealStatus"><option value="pending">待审核</option><option value="accepted">已通过</option><option value="rejected">未通过</option><option value="">全部</option></select></label></div><div id="adminAppealList"><p class="profile-loading">正在读取申诉队列…</p></div></section>
+    <section class="admin-support-panel"><div class="support-ticket-section-heading"><div><span class="profile-kicker">PLAYER VIOLATION HISTORY</span><h2>玩家违规档案查询</h2><p>输入玩家 UID，查看该玩家历次经管理员确认的违规记录。相同举报编号只保留一条档案。</p></div></div><form id="adminViolationSearchForm" class="admin-support-filter"><label class="admin-support-search">玩家 UID<input name="player_id" type="text" maxlength="36" required placeholder="玩家完整 UUID"></label><button class="primary" type="submit">查询档案</button></form><div id="adminViolationList"></div></section>
+  </section>`;
+  const statusSelect=$("#adminAppealStatus"),appealHost=$("#adminAppealList"),violationHost=$("#adminViolationList");
+  const loadAppeals=async()=>{
+    appealHost.innerHTML='<p class="profile-loading">正在读取申诉队列…</p>';
+    try{
+      const {data:result,error}=await supabase.rpc("qy_admin_list_content_report_appeals",{p_status:statusSelect.value||null,p_limit:100,p_offset:0});if(error)throw error;
+      const items=Array.isArray(result?.items)?result.items:[];
+      appealHost.innerHTML=items.length?`<div class="admin-appeal-list">${items.map(item=>`<article class="admin-appeal-card"><div class="support-ticket-card-top"><strong>申诉 #${Number(item.id)} · 原举报 #${Number(item.report_id)}</strong><span class="support-ticket-status ${safe(item.status)}">${safe(appealStatusLabel(item.status))}</span></div><h3>${safe(item.target_title||"举报内容")}</h3><div class="support-ticket-meta"><span>申诉人：${safe(item.appellant_name)}</span><span>${item.appeal_as==="content_owner"?"内容发布者申诉":"举报人申诉"}</span><span>${safe(supportTime(item.created_at))}</span></div><p><strong>申诉理由：</strong>${safe(item.reason)}</p>${item.details?`<p>${safe(item.details)}</p>`:""}<div class="support-ticket-meta"><span>原举报当前状态：${safe(item.report_status)}</span><span>举报对象：${safe(item.target_type)}</span>${item.target_owner_id?`<span>对象 UID：${safe(item.target_owner_id)}</span>`:""}</div>${item.status==="pending"?`<form class="admin-appeal-review-form" data-admin-appeal="${Number(item.id)}"><label>处理结果<select name="status"><option value="accepted">通过申诉</option><option value="rejected">驳回申诉</option></select></label><label>处理说明<textarea name="admin_note" minlength="3" maxlength="2000" required placeholder="说明复核依据及结果"></textarea></label><button class="primary" type="submit">保存申诉结果</button><small role="status"></small></form>`:`<p class="support-ticket-closed-note">管理员处理说明：${safe(item.admin_note||"无")}</p>`}</article>`).join("")}`:'<div class="support-ticket-empty">当前没有符合条件的申诉。</div>';
+    }catch(error){appealHost.innerHTML=`<p class="support-ticket-empty is-error">申诉队列读取失败：${safe(error.message||"请确认已部署内容治理 2.0 迁移")}</p>`;}
+  };
+  statusSelect.addEventListener("change",loadAppeals);
+  appealHost.addEventListener("submit",async event=>{
+    const form=event.target.closest("[data-admin-appeal]");if(!form)return;event.preventDefault();
+    const button=form.querySelector("button[type=submit]"),message=form.querySelector("small"),values=new FormData(form);
+    button.disabled=true;message.textContent="正在保存…";
+    try{
+      const {error}=await supabase.rpc("qy_admin_update_content_report_appeal",{p_appeal_id:Number(form.dataset.adminAppeal),p_status:values.get("status"),p_admin_note:String(values.get("admin_note")||"").trim()});
+      if(error)throw error;toast("申诉处理结果已保存。");await loadAppeals();
+    }catch(error){message.textContent=error.message||"保存失败";message.classList.add("is-error");button.disabled=false;}
+  });
+  $("#adminViolationSearchForm")?.addEventListener("submit",async event=>{
+    event.preventDefault();const form=event.currentTarget,button=form.querySelector("button[type=submit]"),uid=form.elements.player_id.value.trim();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uid)){violationHost.innerHTML='<p class="support-ticket-empty is-error">请输入有效的玩家 UUID。</p>';return;}
+    button.disabled=true;violationHost.innerHTML='<p class="profile-loading">正在读取违规档案…</p>';
+    try{
+      const {data:result,error}=await supabase.rpc("qy_admin_list_player_violations",{p_player_id:uid,p_limit:200,p_offset:0});if(error)throw error;
+      const items=Array.isArray(result?.items)?result.items:[];
+      violationHost.innerHTML=`<div class="admin-support-summary">玩家 ${safe(uid)} · 累计确认违规 ${Number(result?.total)||0} 次</div>${items.length?`<div class="admin-violation-list">${items.map(item=>`<article class="admin-violation-card"><div class="support-ticket-card-top"><strong>违规记录 #${Number(item.id)} · 举报 #${Number(item.report_id)}</strong><span class="support-ticket-status ${item.severity==="high"?"closed":item.severity==="medium"?"waiting_user":"open"}">${item.severity==="high"?"严重":item.severity==="medium"?"一般":"轻微"}</span></div><h3>${safe(item.report_title||item.violation_type)}</h3><p><strong>处理措施：</strong>${safe(item.action_taken)}</p>${item.admin_note?`<p><strong>内部备注：</strong>${safe(item.admin_note)}</p>`:""}<small>${safe(supportTime(item.created_at))} · 管理员 ${safe(item.issued_by)}</small></article>`).join("")}</div>`:'<div class="support-ticket-empty">该玩家暂无已确认的违规历史。</div>'}`;
+    }catch(error){violationHost.innerHTML=`<p class="support-ticket-empty is-error">违规档案读取失败：${safe(error.message||"请稍后重试")}</p>`;}
+    finally{button.disabled=false;}
+  });
+  await loadAppeals();
 }
 
 async function adminPage(section="overview",subsection=null){
@@ -4104,6 +4223,8 @@ async function adminPage(section="overview",subsection=null){
     if(section==="players"){await adminPlayersPage();return}
     if(section==="community"){await adminCommunityPage(["posts","comments","reviews","avatars"].includes(subsection)?subsection:"posts");return}
     if(section==="reports"){await adminContentReportsPage();return}
+    if(section==="appeals"){await adminContentAppealsPage();return}
+    if(section==="support"){await adminSupportTicketsPage();return}
     if(section==="audit"){await adminAuditPage();return}
     if(section==="stats"){await adminStatsPage(30);return}
     if(section==="shop"){await adminShopPage(["products","categories","orders","campaigns"].includes(subsection)?subsection:"overview");return}
@@ -4116,44 +4237,101 @@ async function adminPage(section="overview",subsection=null){
     const cards=[["游戏资料",stats.games,"已发布 "+stats.published_games,"🎮","games"],["公告内容",stats.announcements,"已发布 "+stats.published_announcements,"📢","announcements"],["兑换码",stats.redeem_codes,"按游戏分别管理","🎟️","codes"],["玩家账号",stats.players,"封禁 "+stats.banned_players,"👥","players"],["社区帖子",stats.community_posts,"评论 "+stats.community_comments,"💬","community"],["游戏测评",stats.game_reviews,"头像待审核 "+stats.pending_avatar_requests,"⭐","community/reviews"]];
     const actionLabels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整玩家角色",lock:"锁定帖子",unlock:"解除锁定",player_access_update:"修改玩家权限",approve:"通过头像审核",reject:"拒绝头像申请",status:"修改帖子状态",shop_order_processing:"订单开始处理",shop_order_fulfilled:"订单完成",shop_order_cancelled:"订单取消及退款",game_operator_credentials_update:"更新游戏运营账号"};
     app.innerHTML=`<section class="admin-shell"><header class="admin-header"><div><span class="admin-eyebrow">QINGYI CONTROL CENTER</span><h1>青衣网站管理后台</h1><p>欢迎回来，${safe(activeSession.user.email||"网站管理员")}。游戏后台链接仍属于各款游戏自身，本后台只管理青衣游戏平台。</p></div><span class="admin-secure-pill">管理员权限已验证</span></header>
-      <div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>内容数据源：${contentDataSource==="supabase"?"Supabase 内容库":"本地 JSON 回退"}</strong><p>${contentDataSource==="supabase"?"前台已读取 Supabase 中的游戏、公告及兑换码资料。":"当前页面使用本地 JSON 资料；请先执行内容库迁移并确认导入成功。"}</p></div></div>
+      <div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>内容数据源：${contentDataSource==="supabase"?"Supabase 内容库":contentDataSource==="mixed"?"Supabase + 本地回退":"本地 JSON 回退"}</strong><p>${contentDataSource==="supabase"?"前台已读取 Supabase 中的游戏、公告、兑换码及站点设置。":contentDataSource==="mixed"?"部分远端内容读取失败，失败项目已单独回退本地资料；其他成功项目仍显示在线数据。":"当前公开内容使用本地 JSON 资料；请检查 Supabase 连接与内容库权限。"}</p></div></div>
       <div class="admin-stats-grid">${cards.map(([label,value,sub,icon,href])=>`<a class="admin-stat-card" href="#admin/${href}"><span class="admin-stat-icon">${icon}</span><strong>${Number(value||0).toLocaleString("zh-CN")}</strong><b>${label}</b><small>${safe(sub)}</small></a>`).join("")}</div>
       <div class="admin-module-grid" aria-label="其他管理工具">
         <a class="admin-stat-card admin-module-stat-card" href="#admin/operators"><span class="admin-stat-icon">🔐</span><strong>→</strong><b>游戏运营后台模板</b><small>集中保存游戏运营地址、账号及加密密码</small></a>
         <a class="admin-stat-card admin-module-stat-card" href="#admin/stats"><span class="admin-stat-icon">📈</span><strong>→</strong><b>数据统计</b><small>玩家、内容与社区活动趋势分析</small></a>
         <a class="admin-stat-card admin-module-stat-card" href="#admin/shop"><span class="admin-stat-icon">🛍️</span><strong>→</strong><b>青衣商城</b><small>商品目录、分类、积分定价、订单与库存</small></a>
         <a class="admin-stat-card admin-module-stat-card" href="#admin/reports"><span class="admin-stat-icon">🛡️</span><strong>→</strong><b>玩家举报与内容治理</b><small>审核举报、记录处理结果及跟进违规内容</small></a>
+        <a class="admin-stat-card admin-module-stat-card" href="#admin/appeals"><span class="admin-stat-icon">⚖️</span><strong>→</strong><b>举报申诉与违规档案</b><small>复核申诉、记录重复违规历史</small></a>
+        <a class="admin-stat-card admin-module-stat-card" href="#admin/support"><span class="admin-stat-icon">🎫</span><strong>→</strong><b>站内客服工单</b><small>工单编号、状态流转、客服回复与内部处理记录</small></a>
       </div>
       <section class="admin-audit-card"><div class="admin-section-heading"><div><h2>最近管理操作</h2><p>仅展示由管理员权限操作产生的记录。</p></div><a href="#admin/audit">查看全部 →</a></div>${audit?.length?`<div class="admin-audit-list">${audit.map(item=>`<div><span>${safe(actionLabels[item.action]||item.action)}</span><strong>${safe(item.entity_type)} · ${safe(item.entity_id||"—")}</strong><time>${safe(new Date(item.created_at).toLocaleString("zh-CN"))}</time></div>`).join("")}</div>`:'<p class="admin-empty-note">暂无管理操作记录。</p>'}</section></section>`;
   }catch(error){app.innerHTML=`<section class="panel empty"><h2>管理后台加载失败</h2><p>${safe(error.message||"请确认已执行第五阶段数据库迁移。")}</p><a href="#home">返回首页</a></section>`}
 }
 
+function supportCategoryLabel(value){
+  return ({account:"账号问题",game:"游戏问题",payment:"充值与支付",order:"订单与商城",website:"网站功能",report:"举报与申诉",other:"其他问题"})[value]||"其他问题";
+}
+function supportStatusLabel(value){
+  return ({open:"待客服处理",in_progress:"处理中",waiting_user:"等待玩家回复",resolved:"已解决",closed:"已关闭"})[value]||value||"未知状态";
+}
+function supportTime(value){
+  const date=value?new Date(value):null;
+  return date&&!Number.isNaN(date.getTime())?date.toLocaleString("zh-CN",{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):"时间未知";
+}
+function supportTicketCard(ticket,admin=false){
+  return `<article class="support-ticket-card ${safe(ticket.status)}"><div class="support-ticket-card-top"><strong>${safe(ticket.ticket_code||`QY-${ticket.id}`)}</strong><span class="support-ticket-status ${safe(ticket.status)}">${safe(supportStatusLabel(ticket.status))}</span></div><h3>${safe(ticket.subject)}</h3><div class="support-ticket-meta"><span>${safe(supportCategoryLabel(ticket.category))}</span><span>${safe(supportTime(ticket.last_message_at||ticket.created_at))}</span>${admin?`<span>玩家：${safe(ticket.user_name||"青衣玩家")}</span>`:""}</div><p>${safe(ticket.last_message||"暂无消息")}</p><button class="secondary support-ticket-open" type="button" data-support-ticket-id="${safe(ticket.id)}">查看工单详情 →</button></article>`;
+}
+async function loadMySupportTickets(){
+  const host=$("#supportTicketList");
+  if(!host)return;
+  if(!activeSession?.user?.id){host.innerHTML=`<div class="support-ticket-empty"><strong>登录后管理你的客服工单</strong><p>工单会绑定当前账号，可随时查看客服回复与处理状态。</p><button class="primary" id="supportTicketLogin" type="button">登录 / 注册</button></div>`;$("#supportTicketLogin")?.addEventListener("click",openAuth);return;}
+  if(!supabase){host.innerHTML='<p class="support-ticket-empty">账号服务暂不可用，请刷新后重试。</p>';return;}
+  host.innerHTML='<p class="profile-loading">正在读取你的工单…</p>';
+  try{
+    const {data:result,error}=await supabase.rpc("qy_support_list_my_tickets",{p_limit:30,p_offset:0});
+    if(error)throw error;
+    const items=Array.isArray(result?.items)?result.items:[];
+    host.innerHTML=items.length?`<div class="support-ticket-list">${items.map(item=>supportTicketCard(item)).join("")}</div>`:'<div class="support-ticket-empty"><strong>暂时没有客服工单</strong><p>遇到账号、充值、游戏或网站问题时，可以在上方提交第一张工单。</p></div>';
+    host.querySelectorAll("[data-support-ticket-id]").forEach(button=>button.addEventListener("click",()=>loadSupportTicketDetail(button.dataset.supportTicketId)));
+  }catch(error){host.innerHTML=`<p class="support-ticket-empty is-error">工单列表读取失败：${safe(error.message||"请稍后重试")}</p>`;}
+}
+async function loadSupportTicketDetail(ticketId){
+  const host=$("#supportTicketDetail");
+  if(!host||!supabase)return;
+  host.innerHTML='<p class="profile-loading">正在读取工单详情…</p>';
+  try{
+    const {data:result,error}=await supabase.rpc("qy_support_get_ticket",{p_ticket_id:Number(ticketId)});
+    if(error)throw error;
+    const ticket=result?.ticket;
+    if(!ticket)throw new Error("工单资料不存在");
+    const messages=Array.isArray(result.messages)?result.messages:[];
+    host.innerHTML=`<section class="support-ticket-detail-card"><div class="support-ticket-card-top"><div><span class="profile-kicker">${safe(ticket.ticket_code)}</span><h2>${safe(ticket.subject)}</h2></div><span class="support-ticket-status ${safe(ticket.status)}">${safe(supportStatusLabel(ticket.status))}</span></div><div class="support-ticket-meta"><span>${safe(supportCategoryLabel(ticket.category))}</span><span>创建于 ${safe(supportTime(ticket.created_at))}</span></div><div class="support-ticket-thread">${messages.map(message=>`<article class="support-ticket-message ${message.sender_is_admin?"from-support":"from-player"}"><div><strong>${safe(message.sender_is_admin?"青衣客服":message.sender_name||"我")}</strong><time>${safe(supportTime(message.created_at))}</time></div><p>${safe(message.body).replace(/\n/g,"<br>")}</p></article>`).join("")||'<p class="support-ticket-empty">暂无处理记录。</p>'}</div>${ticket.status==="closed"?'<p class="support-ticket-closed-note">该工单已关闭。如需继续协助，请重新提交工单。</p>':`<form id="supportTicketReplyForm" class="support-ticket-reply-form"><label for="supportTicketReply">补充说明 / 回复客服</label><textarea id="supportTicketReply" name="message" maxlength="5000" required placeholder="请补充问题细节，客服会在这里回复你。"></textarea><div class="support-ticket-form-footer"><small>请勿发送账号密码、验证码或支付密码。</small><button class="primary" type="submit">发送回复</button></div><p id="supportTicketReplyStatus" class="profile-message" role="status"></p></form>`}</section>`;
+    $("#supportTicketReplyForm")?.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const form=event.currentTarget,button=form.querySelector("button[type=submit]"),status=$("#supportTicketReplyStatus");
+      button.disabled=true;status.textContent="正在发送…";
+      try{
+        const {error:replyError}=await supabase.rpc("qy_support_reply_ticket",{p_ticket_id:Number(ticket.id),p_message:form.elements.message.value.trim(),p_is_internal:false});
+        if(replyError)throw replyError;
+        toast("工单回复已发送。");await loadSupportTicketDetail(ticket.id);await loadMySupportTickets();
+      }catch(error){status.textContent=error.message||"发送失败，请稍后重试。";status.classList.add("error");button.disabled=false;}
+    });
+  }catch(error){host.innerHTML=`<p class="support-ticket-empty is-error">工单详情读取失败：${safe(error.message||"请稍后重试")}</p>`;}
+}
 function supportPage(){
   const c=data?.contact||{};
+  const gameOptions=(data?.games||[]).map(game=>`<option value="${safe(game.id)}">${safe(game.name)}</option>`).join("");
   app.innerHTML=`<section class="support-page support-page-modern">
-    <div class="support-hero support-hero-modern">
-      <div class="support-hero-copy">
-        <span class="home-section-eyebrow">QINGYI ONLINE SUPPORT</span>
-        <h1>游戏售后客服</h1>
-        <p>游戏、账号、充值或网站使用问题，都可以直接通过青衣游戏站内私信联系网站客服。</p>
-        <div class="support-status-line"><span class="support-status-dot"></span><span>服务时间</span><strong>${safe(c.hours||"每日在线处理留言")}</strong></div>
-      </div>
-      <div class="support-hero-art" aria-hidden="true"><span>青</span><i>QINGYI<br>SUPPORT</i></div>
-    </div>
-    <section class="support-internal-card">
-      <span class="support-internal-icon">✉</span>
-      <div class="support-internal-copy">
-        <span class="profile-kicker">IN-APP CUSTOMER SERVICE</span>
-        <h2>一键联系网站客服</h2>
-        <p>无需跳转 Telegram、微信或其他外部平台。登录后即可进入青衣游戏私信会话，提交问题并在站内继续沟通。</p>
-        <ul><li>账号登录、注册及资料问题</li><li>游戏公告、兑换码及开服信息问题</li><li>充值、订单及商城咨询</li><li>网站功能异常与建议反馈</li></ul>
-        <button type="button" class="primary support-open-chat" id="supportOpenChat">私信网站客服 →</button>
-        <small class="support-internal-note">请勿在私信中发送账号密码、邮箱验证码或支付密码。</small>
-        <p class="profile-message" id="supportOpenChatStatus" role="status"></p>
-      </div>
+    <div class="support-hero support-hero-modern"><div class="support-hero-copy"><span class="home-section-eyebrow">QINGYI ONLINE SUPPORT</span><h1>游戏售后客服</h1><p>通过正式工单提交问题，获得专属编号，并在站内查看客服回复、处理状态及完整记录。</p><div class="support-status-line"><span class="support-status-dot"></span><span>服务时间</span><strong>${safe(c.hours||"每日在线处理留言")}</strong></div></div><div class="support-hero-art" aria-hidden="true"><span>青</span><i>QINGYI<br>SUPPORT</i></div></div>
+    <section class="support-ticket-workspace"><div class="support-ticket-section-heading"><div><span class="profile-kicker">CREATE A SUPPORT TICKET</span><h2>提交新的客服工单</h2><p>一个问题建立一张工单，后续补充资料请在原工单中回复。</p></div><span class="support-ticket-limit">每账号每天最多 5 张新工单</span></div>
+      <form id="supportTicketCreateForm" class="support-ticket-create-form"><div class="support-ticket-form-grid"><label>问题分类<select name="category" required><option value="account">账号问题</option><option value="game">游戏问题</option><option value="payment">充值与支付</option><option value="order">订单与商城</option><option value="website">网站功能</option><option value="report">举报与申诉</option><option value="other">其他问题</option></select></label><label>关联游戏（可选）<select name="game_id"><option value="">不关联特定游戏</option>${gameOptions}</select></label></div><label>问题标题<input name="subject" type="text" maxlength="120" minlength="3" required placeholder="例如：兑换码无法使用"></label><label>问题描述<textarea name="message" maxlength="5000" required placeholder="请说明问题发生的时间、涉及的游戏或订单，以及你已经尝试过的操作。"></textarea></label><div class="support-ticket-form-footer"><small>请勿填写登录密码、邮箱验证码、银行卡密码或支付密码。</small><button class="primary" type="submit">提交工单 →</button></div><p id="supportTicketCreateStatus" class="profile-message" role="status"></p></form>
     </section>
-    <aside class="support-safety-panel support-safety-panel-standalone"><span class="support-safety-icon">盾</span><span class="profile-kicker">ACCOUNT SAFETY</span><h2>账号安全提醒</h2><p>为保障账号与财产安全，客服不会向你索取登录密码或邮箱验证码。</p><ul><li>请通过网站内的客服私信联系官方人员。</li><li>涉及充值及账号归属问题，请提供必要订单信息，但不要发送支付密码。</li><li>请勿相信私下承诺退款、代充或索取验证码的陌生账号。</li></ul></aside>
+    <section class="support-ticket-workspace"><div class="support-ticket-section-heading"><div><span class="profile-kicker">MY SUPPORT REQUESTS</span><h2>我的工单</h2><p>查看处理状态、客服回复并继续补充信息。</p></div><button class="secondary" type="button" id="supportTicketRefresh">刷新列表</button></div><div id="supportTicketList"><p class="profile-loading">正在准备工单列表…</p></div><div id="supportTicketDetail"></div></section>
+    <section class="support-internal-card"><span class="support-internal-icon">✉</span><div class="support-internal-copy"><span class="profile-kicker">IN-APP CUSTOMER SERVICE</span><h2>即时私信客服</h2><p>如需进行即时沟通，也可以直接进入站内客服私信。</p><button type="button" class="primary support-open-chat" id="supportOpenChat">私信网站客服 →</button><small class="support-internal-note">正式问题建议优先创建工单，以便获得编号并保留完整处理记录。</small><p class="profile-message" id="supportOpenChatStatus" role="status"></p></div></section>
+    <aside class="support-safety-panel support-safety-panel-standalone"><span class="support-safety-icon">盾</span><span class="profile-kicker">ACCOUNT SAFETY</span><h2>账号安全提醒</h2><p>客服不会向你索取登录密码、邮箱验证码或支付密码。</p><ul><li>请通过网站内工单或客服私信联系官方人员。</li><li>涉及充值及账号归属问题，请只提供必要订单信息。</li><li>请勿相信私下承诺退款、代充或索取验证码的陌生账号。</li></ul></aside>
   </section>`;
+
+  $("#supportTicketCreateForm")?.addEventListener("submit",async event=>{
+    event.preventDefault();
+    const form=event.currentTarget,button=form.querySelector("button[type=submit]"),status=$("#supportTicketCreateStatus");
+    if(!activeSession?.user?.id){openAuth();status.textContent="请先登录后提交工单。";return;}
+    if(!supabase){status.textContent="账号服务暂不可用，请稍后重试。";status.classList.add("error");return;}
+    button.disabled=true;status.textContent="正在创建工单…";status.classList.remove("error");
+    try{
+      const {data:created,error}=await supabase.rpc("qy_support_create_ticket",{
+        p_category:form.elements.category.value,p_subject:form.elements.subject.value.trim(),
+        p_message:form.elements.message.value.trim(),p_game_id:form.elements.game_id.value||null
+      });
+      if(error)throw error;
+      form.reset();toast(`工单 ${created?.ticket_code||"已创建"} 已提交。`);
+      await loadMySupportTickets();if(created?.ticket_id)await loadSupportTicketDetail(created.ticket_id);
+    }catch(error){status.textContent=error.message||"工单创建失败，请稍后重试。";status.classList.add("error");}
+    finally{button.disabled=false;}
+  });
+  $("#supportTicketRefresh")?.addEventListener("click",loadMySupportTickets);
   $("#supportOpenChat")?.addEventListener("click",async event=>{
     const button=event.currentTarget,status=$("#supportOpenChatStatus");
     if(!activeSession){openAuth();return;}
@@ -4164,18 +4342,58 @@ function supportPage(){
       if(error)throw error;
       const supportId=contact?.user_id||contact?.id;
       if(!supportId)throw new Error("网站客服账号尚未配置，请联系网站管理员。");
-      if(String(supportId)===String(activeSession.user.id)){
-        location.hash="#messages";
-        toast("当前登录账号是网站客服账号，已为你打开消息中心。");
-        return;
-      }
+      if(String(supportId)===String(activeSession.user.id)){location.hash="#messages";toast("当前登录账号是网站客服账号，已为你打开消息中心。");return;}
       location.hash=`#messages/${encodeURIComponent(supportId)}`;
-    }catch(error){
-      status.textContent=error.message||"暂时无法连接网站客服，请稍后重试。";
-      status.classList.add("error");
-      button.disabled=false;
-    }
+    }catch(error){status.textContent=error.message||"暂时无法连接网站客服，请稍后重试。";status.classList.add("error");button.disabled=false;}
   });
+  loadMySupportTickets();
+}
+async function adminSupportTicketsPage(){
+  app.innerHTML=`<section class="admin-shell"><header class="admin-page-header"><div><span class="admin-eyebrow">QINGYI CUSTOMER SERVICE</span><h1>客服工单管理</h1><p>按状态、分类或玩家名称检索工单，查看完整对话与内部处理记录。</p></div><a class="secondary" href="#admin">返回管理首页</a></header><section class="admin-support-panel"><form id="adminSupportFilter" class="admin-support-filter"><label>状态<select name="status"><option value="">全部状态</option><option value="open">待处理</option><option value="in_progress">处理中</option><option value="waiting_user">等待玩家</option><option value="resolved">已解决</option><option value="closed">已关闭</option></select></label><label>分类<select name="category"><option value="">全部分类</option><option value="account">账号问题</option><option value="game">游戏问题</option><option value="payment">充值与支付</option><option value="order">订单与商城</option><option value="website">网站功能</option><option value="report">举报与申诉</option><option value="other">其他问题</option></select></label><label class="admin-support-search">搜索<input name="search" type="search" placeholder="工单编号、标题或玩家名称"></label><button class="primary" type="submit">筛选</button></form><div id="adminSupportList"><p class="profile-loading">正在读取客服工单…</p></div><div id="adminSupportDetail"></div></section></section>`;
+  const filter=$("#adminSupportFilter");
+  const load=async()=>{
+    const host=$("#adminSupportList"),values=new FormData(filter);
+    host.innerHTML='<p class="profile-loading">正在读取工单队列…</p>';
+    try{
+      const {data:result,error}=await supabase.rpc("qy_admin_list_support_tickets",{
+        p_status:values.get("status")||null,p_category:values.get("category")||null,
+        p_search:String(values.get("search")||"").trim(),p_limit:50,p_offset:0
+      });
+      if(error)throw error;
+      const items=Array.isArray(result?.items)?result.items:[];
+      host.innerHTML=`<div class="admin-support-summary">共 ${Number(result?.total||0).toLocaleString("zh-CN")} 张工单 · 当前显示 ${items.length} 张</div>${items.length?`<div class="admin-support-ticket-list">${items.map(item=>supportTicketCard(item,true)).join("")}</div>`:'<div class="support-ticket-empty">当前筛选条件下没有工单。</div>'}`;
+      host.querySelectorAll("[data-support-ticket-id]").forEach(button=>button.addEventListener("click",()=>loadDetail(button.dataset.supportTicketId)));
+    }catch(error){host.innerHTML=`<p class="support-ticket-empty is-error">工单队列读取失败：${safe(error.message||"请稍后重试")}</p>`;}
+  };
+  const loadDetail=async ticketId=>{
+    const host=$("#adminSupportDetail");host.innerHTML='<p class="profile-loading">正在读取工单详情…</p>';
+    try{
+      const {data:result,error}=await supabase.rpc("qy_support_get_ticket",{p_ticket_id:Number(ticketId)});
+      if(error)throw error;
+      const ticket=result?.ticket,messages=Array.isArray(result?.messages)?result.messages:[];
+      if(!ticket)throw new Error("工单不存在");
+      host.innerHTML=`<section class="admin-support-detail-card"><div class="support-ticket-section-heading"><div><span class="profile-kicker">${safe(ticket.ticket_code)}</span><h2>${safe(ticket.subject)}</h2><p>${safe(ticket.user_name)} · ${safe(supportCategoryLabel(ticket.category))} · 创建于 ${safe(supportTime(ticket.created_at))}</p></div><span class="support-ticket-status ${safe(ticket.status)}">${safe(supportStatusLabel(ticket.status))}</span></div><div class="support-ticket-thread">${messages.map(message=>`<article class="support-ticket-message ${message.is_internal?"is-internal":message.sender_is_admin?"from-support":"from-player"}"><div><strong>${message.is_internal?"内部处理记录":safe(message.sender_is_admin?"青衣客服":message.sender_name||"玩家")}</strong><time>${safe(supportTime(message.created_at))}</time></div><p>${safe(message.body).replace(/\n/g,"<br>")}</p></article>`).join("")||'<p class="support-ticket-empty">暂无处理记录。</p>'}</div><form id="adminSupportUpdateForm" class="admin-support-update-form"><div class="support-ticket-form-grid"><label>工单状态<select name="status"><option value="open" ${ticket.status==="open"?"selected":""}>待处理</option><option value="in_progress" ${ticket.status==="in_progress"?"selected":""}>处理中</option><option value="waiting_user" ${ticket.status==="waiting_user"?"selected":""}>等待玩家回复</option><option value="resolved" ${ticket.status==="resolved"?"selected":""}>已解决</option><option value="closed" ${ticket.status==="closed"?"selected":""}>已关闭</option></select></label><label>优先级<select name="priority"><option value="low" ${ticket.priority==="low"?"selected":""}>低</option><option value="normal" ${ticket.priority==="normal"?"selected":""}>普通</option><option value="high" ${ticket.priority==="high"?"selected":""}>高</option></select></label></div><label>内部处理记录（仅管理员可见）<textarea name="internal_note" maxlength="3000" placeholder="记录核查结果、处理步骤或交接信息；留空则不新增内部记录。"></textarea></label><button class="secondary" type="submit">保存状态与处理记录</button><p id="adminSupportUpdateStatus" class="profile-message" role="status"></p></form><form id="adminSupportReplyForm" class="support-ticket-reply-form"><label>回复玩家</label><textarea name="message" maxlength="5000" placeholder="输入玩家可见的客服回复；勾选内部备注则不会发送给玩家。"></textarea><label class="support-ticket-internal-toggle"><input type="checkbox" name="internal"> 作为内部备注保存，不发送给玩家</label><button class="primary" type="submit">发送 / 记录</button><p id="adminSupportReplyStatus" class="profile-message" role="status"></p></form></section>`;
+      $("#adminSupportUpdateForm")?.addEventListener("submit",async event=>{
+        event.preventDefault();const form=event.currentTarget,button=form.querySelector("button[type=submit]"),status=$("#adminSupportUpdateStatus"),values=new FormData(form);
+        button.disabled=true;status.textContent="正在保存…";
+        try{
+          const {error:updateError}=await supabase.rpc("qy_admin_update_support_ticket",{p_ticket_id:Number(ticket.id),p_status:values.get("status"),p_priority:values.get("priority"),p_internal_note:String(values.get("internal_note")||"").trim()});
+          if(updateError)throw updateError;toast("工单状态及处理记录已保存。");await loadDetail(ticket.id);await load();
+        }catch(error){status.textContent=error.message||"保存失败";status.classList.add("error");button.disabled=false;}
+      });
+      $("#adminSupportReplyForm")?.addEventListener("submit",async event=>{
+        event.preventDefault();const form=event.currentTarget,button=form.querySelector("button[type=submit]"),status=$("#adminSupportReplyStatus"),message=form.elements.message.value.trim();
+        if(!message){status.textContent="请输入回复或内部备注内容。";return;}
+        button.disabled=true;status.textContent="正在保存…";
+        try{
+          const {error:replyError}=await supabase.rpc("qy_support_reply_ticket",{p_ticket_id:Number(ticket.id),p_message:message,p_is_internal:!!form.elements.internal.checked});
+          if(replyError)throw replyError;toast(form.elements.internal.checked?"内部备注已保存。":"客服回复已发送。");await loadDetail(ticket.id);await load();
+        }catch(error){status.textContent=error.message||"保存失败";status.classList.add("error");button.disabled=false;}
+      });
+    }catch(error){host.innerHTML=`<p class="support-ticket-empty is-error">工单详情读取失败：${safe(error.message||"请稍后重试")}</p>`;}
+  };
+  filter.addEventListener("submit",event=>{event.preventDefault();load();});
+  await load();
 }
 function communityGroupsPage(){
   const c=data?.contact||{};
@@ -4184,6 +4402,38 @@ function communityGroupsPage(){
   if(typeof c.groupTelegram==="string"&&/^https?:\/\//i.test(c.groupTelegram))groups.push(`<a class="community-group-link community-group-link-large" href="${safe(c.groupTelegram)}" target="_blank" rel="noopener noreferrer"><span class="community-group-icon">✈</span><span><strong>Telegram 玩家交流群</strong><small>加入 Telegram 群组，获取玩家交流渠道。</small></span><b>↗</b></a>`);
   app.innerHTML=`<section class="community-groups-page"><a class="profile-subpage-back" href="#services">← 返回玩家服务中心</a><header class="community-groups-hero"><span class="home-section-eyebrow">PLAYER GROUPS</span><h1>玩家交流群</h1><p>选择你常用的平台，加入青衣玩家群组。</p></header><div class="community-groups-list">${groups.join("")||'<div class="panel empty"><h3>暂时没有交流群链接</h3><p>群组开放后会在这里显示。</p></div>'}</div><div class="community-groups-note"><strong>加入提醒</strong><span>请通过页面提供的官方群组链接加入。不要向陌生人提供账号密码或验证码。</span></div></section>`;
 }
+function appealStatusLabel(value){return ({pending:"等待管理员审核",accepted:"申诉已通过",rejected:"申诉未通过"})[value]||value||"未知状态";}
+async function contentReportAppealsPage(){
+  const loggedIn=!!activeSession?.user?.id;
+  app.innerHTML=`<section class="support-page support-page-modern"><a class="profile-subpage-back" href="#services">← 返回玩家服务中心</a><header class="support-hero support-hero-modern"><div class="support-hero-copy"><span class="home-section-eyebrow">CONTENT GOVERNANCE APPEALS</span><h1>举报处理申诉</h1><p>对已处理举报结果有异议时，可以使用举报编号提交申诉。申诉会与原举报记录关联，并保留审核历史。</p></div><div class="support-hero-art" aria-hidden="true"><span>申</span><i>QINGYI<br>APPEALS</i></div></header>
+    <section class="support-ticket-workspace"><div class="support-ticket-section-heading"><div><span class="profile-kicker">SUBMIT AN APPEAL</span><h2>提交申诉</h2><p>内容发布者可申诉“已采取措施”的举报；举报人可申诉“已驳回”的举报。</p></div></div><form id="contentReportAppealForm" class="support-ticket-create-form"><label>原举报编号<input type="number" name="report_id" min="1" step="1" required placeholder="输入提交举报后获得的编号"></label><label>申诉理由<input type="text" name="reason" minlength="3" maxlength="160" required placeholder="简要说明你认为原处理结果存在的问题"></label><label>补充说明<textarea name="details" maxlength="2000" placeholder="可补充背景、证据说明或希望管理员重新核查的内容"></textarea></label><div class="support-ticket-form-footer"><small>每个账号 24 小时内最多提交 5 次申诉；同一举报同时只能有一条待处理申诉。</small><button class="primary" type="submit">提交申诉</button></div><p id="contentReportAppealStatus" class="profile-message" role="status"></p></form></section>
+    <section class="support-ticket-workspace"><div class="support-ticket-section-heading"><div><span class="profile-kicker">MY APPEALS</span><h2>我的申诉记录</h2><p>查看申诉进度及管理员给出的处理说明。</p></div><button class="secondary" type="button" id="contentReportAppealRefresh">刷新</button></div><div id="contentReportAppealList">${loggedIn?'<p class="profile-loading">正在读取申诉记录…</p>':'<div class="support-ticket-empty"><strong>请先登录</strong><p>登录后即可提交和查看账号关联的申诉记录。</p><button class="primary" id="contentReportAppealLogin" type="button">登录 / 注册</button></div>'}</div></section></section>`;
+  $("#contentReportAppealLogin")?.addEventListener("click",openAuth);
+  const list=$("#contentReportAppealList");
+  const load=async()=>{
+    if(!activeSession?.user?.id){list.innerHTML='<div class="support-ticket-empty"><strong>请先登录</strong><p>登录后即可查看申诉记录。</p></div>';return;}
+    if(!supabase){list.innerHTML='<p class="support-ticket-empty is-error">账号服务暂时不可用。</p>';return;}
+    list.innerHTML='<p class="profile-loading">正在读取申诉记录…</p>';
+    try{
+      const {data:result,error}=await supabase.rpc("qy_list_my_content_report_appeals",{p_limit:50,p_offset:0});if(error)throw error;
+      const items=Array.isArray(result?.items)?result.items:[];
+      list.innerHTML=items.length?`<div class="support-ticket-list">${items.map(item=>`<article class="support-ticket-card"><div class="support-ticket-card-top"><strong>申诉 #${Number(item.id)} · 举报 #${Number(item.report_id)}</strong><span class="support-ticket-status ${safe(item.status)}">${safe(appealStatusLabel(item.status))}</span></div><h3>${safe(item.target_title||"举报内容")}</h3><div class="support-ticket-meta"><span>${item.appeal_as==="content_owner"?"内容发布者申诉":"举报人申诉"}</span><span>${safe(supportTime(item.created_at))}</span></div><p><strong>申诉理由：</strong>${safe(item.reason)}</p>${item.admin_note?`<p><strong>管理员说明：</strong>${safe(item.admin_note)}</p>`:""}</article>`).join("")}</div>`:'<div class="support-ticket-empty">暂无申诉记录。</div>';
+    }catch(error){list.innerHTML=`<p class="support-ticket-empty is-error">申诉记录读取失败：${safe(error.message||"请稍后重试")}</p>`;}
+  };
+  $("#contentReportAppealRefresh")?.addEventListener("click",load);
+  $("#contentReportAppealForm")?.addEventListener("submit",async event=>{
+    event.preventDefault();const form=event.currentTarget,button=form.querySelector("button[type=submit]"),status=$("#contentReportAppealStatus");
+    if(!activeSession?.user?.id){openAuth();status.textContent="请先登录后提交申诉。";return;}
+    button.disabled=true;status.textContent="正在提交申诉…";status.classList.remove("error");
+    try{
+      const {data:result,error}=await supabase.rpc("qy_submit_content_report_appeal",{p_report_id:Number(form.elements.report_id.value),p_reason:form.elements.reason.value.trim(),p_details:form.elements.details.value.trim()});
+      if(error)throw error;toast(`申诉 #${result?.id||""} 已提交。`);form.reset();await load();
+    }catch(error){status.textContent=error.message||"申诉提交失败，请稍后重试。";status.classList.add("error");}
+    finally{button.disabled=false;}
+  });
+  if(loggedIn)load();
+}
+
 function servicesPage(){
   app.innerHTML=`<section class="player-services-page">
     <header class="player-services-hero"><span class="home-section-eyebrow">QINGYI PLAYER SERVICES</span><h1>玩家服务中心</h1><p>游戏售后、玩家交流群与玩家论坛，按你的需要进入对应板块。</p></header>
@@ -4191,6 +4441,7 @@ function servicesPage(){
       <a class="player-service-card service-support-card" href="#support"><span class="player-service-icon"><span class="icon">✆</span></span><span class="player-service-eyebrow">GAME SUPPORT</span><h2>游戏售后客服</h2><p>账号问题、充值问题、游戏咨询及平台使用协助。</p><span class="player-service-meta">${safe(data?.contact?.hours||"客服服务时间请查看详情")}</span><span class="player-service-action">进入客服中心 <b>→</b></span></a>
       <a class="player-service-card service-groups-card" href="#community/groups"><span class="player-service-icon"><span class="icon">◎</span></span><span class="player-service-eyebrow">PLAYER GROUPS</span><h2>玩家交流群</h2><p>加入 Discord 或 Telegram，与其他玩家寻找伙伴、交流心得。</p><span class="player-service-meta">Discord · Telegram</span><span class="player-service-action">查看交流群 <b>→</b></span></a>
       <a class="player-service-card service-messages-card" href="#messages"><span class="player-service-icon"><span class="icon">✉</span></span><span class="player-service-eyebrow">PRIVATE MESSAGES</span><h2>私信与群聊</h2><p>与玩家一对一交流，或进入青衣游戏官方群和其他玩家互动。</p><span class="player-service-meta">一对一私信 · 玩家群聊</span><span class="player-service-action">进入消息中心 <b>→</b></span></a>
+      <a class="player-service-card service-groups-card" href="#appeals"><span class="player-service-icon"><span class="icon">⚖</span></span><span class="player-service-eyebrow">REPORT APPEALS</span><h2>举报与申诉</h2><p>查看申诉处理说明，对符合条件的举报结果提出复核。</p><span class="player-service-meta">申诉记录 · 处理复核</span><span class="player-service-action">进入申诉中心 <b>→</b></span></a>
       <a class="player-service-card service-forum-card" href="#community/forum"><span class="player-service-icon"><span class="icon">✎</span></span><span class="player-service-eyebrow">DISCUSSION FORUM</span><h2>玩家论坛</h2><p>发布游戏心得、交流攻略、提出建议，参与青衣玩家讨论。</p><span class="player-service-feature-row"><span>发布帖子</span><span>评论回复</span><span>关注动态</span></span><span class="player-service-action">进入玩家论坛 <b>→</b></span></a>
     </div>
     <div class="player-services-tip"><strong>服务提示</strong><span>售后客服负责游戏及账号相关咨询；交流群用于玩家之间交流；论坛内容公开展示。发布帖子及参与互动需要登录青衣游戏账号。</span></div>
@@ -4594,15 +4845,26 @@ async function communityPostPage(postId){
   if(!authReady()){app.innerHTML='<div class="panel empty">社区服务尚未配置。</div>';return}
   app.innerHTML='<div class="profile-loading">正在加载帖子…</div>';
   try{
-    const {data:p,error}=await supabase.from("community_posts").select("*").eq("id",postId).single();if(error)throw error;
+    const {data:p,error}=await supabase.from("community_posts")
+      .select("id,author_id,title,content,category,game_id,target_type,is_locked,created_at,view_count")
+      .eq("id",postId).single();
+    if(error)throw error;
     try{await refreshViewerBanStatus()}catch(banError){throw banError}
     const canInteract=!!activeSession&&!currentViewerIsBanned;
-    const [{data:author},{data:comments,error:ce},{data:likes,error:le}]=await Promise.all([
+    const [authorResult,commentsResult,likeCountResult,ownLikeResult]=await Promise.all([
       supabase.from("qy_profiles").select("display_name,role").eq("id",p.author_id).maybeSingle(),
       supabase.from("community_comments").select("id,post_id,author_id,content,parent_comment_id,created_at").eq("post_id",postId).order("created_at",{ascending:true}),
-      supabase.from("community_likes").select("user_id").eq("post_id",postId)
+      supabase.from("community_likes").select("id",{count:"exact",head:true}).eq("post_id",postId),
+      activeSession
+        ?supabase.from("community_likes").select("id").eq("post_id",postId).eq("user_id",activeSession.user.id).maybeSingle()
+        :Promise.resolve({data:null,error:null})
     ]);
-    if(ce)throw ce;if(le)throw le;
+    if(authorResult.error)throw authorResult.error;
+    if(commentsResult.error)throw commentsResult.error;
+    if(likeCountResult.error)throw likeCountResult.error;
+    if(ownLikeResult.error)throw ownLikeResult.error;
+    const author=authorResult.data,comments=commentsResult.data||[];
+    const likeCount=Number(likeCountResult.count)||0,liked=!!ownLikeResult.data;
     const commentIds=(comments||[]).map(c=>c.id);
     const {data:commentLikes,error:cle}=commentIds.length?await supabase.from("community_comment_likes").select("id,comment_id,user_id").in("comment_id",commentIds):{data:[],error:null};
     if(cle)throw cle;
@@ -4615,7 +4877,6 @@ async function communityPostPage(postId){
     if(publicCardsError)throw publicCardsError;
     const playerCardMap=new Map((Array.isArray(publicCards)?publicCards:[]).map(x=>[x.user_id,x]));
     const postAuthorCard=playerCardMap.get(p.author_id);
-    const likeCount=likes?.length||0,liked=!!activeSession&&likes?.some(x=>x.user_id===activeSession.user.id);
     const own=!!activeSession&&p.author_id===activeSession.user.id;
     const locked=!!p.is_locked;
     app.innerHTML=`<button class="ghost" onclick="location.hash='community/forum'">← 返回社区</button>
@@ -4651,7 +4912,7 @@ function route(){
     const key=link.dataset.navRoute;
     const active=(key===activePage)||
       (key==="home"&&activePage==="home")||
-      (key==="services"&&["services","support","community","community-post"].includes(activePage))||
+      (key==="services"&&["services","support","appeals","community","community-post"].includes(activePage))||
       (key==="announcements"&&["announcements","new-game-announcement"].includes(activePage))||
       (key==="games"&&["games","game","game-content","game-announcement"].includes(activePage))||
       (key==="shop"&&activePage==="shop")||
@@ -4685,6 +4946,7 @@ function route(){
   else if(page==="game-announcement"&&id&&subId!==undefined)gameAnnouncementDetail(decodeURIComponent(id),subId);
   else if(page==="services")servicesPage();
   else if(page==="support")supportPage();
+  else if(page==="appeals")contentReportAppealsPage();
   else if(page==="notifications")notificationsPage();
   else if(page==="community"&&id==="forum")communityPage();
   else if(page==="community"&&id==="groups")communityGroupsPage();
@@ -5147,11 +5409,26 @@ window.addEventListener("hashchange",()=>{if(activeSession?.user?.id)touchPlayer
 window.addEventListener("pageshow",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});
 document.addEventListener("click",()=>{if(bootDataReady)bootPageInteracted=true;},{capture:true});
 document.addEventListener("input",()=>{if(bootDataReady)bootPageInteracted=true;},{capture:true});
+async function fetchLocalContentFallback(){
+  const paths=["./data/data.json","./data.json"];
+  const failures=[];
+  for(const path of paths){
+    const controller=typeof AbortController==="function"?new AbortController():null;
+    const timer=window.setTimeout(()=>controller?.abort(),12000);
+    try{
+      const response=await fetch(path,{signal:controller?.signal,cache:"no-cache"});
+      if(!response.ok)throw new Error(`${path} 返回 HTTP ${response.status}`);
+      const payload=await response.json();
+      if(!payload||!Array.isArray(payload.games))throw new Error(`${path} 不包含有效游戏列表`);
+      return payload;
+    }catch(error){failures.push(error?.message||String(error));}
+    finally{window.clearTimeout(timer);}
+  }
+  throw new Error(`本地数据文件无法读取：${failures.join("；")||"未知错误"}`);
+}
 async function bootQingYiContent(){
   try{
-    const response=await fetch("./data/data.json");
-    if(!response.ok)throw Error("数据加载失败");
-    const localData=await response.json();
+    const localData=await fetchLocalContentFallback();
     data=localData;
     bootDataReady=true;
     const firstHash=location.hash;

@@ -14,7 +14,7 @@
 6. 使用测试邮箱注册，确认邮件链接可正常返回网站，再测试登录与密码重置。
 
 ## 当前数据库审计报告中需先处理的风险
-- `qy_profiles` 本人 UPDATE policy + `qy_guard_profile_sensitive_fields()` 只保护 id、role、is_banned、created_at，没有保护 `avatar_url`。这可能允许用户直接改头像 URL，绕过 `qy_avatar_requests` 审核。需要先明确头像更新只能由审核函数执行，再部署修复。
+- `qy_guard_profile_sensitive_fields()` 已在迁移 023 中包含 `avatar_url` 保护逻辑；但仅有函数定义不够，必须执行新增迁移 `202612010053_qy_profile_avatar_guard_trigger.sql` 将其绑定到 `qy_profiles` UPDATE。执行后请通过 `STORAGE-AND-PROFILE-SECURITY-AUDIT-20261201.sql` 确认触发器实际存在并启用。
 - `feedback-images` bucket 是 public，且上传策略没有限制对象路径属于当前用户 UID；建议先新增 UID 文件夹限制，并核对旧站上传路径后再收紧，避免旧站上传功能中断。
 - `community_comments` 有作者 UPDATE policy，但没有管理员 UPDATE policy；如果管理员需要直接编辑评论，当前策略不满足该需求。管理员删除策略存在。
 - `community_posts` / `community_comments` 的 RLS 均检查帖子未锁定，符合锁定后普通用户不能编辑/回复的目标；仍应在真实账号下做正反向测试。

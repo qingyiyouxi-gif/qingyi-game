@@ -2683,3 +2683,69 @@ body.is-game-detail .toast{bottom:94px}
   .qy-report-form-actions{grid-template-columns:1fr}
   .qy-report-card-head>div{width:100%}
 }
+
+/* 2026-12-01 · Formal in-site support ticket system */
+.support-ticket-workspace{margin:22px 0;padding:clamp(18px,3vw,28px);border:1px solid var(--line,#e4e9f0);border-radius:22px;background:var(--surface,#fff);box-shadow:0 12px 32px rgba(20,34,58,.045)}
+.support-ticket-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:20px}
+.support-ticket-section-heading h2{margin:6px 0 5px;font-size:clamp(20px,2vw,26px)}
+.support-ticket-section-heading p{margin:0;color:var(--muted,#718096);font-size:14px;line-height:1.6}
+.support-ticket-limit,.admin-support-summary{align-self:center;padding:8px 12px;border-radius:999px;background:var(--soft,#f2f5f9);color:var(--muted,#64748b);font-size:12px;white-space:nowrap}
+.support-ticket-create-form,.support-ticket-reply-form,.admin-support-update-form{display:grid;gap:14px}
+.support-ticket-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.support-ticket-create-form label,.support-ticket-reply-form>label,.admin-support-update-form label{display:grid;gap:7px;color:var(--text,#263449);font-size:13px;font-weight:650}
+.support-ticket-create-form input,.support-ticket-create-form select,.support-ticket-create-form textarea,.support-ticket-reply-form textarea,.admin-support-update-form select,.admin-support-update-form textarea,.admin-support-filter input,.admin-support-filter select{width:100%;min-width:0;border:1px solid var(--line,#dfe5ed);border-radius:12px;background:var(--surface,#fff);padding:11px 13px;color:var(--text,#263449);font:inherit;font-size:14px;outline:none}
+.support-ticket-create-form textarea,.support-ticket-reply-form textarea,.admin-support-update-form textarea{min-height:112px;resize:vertical;line-height:1.65}
+.support-ticket-create-form input:focus,.support-ticket-create-form select:focus,.support-ticket-create-form textarea:focus,.support-ticket-reply-form textarea:focus,.admin-support-update-form select:focus,.admin-support-update-form textarea:focus,.admin-support-filter input:focus,.admin-support-filter select:focus{border-color:var(--primary,#5c79b7);box-shadow:0 0 0 3px rgba(92,121,183,.11)}
+.support-ticket-form-footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.support-ticket-form-footer small{color:var(--muted,#7b8798);font-size:12px;line-height:1.5}
+.support-ticket-list,.admin-support-ticket-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.support-ticket-card{min-width:0;padding:17px;border:1px solid var(--line,#e4e9f0);border-radius:16px;background:var(--surface,#fff)}
+.support-ticket-card-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.support-ticket-card-top>strong,.support-ticket-card-top .profile-kicker{font-size:12px;letter-spacing:.04em;color:var(--muted,#728096)}
+.support-ticket-card h3{margin:12px 0 9px;font-size:16px;line-height:1.45}
+.support-ticket-card p{margin:12px 0;color:var(--muted,#718096);font-size:13px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.support-ticket-meta{display:flex;flex-wrap:wrap;gap:7px 12px;color:var(--muted,#8190a4);font-size:11px}
+.support-ticket-status{display:inline-flex;align-items:center;white-space:nowrap;padding:5px 9px;border:1px solid var(--line,#e5eaf0);border-radius:999px;background:var(--soft,#f5f7fa);color:var(--muted,#64748b);font-size:11px;font-weight:700}
+.support-ticket-status.open{background:#fff7e8;color:#a66a13;border-color:#f1dfbc}.support-ticket-status.in_progress{background:#edf4ff;color:#3767ac;border-color:#d7e5fb}.support-ticket-status.waiting_user{background:#f4efff;color:#7252a8;border-color:#e4d9f7}.support-ticket-status.resolved{background:#edf8f1;color:#368052;border-color:#d7ecdf}.support-ticket-status.closed{background:#f2f3f5;color:#707887;border-color:#e2e4e8}
+.support-ticket-open{margin-top:2px}
+.support-ticket-empty{padding:22px;border:1px dashed var(--line,#d9e0e9);border-radius:14px;color:var(--muted,#718096);text-align:center;font-size:13px;line-height:1.7}
+.support-ticket-empty strong{display:block;margin-bottom:5px;color:var(--text,#263449);font-size:15px}
+.support-ticket-empty p{margin:0 0 12px}
+.support-ticket-empty.is-error{color:#b34d4d}
+.support-ticket-detail-card,.admin-support-detail-card{margin-top:20px;padding:clamp(16px,2.8vw,24px);border:1px solid var(--line,#e4e9f0);border-radius:18px;background:var(--surface,#fff)}
+.support-ticket-detail-card .support-ticket-card-top h2,.admin-support-detail-card h2{margin:7px 0;font-size:20px}
+.support-ticket-thread{display:grid;gap:12px;margin:20px 0}
+.support-ticket-message{max-width:94%;padding:14px 16px;border:1px solid var(--line,#e6ebf1);border-radius:14px;background:var(--soft,#f7f9fc)}
+.support-ticket-message.from-player{justify-self:end;background:#edf4ff;border-color:#d8e5f8}
+.support-ticket-message.from-support{justify-self:start;background:#f0f7f2;border-color:#dcebe0}
+.support-ticket-message.is-internal{justify-self:stretch;max-width:100%;background:#fff8e9;border-color:#f1e0bd}
+.support-ticket-message>div{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--muted,#728096);font-size:11px}
+.support-ticket-message>div strong{color:var(--text,#263449);font-size:12px}
+.support-ticket-message p{margin:9px 0 0;color:var(--text,#344256);font-size:13px;line-height:1.75;overflow-wrap:anywhere}
+.support-ticket-reply-form{padding-top:17px;border-top:1px solid var(--line,#e7ebf0)}
+.support-ticket-closed-note{padding:12px;border-radius:12px;background:var(--soft,#f4f6f9);color:var(--muted,#718096);font-size:13px}
+.support-ticket-internal-toggle{display:flex!important;grid-template-columns:auto 1fr!important;align-items:center;justify-content:start;font-size:12px!important;color:var(--muted,#728096)!important}
+.support-ticket-internal-toggle input{width:auto}
+.admin-support-panel{padding:22px;border:1px solid var(--line,#e4e9f0);border-radius:18px;background:var(--surface,#fff)}
+.admin-support-filter{display:grid;grid-template-columns:1fr 1fr minmax(180px,1.5fr) auto;align-items:end;gap:12px;margin-bottom:18px}
+.admin-support-filter label{display:grid;gap:6px;color:var(--muted,#64748b);font-size:12px;font-weight:650}
+.admin-support-update-form{padding:17px 0;border-top:1px solid var(--line,#e7ebf0)}
+@media(max-width:760px){.support-ticket-section-heading{flex-direction:column}.support-ticket-form-grid,.support-ticket-list,.admin-support-ticket-list{grid-template-columns:1fr}.admin-support-filter{grid-template-columns:1fr 1fr}.admin-support-filter .admin-support-search{grid-column:1/-1}.support-ticket-form-footer{align-items:flex-start;flex-direction:column}.support-ticket-form-footer button{width:100%}.support-ticket-message{max-width:100%;width:100%}}
+@media(max-width:460px){.admin-support-filter{grid-template-columns:1fr}.admin-support-filter .admin-support-search{grid-column:auto}.support-ticket-workspace{padding:15px;border-radius:17px}}
+
+/* 2026-12-01 · Content governance 2.0 */
+.qy-report-bulk-toolbar{display:grid;grid-template-columns:minmax(170px,1fr) auto minmax(145px,.7fr) minmax(180px,1fr) auto;align-items:end;gap:10px;margin:16px 0;padding:15px;border:1px solid var(--line,#e3e8ef);border-radius:15px;background:var(--surface,#fff)}
+.qy-report-bulk-toolbar>div{display:grid;gap:4px}.qy-report-bulk-toolbar>div strong{font-size:13px}.qy-report-bulk-toolbar small{color:var(--muted,#718096);font-size:11px;line-height:1.5}
+.qy-report-bulk-toolbar label,.qy-report-violation-form label{display:grid;gap:5px;color:var(--muted,#64748b);font-size:11px;font-weight:650}
+.qy-report-bulk-toolbar select,.qy-report-bulk-toolbar input,.qy-report-violation-form input,.qy-report-violation-form select,.qy-report-violation-form textarea,.admin-appeal-review-form select,.admin-appeal-review-form textarea{width:100%;min-width:0;border:1px solid var(--line,#dfe5ed);border-radius:10px;background:var(--surface,#fff);padding:9px 11px;color:var(--text,#263449);font:inherit;font-size:13px}
+.qy-report-select-label{display:inline-flex;align-items:center;margin-right:5px}.qy-report-select-label input{width:16px;height:16px;accent-color:var(--primary,#5577b8)}
+.qy-report-violation-details{margin:12px 0;padding:12px;border:1px solid var(--line,#e3e8ef);border-radius:12px;background:var(--soft,#f8fafc)}
+.qy-report-violation-details>summary{cursor:pointer;color:var(--text,#344256);font-size:12px;font-weight:700}
+.qy-report-violation-form{display:grid;gap:10px;margin-top:12px}.qy-report-violation-form textarea,.admin-appeal-review-form textarea{min-height:68px;resize:vertical;line-height:1.6}.qy-report-violation-form small{color:var(--muted,#718096);font-size:11px}
+.admin-appeal-filter-label{display:grid;gap:6px;color:var(--muted,#718096);font-size:12px}.admin-appeal-filter-label select{border:1px solid var(--line,#dfe5ed);border-radius:10px;background:var(--surface,#fff);padding:9px 12px;color:var(--text,#263449)}
+.admin-appeal-list,.admin-violation-list{display:grid;gap:12px}.admin-appeal-card,.admin-violation-card{padding:17px;border:1px solid var(--line,#e4e9f0);border-radius:15px;background:var(--surface,#fff)}
+.admin-appeal-card h3,.admin-violation-card h3{margin:11px 0 8px;font-size:16px}.admin-appeal-card p,.admin-violation-card p{font-size:13px;line-height:1.65;color:var(--muted,#718096)}
+.admin-appeal-review-form{display:grid;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line,#e7ebf0)}.admin-appeal-review-form label{display:grid;gap:6px;font-size:12px;color:var(--muted,#718096)}
+.admin-violation-card>small{color:var(--muted,#8290a3);font-size:11px}
+@media(max-width:960px){.qy-report-bulk-toolbar{grid-template-columns:1fr 1fr}.qy-report-bulk-toolbar>div{grid-column:1/-1}}
+@media(max-width:580px){.qy-report-bulk-toolbar{grid-template-columns:1fr}.qy-report-bulk-toolbar>div{grid-column:auto}.qy-report-bulk-toolbar>button{width:100%}.support-ticket-section-heading{gap:12px}}

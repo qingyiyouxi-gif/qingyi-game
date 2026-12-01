@@ -2471,3 +2471,55 @@ body.is-game-detail .toast{bottom:94px}
   .dm-attachment-link img{max-height:220px}
   .dm-send-form{padding:12px}
 }
+
+
+
+/* Game detail: administrator quick content tools */
+.game-detail-admin-tools{margin:16px 0 20px;padding:20px;border:1px solid #c9dcf5;border-radius:20px;background:linear-gradient(135deg,#f5f9ff,#fff 68%);box-shadow:0 10px 28px rgba(34,82,145,.075)}
+.game-detail-admin-tools[hidden]{display:none!important}
+.game-detail-admin-tools-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.game-detail-admin-eyebrow{display:block;margin-bottom:5px;color:#2874d0;font-size:10px;font-weight:850;letter-spacing:.12em}
+.game-detail-admin-tools-heading h2{margin:0;color:#1d304c;font-size:18px;line-height:1.3}
+.game-detail-admin-tools-heading p{margin:6px 0 0;color:#718096;font-size:12px;line-height:1.6}
+.game-detail-admin-secure{flex:none;padding:6px 10px;border:1px solid #c8ddf8;border-radius:999px;background:#eaf3ff;color:#2868b4;font-size:11px;font-weight:800}
+.game-detail-admin-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.game-detail-admin-actions>button{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:10px;min-width:0;padding:13px 14px;border:1px solid #dbe6f4;border-radius:13px;background:#fff;color:#263b58;text-align:left;cursor:pointer;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.game-detail-admin-actions>button:hover{border-color:#8bb8ee;box-shadow:0 7px 18px rgba(37,91,160,.10);transform:translateY(-1px)}
+.game-detail-admin-actions>button>span{grid-row:1/3;display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#eaf3ff;color:#176bd0;font-size:22px;font-weight:750}
+.game-detail-admin-actions>button>strong{min-width:0;font-size:13px;font-weight:850;line-height:1.4}
+.game-detail-admin-actions>button>small{min-width:0;margin-top:2px;color:#78869a;font-size:10px;line-height:1.45}
+.game-detail-admin-feedback{margin:10px 0 0;color:#a26825;font-size:11px;line-height:1.5}
+.game-detail-editor-host:empty{display:none}
+.game-admin-picker-dialog{width:min(820px,100%)}
+.game-admin-picker-list{display:grid;gap:8px;max-height:min(60vh,560px);overflow:auto;padding:2px}
+.game-admin-picker-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto auto;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid #e0e8f3;border-radius:12px;background:#fff;color:#253751;text-align:left;cursor:pointer}
+.game-admin-picker-row:hover{border-color:#8bb8ee;background:#f7faff}
+.game-admin-picker-index{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#edf4ff;color:#2869b3;font-size:11px;font-weight:850}
+.game-admin-picker-copy{display:grid;gap:4px;min-width:0}
+.game-admin-picker-copy strong{overflow:hidden;color:#263b58;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.game-admin-picker-copy small{overflow:hidden;color:#7a8799;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.game-admin-picker-arrow{color:#2670c8;font-size:11px;font-weight:800;white-space:nowrap}
+@media(max-width:760px){
+  .game-detail-admin-tools{margin:12px 0 16px;padding:15px;border-radius:16px}
+  .game-detail-admin-tools-heading{gap:10px}
+  .game-detail-admin-tools-heading h2{font-size:16px}
+  .game-detail-admin-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .game-detail-admin-actions>button{grid-template-columns:30px minmax(0,1fr);column-gap:8px;padding:11px 10px}
+  .game-detail-admin-actions>button>span{width:30px;height:30px;font-size:19px}
+  .game-detail-admin-actions>button>strong{font-size:12px}
+  .game-detail-admin-actions>button>small{font-size:9px}
+  .game-admin-picker-dialog{max-height:calc(100dvh - 16px)}
+  .game-admin-picker-row{grid-template-columns:32px minmax(0,1fr) auto;gap:8px;padding:10px}
+  .game-admin-picker-index{width:30px;height:30px}
+  .game-admin-picker-row .admin-status-pill{grid-column:2;grid-row:2;justify-self:start}
+  .game-admin-picker-arrow{grid-column:3;grid-row:1/3}
+}
+@media(max-width:390px){
+  .game-detail-admin-tools-heading{display:block}
+  .game-detail-admin-secure{display:inline-flex;margin-top:9px}
+  .game-detail-admin-actions{grid-template-columns:minmax(0,1fr)}
+  .game-detail-admin-actions>button{grid-template-columns:34px minmax(0,1fr);padding:11px 12px}
+  .game-detail-admin-actions>button>span{width:34px;height:34px}
+  .game-admin-picker-row{grid-template-columns:30px minmax(0,1fr)}
+  .game-admin-picker-row .admin-status-pill,.game-admin-picker-arrow{grid-column:2;grid-row:auto}
+}

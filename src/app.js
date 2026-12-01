@@ -377,6 +377,24 @@ function home(){
       <p class="home-filter-note" id="homeFilterNote" hidden>当前没有该状态的游戏，新增或调整游戏资料后会自动显示。</p>
     </section>
 
+    <section class="home-stats-strip" aria-label="青衣游戏平台数据">
+      <article class="home-stat-item">
+        <strong class="home-stat-value">${games.length.toLocaleString("zh-CN")}款</strong>
+        <span class="home-stat-label">收录游戏</span>
+        <small class="home-stat-note">${contentDataSource==="supabase"?"来自 Supabase 当前已发布游戏数据":"当前使用本地资料回退"}</small>
+      </article>
+      <article class="home-stat-item">
+        <strong class="home-stat-value">1万+</strong>
+        <span class="home-stat-label">注册玩家目标</span>
+        <small class="home-stat-note">社区发展目标，并非当前实时注册人数</small>
+      </article>
+      <article class="home-stat-item">
+        <strong class="home-stat-value">30+</strong>
+        <span class="home-stat-label">持续上新</span>
+        <small class="home-stat-note">计划每月新增游戏</small>
+      </article>
+    </section>
+
     <footer class="home-footer">
       <div class="home-footer-brand"><img src="./images/brand/qingyi-app-icon-512.png" alt="青衣游戏品牌图标" loading="lazy"><div><strong>青衣游戏 QINGYI GAME</strong><span>以游戏为桥 · 汇聚热爱玩家</span></div></div>
       <p>本网站所展示的游戏资料、图片、下载链接及其他文件仅供学习、交流与信息分享使用，不代表本站拥有相关内容的版权或知识产权。相关内容的版权及知识产权均归原权利人所有。若您认为本站所展示的内容侵犯了您的合法权益，请将侵权内容说明、相关权属证明及具体页面链接发送至邮箱 <a href="mailto:${safe(data.contact?.email||"qingyiyouxi@gmail.com")}">${safe(data.contact?.email||"qingyiyouxi@gmail.com")}</a>。本站收到通知后将尽快核实；如确认存在侵权或收到有效权利通知，将及时删除、屏蔽或下架相关内容。</p>

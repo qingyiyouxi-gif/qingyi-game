@@ -7,6 +7,6 @@
 /index.html
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
 
-/version.json
+/version.txt
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
-  Content-Type: application/json
+  Content-Type: text/plain; charset=utf-8

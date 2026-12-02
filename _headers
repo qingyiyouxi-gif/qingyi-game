@@ -1,8 +1,11 @@
 /*
-  Cache-Control: no-cache, must-revalidate
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+
+/
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
 
 /index.html
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
@@ -10,3 +13,9 @@
 /version.txt
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Content-Type: text/plain; charset=utf-8
+
+/src/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

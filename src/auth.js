@@ -1,4 +1,4 @@
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js?v=20261202-module-syntax-fix-01";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js?v=20261202-perf-062b";
 
 const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SUPABASE_URL)
   && typeof SUPABASE_ANON_KEY === "string"
@@ -9,8 +9,8 @@ const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SUPABASE_URL)
 // module graph on a third-party CDN; public business content is fetched directly
 // from Supabase REST/RPC and never comes from local JSON.
 const SUPABASE_SDK_CANDIDATES = [
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
-  "https://esm.sh/@supabase/supabase-js@2?bundle"
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm",
+  "https://esm.sh/@supabase/supabase-js@2.57.4?bundle"
 ];
 const SDK_LOAD_TIMEOUT_MS = 4000;
 const SUPABASE_REQUEST_TIMEOUT_MS = 12000;
@@ -41,7 +41,6 @@ async function fetchSupabaseWithTimeout(input, init = {}) {
 export let supabase = null;
 export let authLoadError = null;
 let supabaseInitPromise = null;
-let sdkLoadAttempt = 0;
 
 function timeoutPromise(ms, label) {
   let timeoutId;
@@ -61,25 +60,24 @@ export function ensureSupabaseReady() {
 
   supabaseInitPromise = (async () => {
     const failures = [];
-    const sdkAttempts = SUPABASE_SDK_CANDIDATES.map(async baseUrl => {
-      sdkLoadAttempt += 1;
-      const attemptUrl = `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}qy_retry=${Date.now()}-${sdkLoadAttempt}`;
+    let sdk = null;
+    // Load one pinned CDN URL at a time so a successful first mirror does not
+    // download and parse the same SDK from the fallback mirror as well.
+    for (const baseUrl of SUPABASE_SDK_CANDIDATES) {
       const timeout = timeoutPromise(SDK_LOAD_TIMEOUT_MS, "Supabase SDK 加载");
       try {
-        const sdk = await Promise.race([import(attemptUrl), timeout.promise]);
-        if (typeof sdk?.createClient !== "function") throw new Error("Supabase SDK 未提供 createClient 方法");
-        return sdk;
+        const candidate = await Promise.race([import(baseUrl), timeout.promise]);
+        if (typeof candidate?.createClient !== "function") throw new Error("Supabase SDK 未提供 createClient 方法");
+        sdk = candidate;
+        break;
       } catch (error) {
         failures.push(error?.message || String(error));
-        throw error;
       } finally {
         timeout.clear();
       }
-    });
+    }
     try {
-      // Race the two CDN mirrors so a slow or blocked primary source does not
-      // hold the content sync for two sequential timeout windows.
-      const sdk = await Promise.any(sdkAttempts);
+      if (!sdk) throw new Error(failures.join("；") || "Supabase SDK 加载失败");
       supabase = sdk.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
         global: { fetch: fetchSupabaseWithTimeout }

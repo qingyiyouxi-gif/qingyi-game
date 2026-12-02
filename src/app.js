@@ -318,6 +318,9 @@ let publicGameLaunchAnnouncementsHasMore=null;
 async function loadContentFromSupabase(){
   const startedAt=performance.now();
   const bundleResult=await fetchPublicContentTable("rpc/qy_get_public_home_content",{});
+  // fetchPublicContentTable returns the transport used for this request. Keep
+  // the value local to this load so metrics never reference an undeclared name.
+  const requestMode=bundleResult?.transport||"rest";
   const bundle=bundleResult.data;
   if(!bundle||typeof bundle!=="object"||!Array.isArray(bundle.games)||!Array.isArray(bundle.announcements)||!Array.isArray(bundle.gameAnnouncements)||!bundle.settings||typeof bundle.settings!=="object"){
     throw new Error("Supabase 首页摘要接口返回的数据结构不完整；请确认已执行迁移 060。");

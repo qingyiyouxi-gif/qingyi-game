@@ -77,6 +77,32 @@
     <p class="auth-footnote">注册后请检查收件箱及垃圾邮件，并点击验证链接。未验证邮箱无法登录。</p>
   </section>
 </div>
+<script>
+(() => {
+  const app = document.getElementById("app");
+  let reported = false;
+  const showStartupError = (message) => {
+    if (reported || !app || !app.querySelector(".loading")) return;
+    reported = true;
+    app.innerHTML = `<section class="qy-db-state is-error" role="alert">
+      <span class="qy-db-state-icon" aria-hidden="true">!</span>
+      <h2>青衣游戏页面启动失败</h2>
+      <p>${message}</p>
+      <small>请先刷新页面；若仍然出现，请检查 Cloudflare Pages 是否正确部署了 src/app.js 和 src/auth.js。</small>
+      <button class="primary" type="button" id="qyStartupRetry">重新加载页面</button>
+    </section>`;
+    document.getElementById("qyStartupRetry")?.addEventListener("click", () => location.reload());
+  };
+  window.addEventListener("error", (event) => {
+    if (event.target?.tagName === "SCRIPT" && event.target.type === "module") {
+      showStartupError("页面主程序文件无法加载，可能是部署文件缺失、路径错误或浏览器网络拦截。请检查后重试。");
+    }
+  }, true);
+  window.setTimeout(() => {
+    showStartupError("页面主程序超过 12 秒仍未启动。当前显示的是初始占位内容，并非数据库数据加载结果。");
+  }, 12000);
+})();
+</script>
 <script type="module" src="./src/app.js"></script>
 <script type="module" src="./src/legal-consent.js"></script>
 </body></html>

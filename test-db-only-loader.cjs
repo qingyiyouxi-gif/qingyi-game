@@ -10,6 +10,7 @@ const backupScript = fs.readFileSync(path.join(root, 'scripts/backup-supabase.sh
 
 // Database-only and summary-first public content contract.
 assert.match(app, /rpc\/qy_get_public_home_content/);
+assert.match(app, /const requestMode=bundleResult\?\.transport\|\|"rest"/);
 assert.match(app, /rpc\/qy_get_public_game_detail/);
 assert.match(app, /rpc\/qy_get_public_site_announcement/);
 assert.match(app, /rpc\/qy_get_public_site_announcements/);
@@ -22,6 +23,7 @@ assert.match(app, /async function detail\(id\)[\s\S]*?hydrateGameSummary\(id\)/)
 assert.match(app, /async function gameContentDetail\(gameId,token\)[\s\S]*?hydrateGameSummary\(gameId\)/);
 assert.match(app, /publicGameDetailCache\.clear\(\)/);
 assert.doesNotMatch(app, /fetch\(['"]\.\/data\/data\.json/);
+assert.match(fs.readFileSync(path.join(root, 'index.html'), 'utf8'), /青衣游戏页面启动失败[\s\S]*?超过 12 秒仍未启动/);
 assert.doesNotMatch(app, /fetch\(['"]\.\/data\.json/);
 
 // Subscription / source provenance / seasonal feature wiring.

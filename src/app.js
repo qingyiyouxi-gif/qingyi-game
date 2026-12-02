@@ -282,8 +282,11 @@ async function fetchPublicContentTable(table,params){
       signal:controller?.signal
     });
     if(!response.ok){
-      const detail=(await response.text().catch(()=>"" )).slice(0,240);
-      throw new Error(`${table} HTTP ${response.status}${detail?`: ${detail}`:""}`);
+      const detail=(await response.text().catch(()=>"" )).slice(0,1200);
+      const error=new Error(`${table} HTTP ${response.status}${detail?`: ${detail}`:""}`);
+      error.status=response.status;
+      try{error.code=JSON.parse(detail)?.code||null;}catch{error.code=null;}
+      throw error;
     }
     const data=await response.json();
     return {data,elapsedMs:Math.round(performance.now()-startedAt),payloadBytes:Number(response.headers.get("content-length"))||new Blob([JSON.stringify(data)]).size,transport:"rest"};
@@ -293,6 +296,13 @@ async function fetchPublicContentTable(table,params){
   }finally{
     if(timeoutId)window.clearTimeout(timeoutId);
   }
+}
+
+function isPublicBundleFunctionMissing(error){
+  const code=String(error?.code||"");
+  const message=String(error?.message||error||"");
+  return code==="PGRST202"||code==="42883"||
+    (Number(error?.status)===404&&/qy_get_public_site_content|function.+not exist|could not find the function/i.test(message));
 }
 
 async function loadContentFromSupabase(){
@@ -305,15 +315,12 @@ async function loadContentFromSupabase(){
     shopProducts:"id,category_id,sku,name,subtitle,short_description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,is_featured,sort_order,created_at"
   };
   const specs=[
-    {key:"games",table:"qy_games",params:{select:fields.games,is_published:"eq.true",order:"sort_order.asc,id.asc"},sdk:client=>client.from("qy_games").select(fields.games).eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true})},
-    {key:"announcements",table:"qy_announcements",params:{select:fields.announcements,is_published:"eq.true",order:"sort_order.asc"},sdk:client=>client.from("qy_announcements").select(fields.announcements).eq("is_published",true).order("sort_order",{ascending:true})},
-    {key:"redeemCodes",table:"qy_redeem_codes",params:{select:fields.redeemCodes,is_published:"eq.true",order:"published_at.asc,id.asc"},sdk:client=>client.from("qy_redeem_codes").select(fields.redeemCodes).eq("is_published",true).order("published_at",{ascending:true}).order("id",{ascending:true})},
-    {key:"settings",table:"qy_site_settings",params:{select:"value",setting_key:"eq.main",limit:"1"},sdk:async client=>{
-      const {data,error}=await client.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle();
-      return {data:data?[data]:[],error};
-    }},
-    {key:"shopCategories",table:"qy_shop_categories",params:{select:fields.shopCategories,is_active:"eq.true",order:"sort_order.asc,id.asc"},sdk:client=>client.from("qy_shop_categories").select(fields.shopCategories).eq("is_active",true).order("sort_order",{ascending:true}).order("id",{ascending:true})},
-    {key:"shopProducts",table:"qy_shop_products",params:{select:fields.shopProducts,is_published:"eq.true",is_archived:"eq.false",order:"is_featured.desc,sort_order.asc,created_at.desc"},sdk:client=>client.from("qy_shop_products").select(fields.shopProducts).eq("is_published",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("created_at",{ascending:false})}
+    {key:"games",table:"qy_games",params:{select:fields.games,is_published:"eq.true",order:"sort_order.asc,id.asc"}},
+    {key:"announcements",table:"qy_announcements",params:{select:fields.announcements,is_published:"eq.true",order:"sort_order.asc"}},
+    {key:"redeemCodes",table:"qy_redeem_codes",params:{select:fields.redeemCodes,is_published:"eq.true",order:"published_at.asc,id.asc"}},
+    {key:"settings",table:"qy_site_settings",params:{select:"value",setting_key:"eq.main",limit:"1"}},
+    {key:"shopCategories",table:"qy_shop_categories",params:{select:fields.shopCategories,is_active:"eq.true",order:"sort_order.asc,id.asc"}},
+    {key:"shopProducts",table:"qy_shop_products",params:{select:fields.shopProducts,is_published:"eq.true",is_archived:"eq.false",order:"is_featured.desc,sort_order.asc,created_at.desc"}}
   ];
 
   // 首选单次数据库聚合 RPC；如果迁移尚未部署/接口暂不可用，则只从 Supabase 表并行读取。
@@ -342,7 +349,18 @@ async function loadContentFromSupabase(){
       {status:"fulfilled",value:{data:bundle.shopProducts,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}}
     ];
   }catch(error){
-    console.info("Supabase 聚合接口暂不可用，改为从 Supabase 六张公开表并行读取：",error?.message||error);
+    if(!isPublicBundleFunctionMissing(error)){
+      lastRemoteContentMetrics={
+        elapsedMs:Math.round(performance.now()-startedAt),totalPayloadBytes:0,
+        requestMode:"rpc-error",resources:{},resourceStatus:{...lastRemoteResourceStatus},
+        complete:false,targetMs:1000,withinOneSecond:false,
+        errors:[error?.message||String(error)],measuredAt:new Date().toISOString()
+      };
+      const wrapped=new Error(`Supabase 公开数据聚合读取失败，未启动额外备用查询：${error?.message||String(error)}`);
+      wrapped.cause=error;
+      throw wrapped;
+    }
+    console.warn("Supabase 聚合函数尚未部署，改用六张公开表并行读取：",error?.message||error);
   }
 
   if(!settled){
@@ -350,24 +368,6 @@ async function loadContentFromSupabase(){
     settled=directSettled.map(item=>item.status==="fulfilled"
       ?{status:"fulfilled",value:{data:item.value.data,elapsedMs:item.value.elapsedMs,payloadBytes:item.value.payloadBytes,transport:"rest"}}
       :{status:"rejected",reason:item.reason});
-    const failedIndexes=settled.map((item,index)=>item.status==="rejected"?index:-1).filter(index=>index>=0);
-    // SDK 回退仍然只请求 Supabase，不使用任何本地业务数据。
-    let sdkFallbackClient=null;
-    if(failedIndexes.length){
-      try{sdkFallbackClient=supabase||await ensureSupabaseReady();}
-      catch(error){console.debug("Supabase SDK 兼容读取暂不可用：",error?.message||error);}
-    }
-    if(sdkFallbackClient){
-      const fallbackResults=await Promise.allSettled(failedIndexes.map(index=>specs[index].sdk(sdkFallbackClient)));
-      fallbackResults.forEach((item,position)=>{
-        const index=failedIndexes[position];
-        if(item.status==="fulfilled"&&!item.value?.error){
-          settled[index]={status:"fulfilled",value:{data:item.value.data,elapsedMs:null,payloadBytes:null,transport:"sdk-fallback"}};
-        }else{
-          settled[index]={status:"rejected",reason:item.status==="rejected"?item.reason:item.value?.error};
-        }
-      });
-    }
   }
 
   const results={};
@@ -591,7 +591,7 @@ function home(){
   const heroSlides=heroEntries.length?heroEntries.map((entry,i)=>{
     const g=entry.game,src=localGameImage(g),isLatest=entry.kind==="latest";
     return `<article class="home-hero-slide ${i===0?"is-active":""}" data-hero-slide="${i}" aria-hidden="${i!==0}">
-      ${src?`<img class="home-hero-image" src="${src}" alt="${safe(g.name)}" ${i===0?'fetchpriority="high"':'loading="lazy"'}>`:`<div class="home-hero-image home-hero-placeholder"></div>`}
+      ${src?`<img class="home-hero-image" src="${safe(src)}" alt="${safe(g.name)}" ${i===0?'fetchpriority="high"':'loading="lazy"'}>`:`<div class="home-hero-image home-hero-placeholder"></div>`}
       <div class="home-hero-scrim"></div>
       <div class="home-hero-copy"><span class="home-hero-kicker">青衣精选 · ${safe(g.type||"精品游戏")}</span>
         <div class="home-hero-badges"><span>${isLatest?"最新上架":"编辑精选"}</span></div>
@@ -604,7 +604,7 @@ function home(){
   const picks=best.map(g=>{
     const src=localGameImage(g);
     return `<article class="editor-pick-card" data-game="${safe(g.id)}" tabindex="0" role="link" aria-label="查看${safe(g.name)}详情">
-      <div class="editor-pick-cover">${src?`<img src="${src}" alt="${safe(g.name)}封面" loading="lazy">`:'<div class="cover-fallback">青</div>'}<span class="editor-pick-tag">编辑精选</span></div>
+      <div class="editor-pick-cover">${src?`<img src="${safe(src)}" alt="${safe(g.name)}封面" loading="lazy">`:'<div class="cover-fallback">青</div>'}<span class="editor-pick-tag">编辑精选</span></div>
       <h3>${safe(g.name)}</h3><p>${safe(g.description||"游戏详情与最新资讯")}</p>
     </article>`;
   }).join("");
@@ -687,7 +687,7 @@ function home(){
     const src=localGameImage(g),label=g.statusLabel||g.status||"遊戲";
     const publishedAt=gameAddedTimestamp(g),age=Date.now()-publishedAt,isRecent=publishedAt>0&&age>=0&&age<=3*24*60*60*1000;
     return `<article class="home-game-card" data-game="${safe(g.id)}" tabindex="0" role="link" aria-label="查看${safe(g.name)}详情">
-      ${src?`<img class="home-game-icon cover" src="${src}" alt="${safe(g.name)}" loading="lazy" data-fallback="${safe((g.name||"青")[0])}">`:`<div class="home-game-icon cover cover-fallback">${safe((g.name||"青")[0])}</div>`}
+      ${src?`<img class="home-game-icon cover" src="${safe(src)}" alt="${safe(g.name)}" loading="lazy" data-fallback="${safe((g.name||"青")[0])}">`:`<div class="home-game-icon cover cover-fallback">${safe((g.name||"青")[0])}</div>`}
       <div class="home-game-copy"><div class="home-game-title-row"><h3>${safe(g.name)}</h3>${isRecent?'<span class="home-new-badge">新</span>':""}</div><p>${safe(g.description||"暂无游戏简介")}</p><span class="home-game-status">${safe(label)}</span></div>
     </article>`;
   };
@@ -1876,7 +1876,7 @@ function createDmImagePicker(inputId,previewId){
     preview.querySelectorAll("[data-preview-url]").forEach(item=>URL.revokeObjectURL(item.dataset.previewUrl));
     preview.innerHTML=files.map((file,index)=>{
       const url=URL.createObjectURL(file);
-      return `<div class="dm-image-preview-item"><img src="${url}" alt="待发送图片"><button type="button" data-remove-chat-image="${index}" data-preview-url="${url}" aria-label="移除图片">×</button></div>`;
+      return `<div class="dm-image-preview-item"><img src="${safe(url)}" alt="待发送图片"><button type="button" data-remove-chat-image="${index}" data-preview-url="${safe(url)}" aria-label="移除图片">×</button></div>`;
     }).join("");
   };
   input.addEventListener("change",()=>{
@@ -3698,7 +3698,7 @@ async function shopCampaignsPage(){
       else if(state==="ended")claimButton='<span class="shop-campaign-restricted">活动已结束</span>';
       else if(full)claimButton='<span class="shop-campaign-restricted">奖励名额已领完</span>';
       else if(canClaim)claimButton=`<button type="button" class="shop-campaign-claim" data-shop-campaign-claim="${Number(row.id)}">领取奖励</button>`;
-      else claimButton=`<a class="shop-campaign-progress-link" href="${taskLink}">继续完成任务 →</a>`;
+      else claimButton=`<a class="shop-campaign-progress-link" href="${safe(taskLink)}">继续完成任务 →</a>`;
       return `<article class="shop-campaign-card shop-campaign-mission ${row.is_featured?"is-featured":""}">${banner?`<img class="shop-campaign-banner" src="${safe(banner)}" alt="${safe(row.title)}" loading="lazy">`:""}<div class="shop-campaign-card-body"><div class="shop-campaign-card-tags"><span class="shop-campaign-kind">成长任务</span><span class="shop-campaign-state ${stateClass}">${stateLabels[state]}</span>${row.is_featured?'<span class="shop-campaign-featured">精选活动</span>':""}</div><h2>${safe(row.title)}</h2>${row.subtitle?`<p class="shop-campaign-subtitle">${safe(row.subtitle)}</p>`:""}<p class="shop-campaign-description">${safe(row.description||"完成目标即可领取奖励。")}</p><div class="shop-campaign-period">活动时间：${safe(shopCampaignDate(row.starts_at))} – ${safe(shopCampaignDate(row.ends_at))}</div><div class="shop-campaign-progress-head"><strong>${safe(shopCampaignMetricLabels[row.metric_key]||"任务进度")}</strong><span>${safe(progressText)}</span></div><div class="shop-campaign-progress"><span style="width:${statusReadable?percent:0}%"></span></div><div class="shop-campaign-rewards">${Number(row.reward_points)>0?`<span>+${Number(row.reward_points).toLocaleString("zh-CN")} 青衣积分</span>`:""}${Number(row.reward_experience)>0?`<span>+${Number(row.reward_experience).toLocaleString("zh-CN")} EXP</span>`:""}${row.max_participants?`<small>限 ${Number(row.max_participants)} 人 · 已领取 ${Number(status?.claimed_count)||0}</small>`:""}</div><div class="shop-campaign-actions">${claimButton}</div>${linkedHtml}</div></article>`;
     }).join("");
     $("#shopCampaignList").innerHTML=statusWarning?`<div class="shop-campaign-warning">${safe(statusWarning)}</div>`:"";
@@ -4265,7 +4265,7 @@ async function adminContentReportsPage(){
       ${item.target_excerpt?`<div class="qy-report-quoted"><b>被举报内容摘要</b><p>${safe(item.target_excerpt)}</p></div>`:""}
       ${item.details?`<div class="qy-report-details"><b>举报人补充说明</b><p>${safe(item.details).replace(/\n/g,"<br>")}</p></div>`:""}
       ${attachmentPaths.length?`<div class="qy-report-attachments"><b>举报消息附件</b><div>${attachmentPaths.map((path,index)=>`<button type="button" class="qy-report-attachment-button" data-qy-report-attachment="${safe(path)}">查看附件 ${index+1}</button>`).join("")}</div></div>`:""}
-      <div class="qy-report-card-links">${targetRoute&&!isPrivate?`<a class="ghost" href="${safe(targetRoute)}">查看相关内容 ↗</a>`:""}${moderationHref?`<a class="ghost" href="${moderationHref}">打开对应管理模块 ↗</a>`:""}${item.target_owner_id?`<a class="ghost" href="#admin/appeals">玩家申诉与违规档案 ↗</a>`:""}</div>
+      <div class="qy-report-card-links">${targetRoute&&!isPrivate?`<a class="ghost" href="${safe(targetRoute)}">查看相关内容 ↗</a>`:""}${moderationHref?`<a class="ghost" href="${safe(moderationHref)}">打开对应管理模块 ↗</a>`:""}${item.target_owner_id?`<a class="ghost" href="#admin/appeals">玩家申诉与违规档案 ↗</a>`:""}</div>
       ${item.target_owner_id&&item.status==="action_taken"?`<details class="qy-report-violation-details"><summary>记入玩家违规历史</summary><form class="qy-report-violation-form" data-qy-report-violation="${Number(item.id)}"><label><span>严重程度</span><select name="severity"><option value="low">轻微</option><option value="medium" selected>一般</option><option value="high">严重</option></select></label><label><span>处理措施</span><input name="action_taken" maxlength="300" minlength="3" required placeholder="例如：删除违规内容并发出警告"></label><label><span>内部备注（选填）</span><textarea name="admin_note" rows="2" maxlength="2000"></textarea></label><button class="secondary" type="submit">保存违规记录</button><small data-violation-save-message role="status"></small></form></details>`:""}
       <form class="qy-report-review-form" data-qy-report-review="${Number(item.id)}"><label><span>处理状态</span><select name="status">${Object.entries(QY_REPORT_STATUS_LABELS).map(([value,label])=>`<option value="${value}" ${item.status===value?"selected":""}>${safe(label)}</option>`).join("")}</select></label><label class="qy-report-admin-note"><span>管理员处理备注${["action_taken","dismissed"].includes(item.status)?"（完成/驳回时必填）":""}</span><textarea name="admin_note" rows="2" maxlength="2000" placeholder="记录核查结果、采取的措施或驳回理由…">${safe(item.admin_note||"")}</textarea></label><div class="qy-report-review-actions"><button type="submit" class="primary">保存处理结果</button><small data-report-save-message role="status"></small></div></form>
     </article>`;

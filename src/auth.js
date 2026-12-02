@@ -5,8 +5,9 @@ const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SUPABASE_URL)
   && SUPABASE_ANON_KEY.length > 30
   && !SUPABASE_ANON_KEY.includes("YOUR_");
 
-// Load the optional Supabase SDK in the background. Do not block the whole
-// application module graph on a third-party CDN; local JSON can paint first.
+// Load the optional Supabase SDK in the background. Do not block the application
+// module graph on a third-party CDN; public business content is fetched directly
+// from Supabase REST/RPC and never comes from local JSON.
 const SUPABASE_SDK_CANDIDATES = [
   "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
   "https://esm.sh/@supabase/supabase-js@2?bundle"
@@ -88,7 +89,7 @@ export function ensureSupabaseReady() {
       return supabase;
     } catch {
       authLoadError = new Error(`Supabase SDK 暂时无法加载：${failures.join("；")}`);
-      console.warn("青衣游戏将暂时使用本地内容，并在后台重试 Supabase。", authLoadError.message);
+      console.warn("Supabase SDK 暂时无法加载；公开内容仍需从 Supabase REST/RPC 读取，登录及 SDK 专属功能可能暂不可用。", authLoadError.message);
       return null;
     }
   })().finally(() => {
@@ -98,8 +99,8 @@ export function ensureSupabaseReady() {
   return supabaseInitPromise;
 }
 
-// Start downloading immediately, but do not use top-level await. The page can
-// render its local fallback while the SDK is being fetched.
+// Start downloading immediately, but do not use top-level await. Public content
+// is fetched directly from Supabase REST/RPC and never falls back to local JSON.
 if (configured) ensureSupabaseReady().catch(error => {
   authLoadError = error;
   console.warn("Supabase SDK 后台初始化失败：", error?.message || error);

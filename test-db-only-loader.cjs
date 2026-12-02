@@ -1,6 +1,18 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+// The browser loads app.js as an ES module. Keep syntax checks in module mode;
+// CommonJS --check alone can miss module-grammar failures in this project.
+for (const rel of ['src/app.js', 'src/auth.js', 'src/supabase-config.js', 'src/legal-consent.js']) {
+  const source = fs.readFileSync(path.join(__dirname, rel), 'utf8');
+  const result = spawnSync(process.execPath, ['--input-type=module', '--check'], {
+    input: source,
+    encoding: 'utf8'
+  });
+  assert.equal(result.status, 0, `${rel} must parse as an ES module: ${result.stderr || result.stdout}`);
+}
 
 const root = __dirname;
 const app = fs.readFileSync(path.join(root, 'src/app.js'), 'utf8');

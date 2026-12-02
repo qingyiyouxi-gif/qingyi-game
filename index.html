@@ -1,112 +1,54 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#EAF0FC"><meta name="description" content="青衣游戏 - 游戏资讯、开服信息、福利兑换码与站内玩家服务">
-<link rel="icon" type="image/svg+xml" href="./images/brand/qingyi-favicon.svg">
-<link rel="icon" type="image/png" sizes="32x32" href="./images/brand/qingyi-favicon-32.png">
-<link rel="apple-touch-icon" sizes="180x180" href="./images/brand/qingyi-apple-touch-icon.png">
-<title>青衣游戏｜发现好游戏</title>
-<link rel="preconnect" href="https://hwyadcaynmsyfqrhiazn.supabase.co" crossorigin>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="preconnect" href="https://esm.sh" crossorigin>
-<link rel="stylesheet" href="./src/styles.css?v=20261202-perf-062b">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="description" content="青衣游戏停运公告。网站服务已停止。">
+<title>青衣游戏｜停止运营公告</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121e31;--line:rgba(180,201,233,.16);--text:#edf3fc;--muted:#a9b7cc;--accent:#91b8ff;--gold:#e8c98b}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:radial-gradient(ellipse at 50% -15%,#1d3558 0%,transparent 50%),var(--bg);color:var(--text);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+body{min-height:100vh;display:grid;place-items:center;padding:28px 18px}
+main{width:min(100%,760px)}
+.panel{position:relative;overflow:hidden;padding:clamp(28px,6vw,58px);border:1px solid var(--line);border-radius:26px;background:linear-gradient(145deg,rgba(24,40,64,.96),rgba(15,25,42,.98));box-shadow:0 24px 80px rgba(0,0,0,.28)}
+.panel:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:linear-gradient(90deg,transparent,var(--accent),var(--gold),transparent)}
+.brand{display:flex;align-items:center;gap:12px;color:#d8e5f8;font-size:13px;letter-spacing:.18em;font-weight:700}
+.mark{width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(145,184,255,.4);border-radius:11px;color:var(--accent);font-size:18px}
+.status{display:inline-flex;align-items:center;gap:8px;margin-top:38px;padding:7px 11px;border:1px solid rgba(232,201,139,.28);border-radius:999px;color:var(--gold);font-size:12px;letter-spacing:.08em}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--gold)}
+h1{margin:20px 0 12px;font-size:clamp(34px,7vw,52px);line-height:1.15;letter-spacing:.02em}
+.lead{max-width:590px;margin:0;color:#d1dcec;font-size:clamp(16px,2.5vw,18px);line-height:1.9}
+.rule{height:1px;margin:30px 0;border:0;background:var(--line)}
+.details{display:grid;gap:14px}
+.item{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:start;padding:13px 0;border-bottom:1px solid rgba(180,201,233,.1)}
+.item:last-child{border:0}
+.label{color:#9eb2ce;font-size:13px;line-height:1.8}
+.value{color:#e4ecf7;font-size:14px;line-height:1.8}
+.note{margin:24px 0 0;padding:15px 17px;border:1px solid rgba(145,184,255,.16);border-radius:14px;background:rgba(145,184,255,.06);color:#b9c8dc;font-size:13px;line-height:1.8}
+footer{margin-top:22px;color:#8090a8;text-align:center;font-size:12px;letter-spacing:.04em}
+@media(max-width:520px){body{padding:16px 12px}.panel{border-radius:20px}.status{margin-top:28px}.item{grid-template-columns:1fr;gap:2px}.label{font-size:12px}}
+</style>
 </head>
 <body>
-<header class="topbar">
-  <a class="brand" href="#home" aria-label="青衣游戏首页"><img class="brand-logo" src="./images/brand/qingyi-primary.png" alt="青衣游戏 QINGYI GAME" width="1200" height="340"></a>
-  <nav class="desktop-nav" aria-label="主导航">
-    <a href="#home" data-nav-route="home">首页</a>
-    <a href="#games" data-nav-route="games">游戏大厅</a>
-    <a href="#announcements" data-nav-route="announcements">公告</a>
-    <a href="#services" data-nav-route="services">玩家服务</a>
-    <a href="#shop" data-nav-route="shop">青衣商城</a>
-    <a href="#profile" data-nav-route="profile">个人中心</a>
-  </nav>
-  <div class="top-actions">
-    <button class="header-avatar-btn" id="headerAvatarBtn" type="button" aria-label="打开个人菜单" aria-expanded="false" aria-controls="userMenu">
-      <span id="headerAvatarFallback">青</span><img id="headerAvatarImage" alt="玩家头像" hidden>
-      <span class="header-notification-badge" id="notificationUnreadBadge" hidden aria-label="未读通知">0</span>
-    </button>
-    <div class="user-menu" id="userMenu" hidden>
-      <a href="#notifications" class="user-menu-notifications"><span>我的通知 <b class="notification-menu-count" id="notificationMenuUnreadCount" hidden>0</b></span><small>通知中心</small></a>
-      <a href="#profile"><span>个人中心</span><small>玩家资料与成长</small></a>
-      <a href="#messages"><span>我的聊天</span><small>私信与群聊统一列表</small></a>
-      <a href="#checkin"><span>每日签到</span><small>领取成长奖励</small></a>
-      <a href="#shop"><span>青衣商城</span><small>青衣积分兑换</small></a>
-      <a href="#admin" id="adminMenuLink" hidden><span>青衣网站管理后台</span><small>仅管理员可见</small></a>
-      <button class="user-menu-login" id="loginBtn" type="button">登录 / 注册</button>
+<main>
+  <section class="panel" aria-labelledby="notice-title">
+    <div class="brand"><span class="mark" aria-hidden="true">青</span><span>QINGYI GAME · 青衣游戏</span></div>
+    <div class="status"><span class="dot" aria-hidden="true"></span> SERVICE CLOSED · 服务已停止</div>
+    <h1 id="notice-title">青衣游戏<br>停止运营公告</h1>
+    <p class="lead">因个人原因，无法继续长期运营与维护青衣游戏。自 2026 年 12 月 2 日起，网站正式停止运营。感谢每一位曾经访问、参与和支持青衣游戏的玩家。</p>
+    <hr class="rule">
+    <div class="details">
+      <div class="item"><div class="label">停止时间</div><div class="value">2026 年 12 月 2 日</div></div>
+      <div class="item"><div class="label">停止的服务</div><div class="value">玩家登录与注册、游戏资料和公告查询、兑换码查询、社区、私信与群聊、签到、商城、积分与青衣币相关操作，以及其他玩家功能。</div></div>
+      <div class="item"><div class="label">玩家查询</div><div class="value">网站前端已进入停运页面，不再加载业务程序，也不会向青衣游戏 Supabase 项目发起玩家数据查询。</div></div>
+      <div class="item"><div class="label">数据处理</div><div class="value">本次停运版本不会删除玩家账号、内容、订单或交易记录。数据库及文件备份需由管理员单独完成；在完成备份与必要收尾前，不应删除或重置项目数据。</div></div>
     </div>
-  </div>
-</header>
-<main id="app"><div class="loading">正在载入青衣游戏…</div></main>
-<footer class="site-legal-footer" aria-label="网站政策与联系信息">
-  <div class="site-legal-footer-inner">
-    <span>© 2026 青衣游戏 · QINGYI GAME</span>
-    <nav aria-label="法律与政策链接">
-      <a href="./terms.html">服务条款</a>
-      <a href="./privacy.html">隐私政策</a>
-      <a href="./reporting.html">版权投诉与内容举报</a>
-      <a id="siteContactLink" aria-disabled="true">联系邮箱</a>
-    </nav>
-  </div>
-</footer>
-<nav class="mobile-nav" aria-label="底部导航">
-  <a href="#home" data-nav-route="home"><span class="nav-icon">⌂</span><span>首页</span></a>
-  <a href="#announcements" data-nav-route="announcements"><span class="nav-icon">▤</span><span>公告</span></a>
-  <a href="#services" class="mobile-nav-service" data-nav-route="services"><span class="nav-icon">◎</span><span>玩家服务</span></a>
-  <a href="#shop" data-nav-route="shop"><span class="nav-icon">▣</span><span>青衣商城</span></a>
-  <a href="#profile" data-nav-route="profile"><span class="nav-icon">♙</span><span>个人中心</span></a>
-</nav>
-<div id="toast" class="toast" role="status"></div>
-<div class="auth-backdrop" id="authBackdrop" hidden>
-  <section class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-    <button class="auth-close" id="authClose" type="button" aria-label="关闭">×</button>
-    <div class="auth-brand">青衣游戏 · 玩家账号</div>
-    <h2 id="authTitle">登录 / 注册</h2>
-    <p class="auth-hint" id="authHint">使用邮箱注册并完成邮箱验证后即可登录。</p>
-    <div class="auth-tabs"><button type="button" class="active" data-auth-mode="login">邮箱登录</button><button type="button" data-auth-mode="signup">注册账号</button></div>
-    <form id="authForm">
-      <label id="displayNameWrap" hidden>玩家昵称<input id="authDisplayName" maxlength="24" autocomplete="nickname" placeholder="请输入玩家昵称"></label>
-      <label>电子邮箱<input id="authEmail" type="email" required maxlength="254" autocomplete="email" placeholder="name@example.com"></label>
-      <label>密码<input id="authPassword" type="password" required minlength="8" maxlength="72" autocomplete="current-password" placeholder="至少 8 位"></label>
-      <div class="auth-legal-consent" id="authLegalConsentWrap" hidden>
-        <label class="auth-legal-consent-check"><input id="authLegalConsent" type="checkbox"><span>我已阅读并同意青衣游戏的服务条款与隐私政策。</span></label>
-        <div class="auth-legal-consent-links"><a href="./terms.html" target="_blank" rel="noopener noreferrer">服务条款</a><span>·</span><a href="./privacy.html" target="_blank" rel="noopener noreferrer">隐私政策</a></div>
-      </div>
-      <button class="primary auth-submit" id="authSubmit" type="submit">登录</button>
-    </form>
-    <button class="auth-reset" id="authReset" type="button">忘记密码？发送重置邮件</button>
-    <p class="auth-message" id="authMessage" role="status" aria-live="polite"></p>
-    <p class="auth-footnote">注册后请检查收件箱及垃圾邮件，并点击验证链接。未验证邮箱无法登录。</p>
+    <p class="note">目前没有确定恢复运营的日期。请勿继续向旧网站提交登录、注册、兑换或付款请求。对于尚未完成的订单或交付，请保留原有订单编号及凭证；本网站现已无法提供在线处理服务。</p>
   </section>
-</div>
-<script>
-(() => {
-  const app = document.getElementById("app");
-  let reported = false;
-  const showStartupError = (message) => {
-    if (reported || !app || !app.querySelector(".loading")) return;
-    reported = true;
-    app.innerHTML = `<section class="qy-db-state is-error" role="alert">
-      <span class="qy-db-state-icon" aria-hidden="true">!</span>
-      <h2>青衣游戏页面启动失败</h2>
-      <p>${message}</p>
-      <small>请先刷新页面；若仍然出现，请检查 Cloudflare Pages 是否正确部署了 src/app.js 和 src/auth.js。</small>
-      <button class="primary" type="button" id="qyStartupRetry">重新加载页面</button>
-    </section>`;
-    document.getElementById("qyStartupRetry")?.addEventListener("click", () => location.reload());
-  };
-  window.addEventListener("error", (event) => {
-    if (event.target?.tagName === "SCRIPT" && event.target.type === "module") {
-      showStartupError("页面主程序文件无法加载，可能是部署文件缺失、路径错误或浏览器网络拦截。请检查后重试。");
-    }
-  }, true);
-  window.setTimeout(() => {
-    showStartupError("页面主程序超过 12 秒仍未启动。当前显示的是初始占位内容，并非数据库数据加载结果。");
-  }, 12000);
-})();
-</script>
-<script type="module" src="./src/app.js?v=20261202-perf-062b"></script>
-<script type="module" src="./src/legal-consent.js?v=20261202-perf-062b"></script>
-</body></html>
+  <footer>© 2026 青衣游戏 · QINGYI GAME</footer>
+</main>
+</body>
+</html>

@@ -1,9 +1,7 @@
-name: Supabase encrypted database backup
+name: Supabase final manual database backup
 
 on:
-  schedule:
-    # 04:00 Malaysia/Singapore time (UTC+8)
-    - cron: '0 20 * * *'
+  # Daily schedule disabled during site shutdown. Keep manual trigger for the final backup.
   workflow_dispatch:
 
 permissions:

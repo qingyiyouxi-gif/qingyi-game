@@ -1,0 +1,10 @@
+青衣游戏停运快速步骤
+
+1. Supabase 仍在运行时，先从 GitHub Actions 手动运行最终加密数据库备份，下载并验证备份；age 私钥离线保存。
+2. 单独导出 Supabase Storage 文件（数据库 pg_dump 不包含对象文件）。
+3. 可在 Supabase SQL Editor 执行 supabase/shutdown/stop_scheduled_jobs.sql，停止自动开放公测与过期公告清理。
+4. 将本项目推送至 GitHub，并部署 Cloudflare Pages。新页面不加载任何业务 JS/Supabase 客户端。
+5. 检查首页、旧路由都显示停运公告。
+6. 如需彻底阻断已打开的旧页面和直接 Supabase API 请求，在备份完成后于 Supabase Dashboard 暂停项目。暂停前确认当前套餐的项目保留/恢复政策。
+
+切勿在完成备份前删除 Supabase 项目、数据库或 Storage bucket。

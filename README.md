@@ -19,11 +19,11 @@
 - 前端业务逻辑：`src/app.js`
 - 全站样式：`src/styles.css`
 - 页面入口：`index.html`
-- Supabase 数据入口：`src/app.js` 中的 `qy_get_public_site_content()` 聚合 RPC
+- Supabase 数据入口：`src/app.js` 中的 `qy_get_public_home_content()` 首页摘要 RPC，以及按需游戏详情/公告 RPC
 - Supabase 迁移：`supabase/migrations/`
 - 已停用旧版入口：`legacy/index-legacy.html`（自动跳转新版）
 
-**业务数据唯一来源为 Supabase。** 当前线上入口不再读取 `data.json`，也不在数据库失败时回退到本地业务 JSON。公开内容优先通过 `qy_get_public_site_content()` 一次读取游戏、公告、兑换码、站点设置及商城目录；聚合 RPC 暂不可用时，仅并行回退读取对应 Supabase 表。任何必需数据读取失败时，页面显示数据库连接错误并提供重试，不展示本地旧数据。
+**业务数据唯一来源为 Supabase。** 当前入口不读取本地业务 JSON。首页通过 `qy_get_public_home_content()` 只读取游戏卡片摘要、有限数量的站点公告/新游公告摘要和站点设置；玩家打开单款游戏或公告详情时，再通过独立 RPC 读取完整内容。公告中心按需分页读取历史公告；商城目录在进入商城时只读取卡片字段。首页摘要 RPC 未部署或读取失败时，页面会显示数据库连接错误并提供重试，不会静默回退到旧的整包数据。
 
 `version.txt` 仅用于前端部署版本检查，不包含任何业务数据。数据库迁移按文件名顺序及各阶段 SETUP 文档执行，**不要重复运行已经成功的旧迁移**。
 
@@ -38,6 +38,8 @@
 - `#admin/audit`：管理操作日志
 - `#notifications`：玩家个人通知中心（登录后可查看、筛选、标记已读和删除）
 - `#admin/operators`：管理员专属游戏运营后台账号模板
+- `#admin/sources`：游戏资料来源与核实记录
+- `#admin/seasons`：赛季配置、排行榜重建与赛季结算
 
 所有敏感写入必须经过 Supabase RLS 或受保护的管理员 RPC。浏览器端仅使用 Supabase Publishable Key；**不得将 Service Role Key 或 Secret Key 放入前端**。
 
@@ -256,9 +258,20 @@ python -m http.server 8000
 ## 2026-12-02 Supabase 数据库唯一数据源改造
 
 - 移除 `data.json`、`data/data.json` 及其所有运行时回退逻辑。
-- 首次打开时只读取 Supabase：优先使用迁移 058 的 `qy_get_public_site_content()`，异常时并行读取 Supabase 六张公开表；SDK 回退仍然只访问 Supabase。
-- 游戏、公告、兑换码、站点设置、商城分类和商城商品必须全部读取成功后才进入正常页面，避免部分数据库失败时拼接旧数据。
+- 首次打开时只读取 Supabase：迁移 060 的 `qy_get_public_home_content()` 返回首页摘要；旧 058/059 整包聚合接口不再作为运行时回退。
+- 首页只需读取摘要；游戏详情、公告全文及商城目录分别按需读取。
 - 首次数据库读取失败时显示明确错误与“重新连接数据库”按钮，并按退避间隔自动重试；网络恢复或页面重新可见时也会重试。
-- 保留 `version.json` 仅用于部署版本检查；静态图片、CSS、JavaScript 与图标仍由 Cloudflare Pages 提供。
+- 保留 `version.txt` 仅用于部署版本检查；静态图片、CSS、JavaScript 与图标仍由 Cloudflare Pages 提供。
 - 本次不新增数据库迁移；要求 Supabase 已成功部署 `202612020058_qy_public_site_content_bundle.sql`，且现有表 RLS/公开读取策略完整。
 - 详细说明见 `DATABASE-ONLY-DATA-SOURCE-20261202.md`。
+
+
+## 2026-12-02 长期运营、安全与数据性能（迁移 060）
+
+- 首页改为摘要优先：先读取游戏卡片和公告摘要；打开游戏或公告详情后再请求完整数据。公告归档采用分页读取，历史记录不再受首页摘要数量限制。
+- 玩家可在个人中心管理已订阅游戏；已订阅游戏的新公告继续通过现有通知系统送达。
+- 管理后台新增游戏资料来源台账与复核日期管理，以及赛季配置、排行榜重建和前三名限定徽章结算。隐藏徽章在 RPC 与 RLS 两层过滤；赛季榜不计入商城活动赠送经验。
+- 新增 GitHub Actions 每日 PostgreSQL 加密备份：需要配置 `SUPABASE_DB_URL` 与 `AGE_RECIPIENT` Secrets；Cloudflare R2 可选，用于超过 GitHub Artifact 90 天的独立保留。
+- 数据库迁移：`supabase/migrations/202612020060_qy_operations_seasons_sources_and_summary_data.sql`。先确认 001–059 已成功部署，再备份并执行 060。
+- 备份、解密、Staging 恢复演练及上线验收步骤见 `docs/operations/SECURITY-BACKUP-AND-RESTORE-20261202.md`、`docs/operations/DEPLOY-060-AND-BACKUP-CHECKLIST-20261202.md` 和 `NEXT-PHASE-IMPLEMENTATION-20261202.md`。
+- PostgreSQL dump 不包含 Supabase Storage 对象文件；Storage Bucket 仍需单独制定备份与恢复策略。

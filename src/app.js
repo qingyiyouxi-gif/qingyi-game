@@ -239,7 +239,7 @@ function getLatestGameServerSchedule(game){
   }).slice(0,2).map(item=>item.entry);
 }
 function compareGameRows(a,b){
-  const aOrder=Number(a?.sort_order),bOrder=Number(b?.sort_order);
+  const aOrder=Number(a?.sortOrder??a?.sort_order),bOrder=Number(b?.sortOrder??b?.sort_order);
   const orderDiff=(Number.isFinite(aOrder)?aOrder:0)-(Number.isFinite(bOrder)?bOrder:0);
   if(orderDiff)return orderDiff;
   const aId=String(a?.id||""),bId=String(b?.id||"");
@@ -266,6 +266,8 @@ function compareRedeemCodePublishOrder(a,b){
 }
 let lastRemoteResourceStatus={games:false,announcements:false,redeemCodes:false,settings:false,shopCategories:false,shopProducts:false};
 let lastRemoteContentMetrics=null;
+const publicGameDetailCache=new Map();
+const PUBLIC_GAME_DETAIL_CACHE_TTL_MS=60_000;
 const PUBLIC_CONTENT_REQUEST_TIMEOUT_MS=8000;
 
 async function fetchPublicContentTable(table,params){
@@ -298,159 +300,106 @@ async function fetchPublicContentTable(table,params){
   }
 }
 
-function isPublicBundleFunctionMissing(error){
-  const code=String(error?.code||"");
-  const message=String(error?.message||error||"");
-  return code==="PGRST202"||code==="42883"||
-    (Number(error?.status)===404&&/qy_get_public_site_content|function.+not exist|could not find the function/i.test(message));
+function normalizePublicAnnouncementRow(row){
+  return {
+    ...(row&&typeof row==="object"?row:{}),
+    sourceKey:row?.sourceKey||row?.source_key||"",scope:row?.scope||"site",gameId:row?.gameId||row?.game_id||null,
+    category:row?.category||"公告",title:row?.title||"",date:row?.date||"",publishTime:row?.publishTime||row?.publish_time||"",
+    content:row?.content||"",pinned:!!row?.pinned,
+    bannerImages:Array.isArray(row?.bannerImages)?row.bannerImages:(Array.isArray(row?.banner_images)?row.banner_images:[]),
+    createdAt:row?.createdAt||row?.created_at||"",
+    relatedGameIds:Array.isArray(row?.relatedGameIds)?row.relatedGameIds:(Array.isArray(row?.related_game_ids)?row.related_game_ids:[]),
+    redeemCodes:Array.isArray(row?.redeemCodes)?row.redeemCodes:(Array.isArray(row?.redeem_codes)?row.redeem_codes:[])
+  };
 }
-
+let publicSiteAnnouncementsHasMore=null;
+let publicGameLaunchAnnouncementsLoadedCount=0;
+let publicGameLaunchAnnouncementsHasMore=null;
 async function loadContentFromSupabase(){
   const startedAt=performance.now();
-  const fields={
-    games:"id,name,status,status_label,is_best,sort_order,content_data,created_at,published_at",
-    announcements:"source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,content_data,created_at",
-    redeemCodes:"id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,content_data",
-    shopCategories:"id,name,slug,description,icon,sort_order",
-    shopProducts:"id,category_id,sku,name,subtitle,short_description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,is_featured,sort_order,created_at"
-  };
-  const specs=[
-    {key:"games",table:"qy_games",params:{select:fields.games,is_published:"eq.true",order:"sort_order.asc,id.asc"}},
-    {key:"announcements",table:"qy_announcements",params:{select:fields.announcements,is_published:"eq.true",order:"sort_order.asc"}},
-    {key:"redeemCodes",table:"qy_redeem_codes",params:{select:fields.redeemCodes,is_published:"eq.true",order:"published_at.asc,id.asc"}},
-    {key:"settings",table:"qy_site_settings",params:{select:"value",setting_key:"eq.main",limit:"1"}},
-    {key:"shopCategories",table:"qy_shop_categories",params:{select:fields.shopCategories,is_active:"eq.true",order:"sort_order.asc,id.asc"}},
-    {key:"shopProducts",table:"qy_shop_products",params:{select:fields.shopProducts,is_published:"eq.true",is_archived:"eq.false",order:"is_featured.desc,sort_order.asc,created_at.desc"}}
-  ];
-
-  // 首选单次数据库聚合 RPC；如果迁移尚未部署/接口暂不可用，则只从 Supabase 表并行读取。
-  // 两条路径都只读取数据库，不存在 JSON、本地静态数据或本地内容回退。
-  let settled=null;
-  let aggregatePayloadBytes=null;
-  let requestMode="parallel-rest-fallback";
-  try{
-    const bundleResult=await fetchPublicContentTable("rpc/qy_get_public_site_content",{});
-    const bundle=bundleResult.data;
-    if(!bundle||typeof bundle!=="object"||
-      !Array.isArray(bundle.games)||!Array.isArray(bundle.announcements)||
-      !Array.isArray(bundle.redeemCodes)||!Array.isArray(bundle.shopCategories)||
-      !Array.isArray(bundle.shopProducts)||
-      !bundle.settings||typeof bundle.settings!=="object"||Array.isArray(bundle.settings)){
-      throw new Error("Supabase 公开内容聚合接口的数据结构不完整");
-    }
-    aggregatePayloadBytes=bundleResult.payloadBytes;
-    requestMode="rpc-bundle";
-    settled=[
-      {status:"fulfilled",value:{data:bundle.games,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
-      {status:"fulfilled",value:{data:bundle.announcements,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
-      {status:"fulfilled",value:{data:bundle.redeemCodes,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
-      {status:"fulfilled",value:{data:[{value:bundle.settings}],elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
-      {status:"fulfilled",value:{data:bundle.shopCategories,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
-      {status:"fulfilled",value:{data:bundle.shopProducts,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}}
-    ];
-  }catch(error){
-    if(!isPublicBundleFunctionMissing(error)){
-      lastRemoteContentMetrics={
-        elapsedMs:Math.round(performance.now()-startedAt),totalPayloadBytes:0,
-        requestMode:"rpc-error",resources:{},resourceStatus:{...lastRemoteResourceStatus},
-        complete:false,targetMs:1000,withinOneSecond:false,
-        errors:[error?.message||String(error)],measuredAt:new Date().toISOString()
-      };
-      const wrapped=new Error(`Supabase 公开数据聚合读取失败，未启动额外备用查询：${error?.message||String(error)}`);
-      wrapped.cause=error;
-      throw wrapped;
-    }
-    console.warn("Supabase 聚合函数尚未部署，改用六张公开表并行读取：",error?.message||error);
+  const bundleResult=await fetchPublicContentTable("rpc/qy_get_public_home_content",{});
+  const bundle=bundleResult.data;
+  if(!bundle||typeof bundle!=="object"||!Array.isArray(bundle.games)||!Array.isArray(bundle.announcements)||!Array.isArray(bundle.gameAnnouncements)||!bundle.settings||typeof bundle.settings!=="object"){
+    throw new Error("Supabase 首页摘要接口返回的数据结构不完整；请确认已执行迁移 060。");
   }
-
-  if(!settled){
-    const directSettled=await Promise.allSettled(specs.map(spec=>fetchPublicContentTable(spec.table,spec.params)));
-    settled=directSettled.map(item=>item.status==="fulfilled"
-      ?{status:"fulfilled",value:{data:item.value.data,elapsedMs:item.value.elapsedMs,payloadBytes:item.value.payloadBytes,transport:"rest"}}
-      :{status:"rejected",reason:item.reason});
-  }
-
-  const results={};
-  const resourceMetrics={};
-  const failures=[];
-  specs.forEach((spec,index)=>{
-    const item=settled[index];
-    if(item.status==="fulfilled"){
-      const raw=item.value.data;
-      const normalized=spec.key==="settings"
-        ?(Array.isArray(raw)?raw[0]?.value??null:raw?.value??raw??null)
-        :raw;
-      results[spec.key]={ok:true,data:normalized};
-      resourceMetrics[spec.key]={ms:item.value.elapsedMs,bytes:item.value.payloadBytes,via:item.value.transport};
-    }else{
-      results[spec.key]={ok:false,error:item.reason};
-      resourceMetrics[spec.key]={error:item.reason?.message||String(item.reason)};
-      failures.push(`${spec.key}: ${item.reason?.message||String(item.reason)}`);
-    }
+  const gameAnnouncementsById=new Map();
+  bundle.gameAnnouncements.map(normalizePublicAnnouncementRow).forEach(item=>{
+    const key=String(item.gameId||"");
+    if(!key)return;
+    if(!gameAnnouncementsById.has(key))gameAnnouncementsById.set(key,[]);
+    gameAnnouncementsById.get(key).push(item);
   });
-
-  const valid={
-    games:results.games?.ok&&Array.isArray(results.games.data),
-    announcements:results.announcements?.ok&&Array.isArray(results.announcements.data),
-    redeemCodes:results.redeemCodes?.ok&&Array.isArray(results.redeemCodes.data),
-    settings:results.settings?.ok&&!!results.settings.data&&typeof results.settings.data==="object"&&!Array.isArray(results.settings.data),
-    shopCategories:results.shopCategories?.ok&&Array.isArray(results.shopCategories.data),
-    shopProducts:results.shopProducts?.ok&&Array.isArray(results.shopProducts.data)
-  };
-  Object.entries(valid).forEach(([key,ok])=>{if(!ok&&!failures.some(item=>item.startsWith(`${key}:`)))failures.push(`${key}: Supabase 未返回有效数据`);});
-  lastRemoteResourceStatus={...valid};
+  const games=sortGameRows(bundle.games.map(row=>({
+    id:String(row.id),name:row.name||"未命名游戏",status:row.status||"",statusLabel:row.statusLabel||row.status_label||"",
+    isBest:!!(row.isBest??row.is_best),sortOrder:Number(row.sortOrder??row.sort_order)||0,sort_order:Number(row.sortOrder??row.sort_order)||0,
+    createdAt:row.createdAt||row.created_at||"",publishedAt:row.publishedAt||row.published_at||"",
+    updatedAt:row.updatedAt||row.updated_at||"",avatar:row.avatar||"",type:row.type||"",
+    score:row.score??null,description:row.description||"",region:row.region||"",
+    platforms:Array.isArray(row.platforms)?row.platforms:[],language:row.language||"",tags:Array.isArray(row.tags)?row.tags:[],
+    announcements:gameAnnouncementsById.get(String(row.id))||[]
+  })));
+  const announcements=bundle.announcements.map(normalizePublicAnnouncementRow);
+  publicSiteAnnouncementsHasMore=announcements.length>=30;
+  publicGameLaunchAnnouncementsLoadedCount=Array.isArray(bundle.gameAnnouncements)?bundle.gameAnnouncements.length:0;
+  publicGameLaunchAnnouncementsHasMore=publicGameLaunchAnnouncementsLoadedCount>=30;
+  const remoteData={...(bundle.settings||{}),games,announcements,shopCatalog:null};
   const elapsedMs=Math.round(performance.now()-startedAt);
-  const totalPayloadBytes=aggregatePayloadBytes??Object.values(resourceMetrics).reduce((sum,item)=>sum+(Number(item?.bytes)||0),0);
+  const totalPayloadBytes=Number(bundleResult?.payloadBytes)||new Blob([JSON.stringify(bundle)]).size;
+  const resourceStatus={games:true,announcements:true,settings:true,redeemCodes:null,shopCategories:null,shopProducts:null};
+  lastRemoteResourceStatus={...resourceStatus};
   lastRemoteContentMetrics={
-    elapsedMs,totalPayloadBytes,requestMode,resources:resourceMetrics,
-    resourceStatus:{...lastRemoteResourceStatus},complete:failures.length===0,
-    targetMs:1000,withinOneSecond:failures.length===0&&elapsedMs<=1000,
-    errors:failures,measuredAt:new Date().toISOString()
+    elapsedMs,totalPayloadBytes,requestMode,resources:{homeSummary:{ms:bundleResult?.elapsedMs||elapsedMs,bytes:totalPayloadBytes,via:requestMode}},
+    resourceStatus,complete:true,targetMs:1000,withinOneSecond:elapsedMs<=1000,
+    errors:[],measuredAt:new Date().toISOString()
   };
-
-  if(failures.length){
-    throw new Error(`无法从 Supabase 读取完整网站数据。${failures.join("；")}`);
-  }
-
-  const gameRows=results.games.data;
-  const announcementRows=results.announcements.data;
-  const codeRows=results.redeemCodes.data;
-  const announcementsByGame=new Map();
-  const siteAnnouncements=[];
-  announcementRows.forEach(row=>{
-    const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
-    const item={...original,sourceKey:row.source_key,scope:row.scope,gameId:row.game_id||null,category:row.category,title:row.title,date:row.date,publishTime:row.publish_time,createdAt:row.created_at||original.createdAt||"",content:row.content,pinned:!!row.pinned,bannerImages:Array.isArray(row.banner_images)?row.banner_images:[]};
-    if(row.scope==="site")siteAnnouncements.push(item);
-    else if(row.game_id){
-      if(!announcementsByGame.has(row.game_id))announcementsByGame.set(row.game_id,[]);
-      announcementsByGame.get(row.game_id).push({order:Number(row.sort_order)||0,item});
-    }
-  });
-
-  const codesByGame=new Map();
-  codeRows.forEach(row=>{
-    if(!codesByGame.has(row.game_id))codesByGame.set(row.game_id,[]);
-    const original=row.content_data&&typeof row.content_data==="object"?row.content_data:{};
-    codesByGame.get(row.game_id).push({item:{...original,id:row.id,publishedAt:row.published_at||"",createdAt:row.created_at||"",sortOrder:Number(row.sort_order)||0,code:row.code,reward:row.reward,expiresAt:row.expires_at,source:row.source}});
-  });
-
-  const games=sortGameRows(gameRows.map(row=>{
-    const source=row.content_data&&typeof row.content_data==="object"?{...row.content_data}:{...row};
-    // 游戏运营后台 URL 与账号密码只存放在管理员专用模板，不进入公开游戏资料。
-    delete source.adminUrl;
-    const mappedAnnouncements=announcementsByGame.get(row.id)||[];
-    const mappedCodes=codesByGame.get(row.id)||[];
-    return {...source,id:row.id,name:row.name||source.name,status:row.status||source.status,statusLabel:row.status_label||source.statusLabel,isBest:row.is_best===undefined?!!source.isBest:!!row.is_best,createdAt:row.created_at||source.createdAt||"",publishedAt:row.published_at||source.publishedAt||"",
-      announcements:mappedAnnouncements.sort((a,b)=>a.order-b.order).map(x=>x.item),
-      redeemCodes:mappedCodes.map(x=>x.item).sort(compareRedeemCodePublishOrder)};
-  }));
-
-  const shopCatalog={categories:results.shopCategories.data,products:results.shopProducts.data};
-  const remoteData={...results.settings.data,games,announcements:siteAnnouncements,shopCatalog};
   contentDataSource="supabase";
-  console.info(`[青衣性能] Supabase 数据 ${elapsedMs} ms（目标 ≤1000 ms，响应约 ${(totalPayloadBytes/1024).toFixed(1)} KB；${requestMode}）`,resourceMetrics);
-  if(elapsedMs>1000)console.info("[青衣性能] 远端读取超过 1 秒；请结合各表耗时和浏览器 Network 检查 RTT、数据库处理与响应体传输。");
+  console.info(`[青衣性能] Supabase 首页摘要 ${elapsedMs} ms（目标 ≤1000 ms，约 ${(totalPayloadBytes/1024).toFixed(1)} KB；${requestMode}）`);
+  if(elapsedMs>1000)console.info("[青衣性能] 首页摘要超过 1 秒；请检查 Network RTT、数据库执行时间及响应体大小。");
   return remoteData;
+}
+
+async function loadPublicGameDetail(gameId,{force=false}={}){
+  const id=String(gameId||"").trim();
+  if(!id)throw new Error("游戏编号不能为空");
+  const now=Date.now(),cached=publicGameDetailCache.get(id);
+  if(!force&&cached?.data&&now-cached.loadedAt<PUBLIC_GAME_DETAIL_CACHE_TTL_MS)return cached.data;
+  if(!force&&cached?.promise)return cached.promise;
+  const entry=cached||{data:null,loadedAt:0,promise:null};
+  const request=(async()=>{
+    const result=await fetchPublicContentTable("rpc/qy_get_public_game_detail",{p_game_id:id});
+    const payload=result.data;
+    if(!payload?.game||payload.game.id!==id)throw new Error("该游戏暂不可用，可能已下架或不存在。");
+    const content=payload.game.content&&typeof payload.game.content==="object"?payload.game.content:{};
+    const announcements=(Array.isArray(payload.announcements)?payload.announcements:[]).map(row=>({
+      ...(row.contentData&&typeof row.contentData==="object"?row.contentData:{}),
+      sourceKey:row.sourceKey,scope:row.scope,gameId:row.gameId,category:row.category,title:row.title,
+      date:row.date,publishTime:row.publishTime,content:row.content,pinned:!!row.pinned,
+      bannerImages:Array.isArray(row.bannerImages)?row.bannerImages:[],createdAt:row.createdAt||""
+    }));
+    const redeemCodes=(Array.isArray(payload.redeemCodes)?payload.redeemCodes:[]).map(row=>({
+      ...(row.contentData&&typeof row.contentData==="object"?row.contentData:{}),id:row.id,code:row.code,reward:row.reward,
+      expiresAt:row.expiresAt,source:row.source,sortOrder:Number(row.sortOrder)||0,
+      publishedAt:row.publishedAt||"",createdAt:row.createdAt||""
+    }));
+    const game={...content,id:payload.game.id,name:payload.game.name,status:payload.game.status,
+      statusLabel:payload.game.statusLabel||payload.game.status,isBest:!!payload.game.isBest,
+      sortOrder:Number(payload.game.sortOrder)||0,createdAt:payload.game.createdAt||"",publishedAt:payload.game.publishedAt||"",
+      announcements,redeemCodes};
+    delete game.adminUrl;
+    entry.data=game;entry.loadedAt=Date.now();
+    return game;
+  })();
+  entry.promise=request;publicGameDetailCache.set(id,entry);
+  try{return await request;}catch(error){if(publicGameDetailCache.get(id)===entry)publicGameDetailCache.delete(id);throw error;}
+  finally{if(entry.promise===request)entry.promise=null;}
+}
+
+async function hydrateGameSummary(gameId){
+  const id=String(gameId||"");
+  const full=await loadPublicGameDetail(id);
+  const index=(data.games||[]).findIndex(game=>String(game.id)===id);
+  if(index>=0)data.games[index]={...data.games[index],...full};
+  return index>=0?data.games[index]:full;
 }
 function contentImageUrl(value){
   if(typeof value!=="string"||!value.trim())return "";
@@ -535,7 +484,7 @@ function siteAnnouncementItems(){
     .filter(({item})=>isNewGameAnnouncement(item))
     .map(({game,item,index})=>({
       item,index,gameId:game.id,category:"新游上架",source:"game-launch",
-      href:`#new-game-announcement/${encodeURIComponent(game.id)}/${index}`
+      href:`#new-game-announcement/${encodeURIComponent(game.id)}/${encodeURIComponent(`key:${item.sourceKey||item.source_key||index}`)}`
     }));
   return [...siteItems,...newGames].sort((a,b)=>
     Number(Boolean(b.item.pinned))-Number(Boolean(a.item.pinned))||
@@ -794,8 +743,11 @@ function splitGamePackages(game){
 function rememberGameSubpageOrigin(gameId){
   gameSubpageReturnContext={gameId,scrollY:Math.max(0,window.scrollY||0)};
 }
-function gameContentDetail(gameId,token){
-  const game=(data.games||[]).find(item=>item.id===gameId);
+async function gameContentDetail(gameId,token){
+  const expectedHash=`#game-content/${encodeURIComponent(gameId)}/${token}`;
+  let game=(data.games||[]).find(item=>item.id===gameId);
+  try{game=await hydrateGameSummary(gameId);}catch(error){if(location.hash!==expectedHash)return;app.innerHTML=`<section class="game-detail-page"><div class="game-detail-empty">无法读取完整游戏资料：${safe(error.message||"请稍后重试")}<p><a href="#game/${encodeURIComponent(gameId)}">返回游戏详情</a></p></div></section>`;return;}
+  if(location.hash!==expectedHash)return;
   if(!game){location.hash="games";return;}
   const pkg=game.rechargePackages||{};
   const sections=Array.isArray(pkg.sections)?pkg.sections:[];
@@ -908,8 +860,22 @@ function returnFromGameDetail(){
     const y=pendingGameScrollRestore;pendingGameScrollRestore=null;window.scrollTo({top:y,behavior:"auto"});
   }else location.hash=target.startsWith("#")?target.slice(1):target;
 }
-function detail(id){
-  const g=data.games.find(x=>x.id===id);if(!g){route();return}
+async function detail(id){
+  const summary=(data.games||[]).find(x=>String(x.id)===String(id));
+  if(!summary){route();return;}
+  const routeHash=`#game/${encodeURIComponent(id)}`;
+  app.innerHTML=`<section class="game-detail-page"><div class="game-detail-empty"><span class="profile-loading">正在从 Supabase 读取游戏完整资料…</span></div></section>`;
+  try{
+    const g=await hydrateGameSummary(id);
+    if(location.hash!==routeHash)return;
+    renderGameDetail(g);
+  }catch(error){
+    if(location.hash!==routeHash)return;
+    app.innerHTML=`<section class="game-detail-page"><div class="game-detail-empty"><strong>游戏资料暂时无法读取</strong><p>${safe(error.message||"请检查网络后重试")}</p><button class="primary" type="button" id="gameDetailRetry">重新读取</button><a class="more" href="#games">返回游戏大厅</a></div></section>`;
+    $("#gameDetailRetry")?.addEventListener("click",()=>{publicGameDetailCache.delete(String(id));detail(id);});
+  }
+}
+function renderGameDetail(g){
   currentGame=g;
   const codes=Array.isArray(g.redeemCodes)?g.redeemCodes:[];
   const servers=getLatestGameServerSchedule(g);
@@ -1032,6 +998,7 @@ function detail(id){
   startGameServerCountdown();
   bindGameDetailAdminTools(g.id);
 }
+
 function bindGameAnnouncementFilters(){
   const filters=$("#gameAnnouncementFilters");
   if(!filters)return;
@@ -1419,7 +1386,7 @@ function announcementRelatedGames(a){
   const codes=Array.isArray(a.redeemCodes)?a.redeemCodes:[];
   return (data.games||[]).filter(g=>(codes.length&&(g.redeemCodes||[]).some(c=>codes.includes(c.code)))||(a.title||"").includes(g.name));
 }
-function announcementsPage(){
+function announcementsPage(selectedCategory="全部"){
   const items=siteAnnouncementItems();
   const categories=["全部","新游上架","青衣游戏网站公告"];
   const counts=Object.fromEntries(categories.map(category=>[category,category==="全部"?items.length:items.filter(x=>x.category===category).length]));
@@ -1430,7 +1397,7 @@ function announcementsPage(){
       <p>新游上架与青衣游戏网站公告，一站查看最新平台资讯。</p>
     </header>
     <div class="announcement-filters" role="group" aria-label="公告分类">
-      ${categories.map((category,index)=>`<button type="button" class="announcement-filter ${index===0?"is-active":""}" data-announcement-filter="${safe(category)}" aria-pressed="${index===0}">${safe(category)} <span>${counts[category]}</span></button>`).join("")}
+      ${categories.map((category,index)=>`<button type="button" class="announcement-filter ${category===selectedCategory?"is-active":""}" data-announcement-filter="${safe(category)}" aria-pressed="${category===selectedCategory}">${safe(category)} <span>${counts[category]}</span></button>`).join("")}
     </div>
     <div class="announcement-list" id="announcementList">
       ${items.map(({item,category,href})=>`<article class="announcement-card ${item.pinned?"is-pinned":""}" data-announcement-card data-category="${safe(category)}">
@@ -1439,12 +1406,15 @@ function announcementsPage(){
         <a class="announcement-read" href="${safe(href)}">阅读全文 <span aria-hidden="true">→</span></a>
       </article>`).join("")||'<div class="announcement-empty"><strong>暂时没有公告</strong><p>新游上架及青衣游戏网站公告会在这里发布。</p></div>'}
     </div>
+    <div class="announcement-load-more-wrap" id="announcementLoadMoreWrap" ${publicSiteAnnouncementsHasMore===false&&publicGameLaunchAnnouncementsHasMore===false?"hidden":""}>
+      <button type="button" class="ghost" id="announcementLoadMore">加载更多公告</button>
+      <small id="announcementLoadMoreStatus" role="status"></small>
+    </div>
   </section>`;
   const filterButtons=[...app.querySelectorAll("[data-announcement-filter]")];
   const cards=[...app.querySelectorAll("[data-announcement-card]")];
-  filterButtons.forEach(button=>button.addEventListener("click",()=>{
-    const selected=button.dataset.announcementFilter;
-    filterButtons.forEach(item=>{const active=item===button;item.classList.toggle("is-active",active);item.setAttribute("aria-pressed",String(active));});
+  const applyFilter=selected=>{
+    filterButtons.forEach(item=>{const active=item.dataset.announcementFilter===selected;item.classList.toggle("is-active",active);item.setAttribute("aria-pressed",String(active));});
     let visible=0;
     cards.forEach(card=>{const show=selected==="全部"||card.dataset.category===selected;card.hidden=!show;if(show)visible++;});
     let empty=$("#announcementFilterEmpty");
@@ -1452,12 +1422,66 @@ function announcementsPage(){
       if(!empty){empty=document.createElement("div");empty.id="announcementFilterEmpty";empty.className="announcement-empty";$("#announcementList")?.append(empty);}
       empty.innerHTML=`<strong>该分类暂时没有公告</strong><p>有新的${safe(selected)}时，会在这里显示。</p>`;
     }else empty?.remove();
-  }));
+  };
+  filterButtons.forEach(button=>button.addEventListener("click",()=>applyFilter(button.dataset.announcementFilter)));
+  applyFilter(selectedCategory);
+  $("#announcementLoadMore")?.addEventListener("click",async event=>{
+    const button=event.currentTarget,status=$("#announcementLoadMoreStatus"),wrap=$("#announcementLoadMoreWrap");
+    if(button.disabled)return;
+    const siteOffset=(data.announcements||[]).length;
+    const gameOffset=publicGameLaunchAnnouncementsLoadedCount;
+    button.disabled=true;button.textContent="正在加载…";if(status)status.textContent="";
+    try{
+      const [siteResult,gameResult]=await Promise.all([
+        publicSiteAnnouncementsHasMore===false?Promise.resolve({data:[]}):fetchPublicContentTable("rpc/qy_get_public_site_announcements",{p_limit:30,p_offset:siteOffset}),
+        publicGameLaunchAnnouncementsHasMore===false?Promise.resolve({data:[]}):fetchPublicContentTable("rpc/qy_get_public_game_launch_announcements",{p_limit:30,p_offset:gameOffset})
+      ]);
+      const nextSiteRows=Array.isArray(siteResult.data)?siteResult.data.map(normalizePublicAnnouncementRow):[];
+      const knownSite=new Set((data.announcements||[]).map(item=>String(item.sourceKey||item.source_key||"")));
+      data.announcements=[...(data.announcements||[]),...nextSiteRows.filter(item=>!item.sourceKey||!knownSite.has(String(item.sourceKey)))];
+      publicSiteAnnouncementsHasMore=nextSiteRows.length>=30;
+
+      const nextGameRows=Array.isArray(gameResult.data)?gameResult.data.map(normalizePublicAnnouncementRow):[];
+      publicGameLaunchAnnouncementsLoadedCount+=nextGameRows.length;
+      publicGameLaunchAnnouncementsHasMore=nextGameRows.length>=30;
+      const gamesById=new Map((data.games||[]).map(game=>[String(game.id),game]));
+      nextGameRows.forEach(item=>{
+        const game=gamesById.get(String(item.gameId||""));if(!game)return;
+        if(!Array.isArray(game.announcements))game.announcements=[];
+        const sourceKey=String(item.sourceKey||"");
+        if(sourceKey&&game.announcements.some(existing=>String(existing.sourceKey||existing.source_key||"")===sourceKey))return;
+        game.announcements.push(item);
+      });
+      if(location.hash==="#announcements")announcementsPage(selectedCategory);
+      if(publicSiteAnnouncementsHasMore===false&&publicGameLaunchAnnouncementsHasMore===false&&status?.isConnected)status.textContent="已显示全部公告。";
+    }catch(error){
+      if(button.isConnected){button.disabled=false;button.textContent="重试加载";if(status)status.textContent=error.message||"公告加载失败";}
+    }
+  });
 }
-function announcementDetail(index){
-  const a=(data.announcements||[])[Number(index)];
-  if(!a){announcementsPage();return}
-  const related=announcementRelatedGames(a);
+async function announcementDetail(index){
+  const summary=(data.announcements||[])[Number(index)];
+  if(!summary){announcementsPage();return}
+  app.innerHTML='<section class="announcement-detail-page"><div class="profile-loading">正在读取公告全文…</div></section>';
+  let a=summary;
+  try{
+    if(summary.sourceKey){
+      const result=await fetchPublicContentTable("rpc/qy_get_public_site_announcement",{p_source_key:summary.sourceKey});
+      if(!result.data)throw new Error("数据库没有返回这条公告的完整内容");
+      a={...summary,...result.data};
+    }else if(String(summary.content||"").length>=350){
+      throw new Error("公告缺少数据库来源编号，暂时无法安全读取全文");
+    }
+  }catch(error){
+    if(location.hash!==`#announcements/${index}`)return;
+    app.innerHTML=`<section class="announcement-detail-page"><div class="game-detail-empty"><strong>公告全文暂时无法读取</strong><p>${safe(error.message||"请检查网络后重试")}</p><button class="primary" type="button" id="announcementDetailRetry">重新读取</button><a class="more" href="#announcements">返回公告列表</a></div></section>`;
+    $("#announcementDetailRetry")?.addEventListener("click",()=>announcementDetail(index));
+    return;
+  }
+  if(location.hash!==`#announcements/${index}`)return;
+  const relatedSummaries=announcementRelatedGames(a);
+  const related=await Promise.all(relatedSummaries.map(game=>hydrateGameSummary(game.id).catch(()=>game)));
+  if(location.hash!==`#announcements/${index}`)return;
   const codeItems=related.flatMap(g=>(g.redeemCodes||[]).filter(c=>(a.redeemCodes||[]).includes(c.code)).map(c=>({game:g,code:c})));
   app.innerHTML=`<section class="announcement-detail-page">
     <nav class="announcement-breadcrumb" aria-label="面包屑"><a href="#home">首页</a><span>/</span><a href="#announcements">游戏公告</a><span>/</span><span>${safe(a.title||"公告详情")}</span></nav>
@@ -1473,9 +1497,13 @@ function announcementDetail(index){
     </article>
   </section>`;
 }
-function newGameAnnouncementDetail(gameId,index){
-  const game=(data.games||[]).find(item=>item.id===gameId);
-  const announcement=game?.announcements?.[Number(index)];
+async function newGameAnnouncementDetail(gameId,identifier){
+  let game;
+  const expectedHash=`#new-game-announcement/${encodeURIComponent(gameId)}/${identifier}`;
+  try{game=await hydrateGameSummary(gameId);}catch(error){if(location.hash!==expectedHash)return;app.innerHTML=`<section class="announcement-detail-page"><div class="profile-loading">无法读取游戏公告：${safe(error.message||"请稍后重试")}</div></section>`;return;}
+  if(location.hash!==expectedHash)return;
+  const key=String(identifier||"").startsWith("key:")?decodeURIComponent(String(identifier).slice(4)):null;
+  const announcement=key?(game?.announcements||[]).find(item=>String(item.sourceKey||item.source_key||"")===key):(game?.announcements||[])[Number(identifier)];
   if(!game||!announcement||!isNewGameAnnouncement(announcement)){announcementsPage();return;}
   const validImages=Array.isArray(announcement.bannerImages)?announcement.bannerImages.map(contentImageUrl).filter(Boolean):[];
   app.innerHTML=`<section class="announcement-detail-page">
@@ -1491,8 +1519,11 @@ function newGameAnnouncementDetail(gameId,index){
     </article>
   </section>`;
 }
-function gameAnnouncementDetail(gameId,index){
-  const game=(data.games||[]).find(item=>item.id===gameId);
+async function gameAnnouncementDetail(gameId,index){
+  let game;
+  const expectedHash=`#game-announcement/${encodeURIComponent(gameId)}/${index}`;
+  try{game=await hydrateGameSummary(gameId);}catch(error){if(location.hash!==expectedHash)return;app.innerHTML=`<section class="announcement-detail-page"><div class="profile-loading">无法读取游戏公告：${safe(error.message||"请稍后重试")}</div></section>`;return;}
+  if(location.hash!==expectedHash)return;
   const announcement=game?.announcements?.[Number(index)];
   if(!game||!announcement){if(game)location.hash=`game/${encodeURIComponent(game.id)}`;else announcementsPage();return;}
   const validImages=Array.isArray(announcement.bannerImages)?announcement.bannerImages.map(contentImageUrl).filter(Boolean):[];
@@ -1526,6 +1557,7 @@ function profileAvatarHtml(url,name="青衣玩家",className="profile-avatar"){
 }
 function profilePage(section=null,subsection=null){
   if(section==="edit")return profileEditPage();
+  if(section==="subscriptions")return profileGameSubscriptionsPage();
   if(section==="content")return profileContentPage(subsection||"posts");
   if(section==="ledger")return profileLedgerPage(subsection||"points");
   return profileDashboardPage();
@@ -1650,6 +1682,8 @@ async function profileDashboardPage(){
           <div class="profile-dashboard-actions">
             <a href="#checkin"><span>日</span><strong>每日签到</strong><small>领取每日奖励</small></a>
             <a href="#achievements"><span>🏅</span><strong>我的成就</strong><small>称号与徽章</small></a>
+            <a href="#profile/subscriptions"><span>🔔</span><strong>游戏订阅</strong><small>管理关注的游戏通知</small></a>
+            <a href="#seasons"><span>🏆</span><strong>赛季排行</strong><small>查看赛季经验与排名</small></a>
             <a href="#messages"><span>✉</span><strong>我的聊天</strong><small>一对一私信与群聊统一列表</small></a>
             <a href="#shop/orders"><span>▣</span><strong>商城订单</strong><small>查看兑换记录</small></a>
             <a href="#profile/ledger/points"><span>◈</span><strong>积分记录</strong><small>查看积分变动</small></a>
@@ -2326,27 +2360,89 @@ async function dmGroupDetailsPage(groupId){
 
 function dmDate(value){return value?new Date(value).toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}):""}
 
+async function profileGameSubscriptionsPage(){
+  if(!activeSession?.user?.id){
+    app.innerHTML=`<section class="profile-page profile-subpage"><a class="profile-subpage-back" href="#profile">← 返回个人中心</a><div class="panel empty"><h2>登录后管理游戏订阅</h2><p>订阅游戏公告后，游戏发布重要更新时会通知你。</p><button class="primary" id="subscriptionLogin">登录 / 注册</button></div></section>`;
+    $("#subscriptionLogin")?.addEventListener("click",openAuth);return;
+  }
+  app.innerHTML=`<section class="profile-page profile-subpage"><a class="profile-subpage-back" href="#profile">← 返回个人中心</a><header class="profile-subpage-heading"><span class="profile-kicker">GAME NOTIFICATION SUBSCRIPTIONS</span><h1>我的游戏订阅</h1><p>管理你关注的游戏公告。取消订阅不会删除已经收到的历史通知。</p></header><div class="game-subscriptions-panel panel"><div class="profile-loading">正在读取订阅列表…</div></div></section>`;
+  const host=$(".game-subscriptions-panel"),userId=activeSession.user.id;
+  try{
+    const {data:rows,error}=await supabase.rpc("qy_game_notification_subscriptions_list");
+    if(error)throw error;
+    if(!host?.isConnected||activeSession?.user?.id!==userId)return;
+    const list=Array.isArray(rows)?rows:[];
+    if(!list.length){host.innerHTML=`<div class="game-subscriptions-empty"><span>🔔</span><strong>你还没有订阅任何游戏</strong><p>打开游戏详情页，点击「订阅游戏通知」，即可接收该游戏的新公告提醒。</p><a class="primary" href="#games">浏览游戏大厅</a></div>`;return;}
+    host.innerHTML=`<div class="game-subscriptions-summary"><strong>${list.length} 款已订阅游戏</strong><small>有新公告时会进入「我的通知」</small></div><div class="game-subscriptions-list">${list.map(row=>`<article class="game-subscription-row" data-subscription-game="${safe(row.game_id)}"><div class="game-subscription-avatar">${row.avatar?`<img src="${safe(contentImageUrl(row.avatar))}" alt="" loading="lazy">`:'<span>青</span>'}</div><div class="game-subscription-copy"><strong>${safe(row.game_name||row.game_id)}</strong><small>订阅于 ${safe(profileFormatDate(row.subscribed_at,true))}</small><a href="#game/${encodeURIComponent(row.game_id)}">查看游戏详情 →</a></div><button class="ghost game-subscription-remove" type="button" data-unsubscribe-game="${safe(row.game_id)}">取消订阅</button></article>`).join("")}</div>`;
+    host.querySelectorAll("[data-unsubscribe-game]").forEach(button=>button.addEventListener("click",async()=>{
+      const gameId=button.dataset.unsubscribeGame;
+      if(!confirm("确定取消这款游戏的公告订阅吗？"))return;
+      button.disabled=true;button.textContent="处理中…";
+      try{
+        const {data:result,error:saveError}=await supabase.rpc("qy_game_notification_set_subscription",{p_game_id:gameId,p_subscribed:false});
+        if(saveError)throw saveError;
+        if(result!==false)throw new Error("数据库未确认取消订阅，请刷新列表核实。");
+        host.querySelector(`[data-subscription-game="${CSS.escape(gameId)}"]`)?.remove();
+        const left=host.querySelectorAll("[data-subscription-game]").length;
+        const count=host.querySelector(".game-subscriptions-summary strong");if(count)count.textContent=`${left} 款已订阅游戏`;
+        if(!left)host.innerHTML=`<div class="game-subscriptions-empty"><span>🔔</span><strong>你还没有订阅任何游戏</strong><p>可以回到游戏大厅选择感兴趣的游戏。</p><a class="primary" href="#games">浏览游戏大厅</a></div>`;
+        toast("已取消游戏订阅。");
+      }catch(error){toast(error.message||"取消订阅失败");button.disabled=false;button.textContent="取消订阅";}
+    }));
+  }catch(error){
+    if(host?.isConnected)host.innerHTML=`<div class="empty"><h3>无法读取游戏订阅</h3><p>${safe(error.message||"请稍后重试")}</p><button type="button" class="ghost" id="retryGameSubscriptions">重试</button></div>`;
+    $("#retryGameSubscriptions")?.addEventListener("click",profileGameSubscriptionsPage);
+  }
+}
+
+async function seasonPage(){
+  app.innerHTML=`<section class="profile-page season-page"><header class="profile-subpage-heading"><span class="profile-kicker">QINGYI SEASON</span><h1>青衣赛季</h1><p>参与社区活动积累赛季经验，冲击赛季排行榜并获得限定徽章。</p></header><div class="season-content panel"><div class="profile-loading">正在读取赛季资料…</div></div></section>`;
+  const host=$(".season-content");
+  try{
+    const {data:seasons,error}=await supabase.rpc("qy_get_public_seasons");
+    if(error)throw error;
+    const rows=Array.isArray(seasons)?seasons:[];
+    if(!rows.length){host.innerHTML=`<div class="season-empty"><span>🏆</span><strong>新赛季筹备中</strong><p>赛季开启后，这里会展示赛季时间、经验排行榜及前三名奖励。</p><a class="ghost" href="#achievements">查看我的成就 →</a></div>`;return;}
+    let selected=rows[0].season_key;
+    const render=async()=>{
+      const season=rows.find(item=>item.season_key===selected)||rows[0];
+      host.innerHTML=`<div class="season-toolbar"><div><span class="profile-kicker">${season.status==="completed"?"SEASON ARCHIVE":"CURRENT SEASON"}</span><h2>${safe(season.name)}</h2><p>${safe(season.description||"参与签到、社区互动及其他成长活动，积累赛季经验。")}</p></div><select id="seasonSelect" aria-label="选择赛季">${rows.map(item=>`<option value="${safe(item.season_key)}" ${item.season_key===selected?"selected":""}>${safe(item.name)}${item.status==="completed"?"（已结束）":"（进行中）"}</option>`).join("")}</select></div><div class="season-date-row"><span>开始：${safe(profileFormatDate(season.starts_at,true))}</span><span>结束：${safe(profileFormatDate(season.ends_at,true))}</span><span class="season-state ${season.status}">${season.status==="completed"?"赛季已结算":"赛季进行中"}</span></div><div class="season-rule-note">赛季经验按赛季期间实际入账的社区经验流水累计，不会扣除或改变玩家现有累计经验。赛季结束后由管理员结算前三名限定徽章。</div><div class="season-ranking-host"><div class="profile-loading">正在读取排行榜…</div></div>`;
+      $("#seasonSelect")?.addEventListener("change",event=>{selected=event.target.value;render();});
+      const rankingHost=host.querySelector(".season-ranking-host");
+      const {data:leaderboard,error:leaderboardError}=await supabase.rpc("qy_get_season_leaderboard",{p_season_key:selected,p_limit:50});
+      if(leaderboardError)throw leaderboardError;
+      const ranking=Array.isArray(leaderboard)?leaderboard:[];
+      rankingHost.innerHTML=ranking.length?`<div class="season-ranking-heading"><strong>赛季排行榜</strong><small>${ranking.length} 位上榜玩家 · 按赛季经验排名</small></div><div class="season-ranking-list">${ranking.map(row=>`<a class="season-ranking-row rank-${Number(row.rank)}" href="#player/${encodeURIComponent(row.user_id)}"><span class="season-rank-number">${Number(row.rank)<=3?({1:"🥇",2:"🥈",3:"🥉"})[Number(row.rank)]:Number(row.rank)}</span><span class="season-player-avatar">${contentImageUrl(row.avatar_url)?`<img src="${safe(contentImageUrl(row.avatar_url))}" alt="" loading="lazy">`:'青'}</span><span class="season-player-copy"><strong>${safe(row.display_name||"青衣玩家")}</strong><small>Lv.${Number(row.level)||1} · 参与 ${Number(row.activity_count)||0} 次</small></span><strong class="season-player-score">${Number(row.season_score||0).toLocaleString("zh-CN")} EXP</strong></a>`).join("")}</div>`:`<div class="season-empty"><strong>排行榜暂时为空</strong><p>赛季开始后，玩家获得的社区经验会自动计入排行榜。</p></div>`;
+    };
+    await render();
+  }catch(error){host.innerHTML=`<div class="empty"><h3>暂时无法读取赛季</h3><p>${safe(error.message||"请确认已执行 202612020060 赛季迁移")}</p></div>`;}
+}
+
 async function achievementsPage(){
   if(!activeSession){
     app.innerHTML=`<div class="panel empty"><h2>请先登录</h2><p>登录后即可查看和解锁玩家成就。</p><button class="primary" id="achievementLogin">登录 / 注册</button></div>`;
     $("#achievementLogin").onclick=openAuth;
     return;
   }
-  app.innerHTML=`<section class="profile-page achievements-page"><div class="section-head"><div><h2>我的成就</h2><p>通过签到、社区参与和等级成长，逐步收集青衣徽章</p></div></div><div class="panel achievements-panel"><div class="profile-loading">正在核对成就进度…</div></div></section>`;
+  app.innerHTML=`<section class="profile-page achievements-page"><div class="section-head"><div><h2>我的成就与徽章</h2><p>通过签到、社区参与、特殊活动及赛季排名，收集不同稀有度的青衣徽章</p></div><a class="ghost" href="#seasons">查看赛季排行 →</a></div><div class="panel achievements-panel"><div class="profile-loading">正在核对成就进度…</div></div></section>`;
   const panel=$(".achievements-panel");
   try{
-    const [{data,error},{data:featured,error:featuredError}]=await Promise.all([
-      supabase.rpc("qy_refresh_my_achievements"),
+    // The refresh RPC may unlock badges. Finish it before querying the card list,
+    // otherwise independent parallel transactions can briefly return stale lock states.
+    const {error:refreshError}=await supabase.rpc("qy_refresh_my_achievements");
+    if(refreshError)throw refreshError;
+    const [{data:cardsData,error:cardsError},{data:featured,error:featuredError}]=await Promise.all([
+      supabase.rpc("qy_list_my_achievement_cards"),
       supabase.rpc("qy_get_my_featured_achievement")
     ]);
-    if(error)throw error;
+    if(cardsError)throw cardsError;
     if(featuredError)throw featuredError;
     refreshNotificationBadge();
-    const rows=Array.isArray(data)?data:[];
+    const rows=Array.isArray(cardsData)?cardsData:[];
     const unlocked=rows.filter(x=>x.unlocked_at).length;
-    const cards=rows.map(x=>`<article class="achievement-card ${x.unlocked_at?"is-unlocked":"is-locked"}">
+    const cards=rows.map(x=>`<article class="achievement-card rarity-${safe(x.rarity||"common")} ${x.unlocked_at?"is-unlocked":"is-locked"}">
       <div class="achievement-icon" aria-hidden="true">${safe(x.icon||"🏅")}</div>
-      <div class="achievement-copy"><div class="achievement-title-row"><h3>${safe(x.title)}</h3><span class="achievement-state">${x.unlocked_at?"已解锁":"未解锁"}</span></div><p>${safe(x.description||"完成指定目标即可解锁")}</p><small>${x.unlocked_at?`解锁时间：${safe(new Date(x.unlocked_at).toLocaleDateString("zh-CN"))}`:"继续参与游戏社区，达成目标后自动解锁"}</small>${x.unlocked_at?`<button class="ghost achievement-feature-btn" data-feature-achievement="${safe(x.achievement_key)}">${featured?.achievement_key===x.achievement_key?"取消展示":"设为展示徽章"}</button>`:""}</div>
+      <div class="achievement-copy"><div class="achievement-title-row"><h3>${safe(x.title)}</h3><span class="achievement-rarity">${({common:"普通",rare:"稀有",epic:"史诗",legendary:"传说"})[x.rarity]||"普通"}${x.is_limited?" · 限定":""}</span><span class="achievement-state">${x.unlocked_at?"已解锁":"未解锁"}</span></div><p>${safe(x.description||"完成指定目标即可解锁")}</p><small>${x.unlocked_at?`解锁时间：${safe(new Date(x.unlocked_at).toLocaleDateString("zh-CN"))}`:"继续参与游戏社区，达成目标后自动解锁"}</small>${x.unlocked_at?`<button class="ghost achievement-feature-btn" data-feature-achievement="${safe(x.achievement_key)}">${featured?.achievement_key===x.achievement_key?"取消展示":"设为展示徽章"}</button>`:""}</div>
     </article>`).join("");
     panel.innerHTML=`<div class="achievement-summary"><div><strong>${unlocked} / ${rows.length}</strong><small>已解锁成就</small></div><div class="achievement-summary-track"><span style="width:${rows.length?Math.round(unlocked/rows.length*100):0}%"></span></div><small>${rows.length?Math.round(unlocked/rows.length*100):0}% 收集进度</small></div>
     <div class="achievement-grid">${cards||'<div class="empty">暂时没有可展示的成就。</div>'}</div>
@@ -2579,6 +2675,7 @@ async function adminRefreshContent(){
   try{
     const remoteData=await loadContentFromSupabase();
     data=remoteData;
+    publicGameDetailCache.clear();
     hydrateShopCatalogCache(remoteData);
     updateDatabaseContactLink();
   }catch(error){
@@ -2646,14 +2743,15 @@ async function adminGamesPage(){
     const paint=()=>{
       const q=$("#adminGameSearch").value.trim().toLowerCase();
       const filtered=rows.filter(row=>`${row.name} ${row.id}`.toLowerCase().includes(q));
-      tbody.innerHTML=filtered.map(row=>`<tr><td><div class="admin-game-cell">${contentImageUrl(row.content_data?.avatar)?`<img src="${safe(contentImageUrl(row.content_data.avatar))}" alt="" loading="lazy">`:'<span class="admin-table-thumb">青</span>'}<span><strong>${safe(row.name)}</strong><small>${safe(row.id)}</small></span></div></td><td>${safe(row.status_label||row.status||"未设置")}</td><td>${row.is_best?'<span class="admin-status-pill is-featured">精选</span>':'—'}</td><td><span class="admin-status-pill ${row.is_published?"is-live":"is-off"}">${row.is_published?"已发布":"草稿/下架"}</span></td><td>${Number(row.sort_order)||0}</td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-add-server="${safe(row.id)}">＋ 新增新区</button><button type="button" class="admin-small-btn" data-admin-open-operator="${safe(row.id)}">运营账号</button><button type="button" class="admin-small-btn" data-admin-edit-game="${safe(row.id)}">编辑</button><button type="button" class="admin-small-btn" data-admin-toggle-game="${safe(row.id)}">${row.is_published?"下架":"发布"}</button><button type="button" class="admin-small-btn is-danger" data-admin-delete-game="${safe(row.id)}">删除</button></div></td></tr>`).join("")||'<tr><td colspan="6" class="admin-table-empty">没有找到游戏资料。</td></tr>';
+      tbody.innerHTML=filtered.map(row=>`<tr><td><div class="admin-game-cell">${contentImageUrl(row.content_data?.avatar)?`<img src="${safe(contentImageUrl(row.content_data.avatar))}" alt="" loading="lazy">`:'<span class="admin-table-thumb">青</span>'}<span><strong>${safe(row.name)}</strong><small>${safe(row.id)}</small></span></div></td><td>${safe(row.status_label||row.status||"未设置")}</td><td>${row.is_best?'<span class="admin-status-pill is-featured">精选</span>':'—'}</td><td><span class="admin-status-pill ${row.is_published?"is-live":"is-off"}">${row.is_published?"已发布":"草稿/下架"}</span></td><td>${Number(row.sort_order)||0}</td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-add-server="${safe(row.id)}">＋ 新增新区</button><button type="button" class="admin-small-btn" data-admin-open-operator="${safe(row.id)}">运营账号</button><button type="button" class="admin-small-btn" data-admin-game-sources="${safe(row.id)}">资料来源</button><button type="button" class="admin-small-btn" data-admin-edit-game="${safe(row.id)}">编辑</button><button type="button" class="admin-small-btn" data-admin-toggle-game="${safe(row.id)}">${row.is_published?"下架":"发布"}</button><button type="button" class="admin-small-btn is-danger" data-admin-delete-game="${safe(row.id)}">删除</button></div></td></tr>`).join("")||'<tr><td colspan="6" class="admin-table-empty">没有找到游戏资料。</td></tr>';
     };
     paint();$("#adminGameSearch")?.addEventListener("input",paint);
     $("#adminNewGame")?.addEventListener("click",()=>adminGameEditor(null));
     tbody.addEventListener("click",event=>{
-      const addServer=event.target.closest("[data-admin-add-server]"),operator=event.target.closest("[data-admin-open-operator]"),edit=event.target.closest("[data-admin-edit-game]"),toggle=event.target.closest("[data-admin-toggle-game]"),remove=event.target.closest("[data-admin-delete-game]");
+      const addServer=event.target.closest("[data-admin-add-server]"),operator=event.target.closest("[data-admin-open-operator]"),sources=event.target.closest("[data-admin-game-sources]"),edit=event.target.closest("[data-admin-edit-game]"),toggle=event.target.closest("[data-admin-toggle-game]"),remove=event.target.closest("[data-admin-delete-game]");
       if(addServer)adminServerEditor(addServer.dataset.adminAddServer);
       else if(operator)location.hash=`admin/operators/${encodeURIComponent(operator.dataset.adminOpenOperator)}`;
+      else if(sources)location.hash=`admin/sources/${encodeURIComponent(sources.dataset.adminGameSources)}`;
       else if(edit)adminGameEditor(edit.dataset.adminEditGame);
       else if(toggle)adminToggleGame(toggle.dataset.adminToggleGame);
       else if(remove)adminDeleteGame(remove.dataset.adminDeleteGame);
@@ -4402,6 +4500,8 @@ async function adminPage(section="overview",subsection=null){
     const isAdmin=await getCachedAdminPermission();
     if(isAdmin!==true){app.innerHTML=`<section class="panel empty"><h2>无权访问</h2><p>当前账号没有青衣网站管理员权限。游戏运营后台与本管理后台相互独立。</p><a class="primary" href="#home">返回首页</a></section>`;return;}
     if(section==="games"){await adminGamesPage();return}
+    if(section==="sources"){await adminGameSourcesPage(subsection?decodeURIComponent(subsection):null);return}
+    if(section==="seasons"){await adminSeasonsPage();return}
     if(section==="operators"){await adminGameOperatorsPage(subsection?decodeURIComponent(subsection):null);return}
     if(section==="announcements"){await adminAnnouncementsPage();return}
     if(section==="codes"){await adminCodesPage();return}
@@ -4431,9 +4531,82 @@ async function adminPage(section="overview",subsection=null){
         <a class="admin-stat-card admin-module-stat-card" href="#admin/reports"><span class="admin-stat-icon">🛡️</span><strong>→</strong><b>玩家举报与内容治理</b><small>审核举报、记录处理结果及跟进违规内容</small></a>
         <a class="admin-stat-card admin-module-stat-card" href="#admin/appeals"><span class="admin-stat-icon">⚖️</span><strong>→</strong><b>举报申诉与违规档案</b><small>复核申诉、记录重复违规历史</small></a>
         <a class="admin-stat-card admin-module-stat-card" href="#admin/support"><span class="admin-stat-icon">🎫</span><strong>→</strong><b>站内客服工单</b><small>工单编号、状态流转、客服回复与内部处理记录</small></a>
+        <a class="admin-stat-card admin-module-stat-card" href="#admin/sources"><span class="admin-stat-icon">🔎</span><strong>→</strong><b>游戏资料来源管理</b><small>记录官方来源、核实状态和下次复核日期</small></a>
+        <a class="admin-stat-card admin-module-stat-card" href="#admin/seasons"><span class="admin-stat-icon">🏆</span><strong>→</strong><b>赛季与徽章运营</b><small>创建赛季、重建排行榜并结算前三名限定徽章</small></a>
       </div>
       <section class="admin-audit-card"><div class="admin-section-heading"><div><h2>最近管理操作</h2><p>仅展示由管理员权限操作产生的记录。</p></div><a href="#admin/audit">查看全部 →</a></div>${audit?.length?`<div class="admin-audit-list">${audit.map(item=>`<div><span>${safe(actionLabels[item.action]||item.action)}</span><strong>${safe(item.entity_type)} · ${safe(item.entity_id||"—")}</strong><time>${safe(new Date(item.created_at).toLocaleString("zh-CN"))}</time></div>`).join("")}</div>`:'<p class="admin-empty-note">暂无管理操作记录。</p>'}</section></section>`;
   }catch(error){app.innerHTML=`<section class="panel empty"><h2>管理后台加载失败</h2><p>${safe(error.message||"请确认已执行第五阶段数据库迁移。")}</p><a href="#home">返回首页</a></section>`}
+}
+
+async function adminGameSourcesPage(gameId=null){
+  await adminLoadGames();
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("游戏资料来源管理","记录游戏官方资料来源、核实状态与下次复核日期。来源备注仅管理员可见，不会输出到玩家端。")}<div class="admin-crud-toolbar"><label class="admin-search-field"><span>选择游戏</span><select id="adminSourceGameFilter" class="admin-toolbar-select"><option value="">全部游戏</option>${adminCache.games.map(game=>`<option value="${safe(game.id)}" ${game.id===gameId?"selected":""}>${safe(game.name)}</option>`).join("")}</select></label><button type="button" class="primary" id="adminSourceNew">＋ 新增来源</button></div><div class="admin-crud-card"><div class="admin-section-heading"><div><h2>来源记录</h2><p>优先处理待核实或已过复核日期的资料来源。</p></div></div><div id="adminSourceRows"><div class="profile-loading">正在读取来源台账…</div></div></div><div id="adminSourceFormHost"></div></section>`;
+  const filter=$("#adminSourceGameFilter"),rowsHost=$("#adminSourceRows"),formHost=$("#adminSourceFormHost");
+  let rows=[];
+  async function loadRows(){
+    rowsHost.innerHTML='<div class="profile-loading">正在读取来源台账…</div>';
+    const {data,error}=await supabase.rpc("qy_admin_game_sources_list",{p_game_id:filter.value||null});
+    if(error)throw error;rows=Array.isArray(data)?data:[];
+    rowsHost.innerHTML=rows.length?`<div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>游戏 / 来源</th><th>类型</th><th>状态</th><th>核实时间</th><th>下次复核</th><th>操作</th></tr></thead><tbody>${rows.map(row=>{let sourceHref="";try{const parsed=new URL(row.source_url);if(["https:","http:"].includes(parsed.protocol))sourceHref=parsed.href;}catch{}return `<tr><td><div class="admin-primary-cell"><strong>${safe((adminCache.games.find(g=>g.id===row.game_id)||{}).name||row.game_id)} · ${safe(row.source_name)}</strong>${sourceHref?`<a href="${safe(sourceHref)}" target="_blank" rel="noopener noreferrer">${safe(row.source_url)}</a>`:`<small>${safe(row.source_url)}</small>`}<small>${safe(row.notes||"无内部备注")}</small></div></td><td>${({official_site:"官方网站",publisher:"发行商",official_social:"官方社交账号",app_store:"应用商店",community:"社区资料",other:"其他"})[row.source_type]||"其他"}</td><td><span class="admin-status-pill ${row.verification_status==="verified"?"is-live":row.verification_status==="stale"?"is-off":""}">${({pending:"待核实",verified:"已核实",stale:"资料过期"})[row.verification_status]||row.verification_status}</span></td><td>${safe(row.verified_at?profileFormatDate(row.verified_at,true):"尚未核实")}</td><td>${safe(row.next_review_at||"未设置")}</td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-source-edit="${safe(row.id)}">编辑</button><button type="button" class="admin-small-btn is-danger" data-source-delete="${safe(row.id)}">删除</button></div></td></tr>`).join("")}</tbody></table></div>`:'<p class="admin-empty-note">暂无资料来源。可以新增游戏官网、发行商或官方社交账号。</p>';
+  }
+  function openForm(source=null){
+    const item=source||{};
+    formHost.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${source?"编辑资料来源":"新增资料来源"}</h2><p>只保存公开来源网址及内部核实记录，不要在这里保存账号密码。</p></div><button type="button" class="admin-small-btn" id="adminSourceClose">关闭</button></div><form id="adminSourceForm" class="admin-data-form"><div class="admin-form-grid"><input type="hidden" name="source_id" value="${safe(item.id||"")}"><label class="admin-form-field"><span>所属游戏</span><select name="game_id" required>${adminCache.games.map(game=>`<option value="${safe(game.id)}" ${(item.game_id||filter.value)===game.id?"selected":""}>${safe(game.name)}</option>`).join("")}</select></label><label class="admin-form-field"><span>来源类型</span><select name="source_type"><option value="official_site" ${item.source_type==="official_site"?"selected":""}>官方网站</option><option value="publisher" ${item.source_type==="publisher"?"selected":""}>发行商</option><option value="official_social" ${item.source_type==="official_social"?"selected":""}>官方社交账号</option><option value="app_store" ${item.source_type==="app_store"?"selected":""}>应用商店</option><option value="community" ${item.source_type==="community"?"selected":""}>社区资料</option><option value="other" ${item.source_type==="other"?"selected":""}>其他</option></select></label><label class="admin-form-field"><span>来源名称</span><input name="source_name" required maxlength="120" value="${safe(item.source_name||"")}" placeholder="例如：游戏官网"></label><label class="admin-form-field"><span>来源网址</span><input name="source_url" type="url" required maxlength="2048" value="${safe(item.source_url||"")}" placeholder="https://"></label><label class="admin-form-field"><span>核实状态</span><select name="verification_status"><option value="pending" ${item.verification_status==="pending"||!item.verification_status?"selected":""}>待核实</option><option value="verified" ${item.verification_status==="verified"?"selected":""}>已核实</option><option value="stale" ${item.verification_status==="stale"?"selected":""}>资料过期</option></select></label><label class="admin-form-field"><span>下次复核日期</span><input name="next_review_at" type="date" value="${safe(item.next_review_at||"")}"></label></div><label class="admin-form-field"><span>内部备注（仅管理员可见）</span><textarea name="notes" rows="3" maxlength="2000">${safe(item.notes||"")}</textarea></label><div class="admin-form-actions"><button class="primary" type="submit">保存来源记录</button><button class="admin-small-btn" type="button" id="adminSourceCancel">取消</button></div><p class="admin-form-message" data-admin-form-message role="status"></p></form></section>`;
+    const close=adminMountEditorModal(formHost);$("#adminSourceClose")?.addEventListener("click",close);$("#adminSourceCancel")?.addEventListener("click",close);
+    $("#adminSourceForm")?.addEventListener("submit",async event=>{
+      event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]');button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc("qy_admin_game_source_upsert",{
+          p_source_id:form.elements.source_id.value||null,p_game_id:form.elements.game_id.value,
+          p_source_type:form.elements.source_type.value,p_source_name:form.elements.source_name.value.trim(),
+          p_source_url:form.elements.source_url.value.trim(),p_notes:form.elements.notes.value,
+          p_verification_status:form.elements.verification_status.value,p_next_review_at:form.elements.next_review_at.value||null
+        });
+        if(error)throw error;if(!data)throw new Error("数据库未返回来源记录编号");
+        close();toast("游戏资料来源已保存。");await loadRows();
+      }catch(error){adminSetMessage(form,adminErrorText(error),true);button.disabled=false;}
+    });
+  }
+  try{await loadRows();}catch(error){rowsHost.innerHTML=`<p class="admin-table-error">${safe(adminErrorText(error))}</p>`;}
+  filter?.addEventListener("change",async()=>{try{await loadRows();}catch(error){toast(adminErrorText(error));}});
+  $("#adminSourceNew")?.addEventListener("click",()=>openForm());
+  rowsHost.addEventListener("click",async event=>{
+    const edit=event.target.closest("[data-source-edit]"),remove=event.target.closest("[data-source-delete]");
+    if(edit){openForm(rows.find(row=>String(row.id)===edit.dataset.sourceEdit));return;}
+    if(remove){if(!confirm("确定删除这条来源记录吗？"))return;remove.disabled=true;try{const {error}=await supabase.rpc("qy_admin_game_source_delete",{p_source_id:remove.dataset.sourceDelete});if(error)throw error;toast("来源记录已删除。");await loadRows();}catch(error){toast(adminErrorText(error));remove.disabled=false;}}
+  });
+}
+
+async function adminSeasonsPage(){
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("赛季与徽章运营","创建赛季、管理起止时间、重建赛季积分并在赛季结束后结算前三名限定徽章。赛季分数来源于赛季期间的经验流水。")}<div class="admin-crud-toolbar"><button type="button" class="primary" id="adminSeasonNew">＋ 创建赛季</button></div><div class="admin-crud-card"><div id="adminSeasonRows"><div class="profile-loading">正在读取赛季…</div></div></div><div id="adminSeasonFormHost"></div></section>`;
+  const host=$("#adminSeasonRows"),formHost=$("#adminSeasonFormHost");let rows=[];
+  async function load(){
+    const {data,error}=await supabase.rpc("qy_admin_seasons_list");if(error)throw error;rows=Array.isArray(data)?data:[];
+    host.innerHTML=rows.length?`<div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>赛季</th><th>时间</th><th>状态</th><th>参与人数</th><th>操作</th></tr></thead><tbody>${rows.map(row=>`<tr><td><div class="admin-primary-cell"><strong>${safe(row.name)}</strong><small>${safe(row.season_key)}</small></div></td><td>${safe(profileFormatDate(row.starts_at,true))}<br>至 ${safe(profileFormatDate(row.ends_at,true))}</td><td><span class="admin-status-pill ${row.status==="active"?"is-live":row.status==="completed"?"is-off":""}">${({draft:"草稿",active:"进行中",completed:"已结束"})[row.status]}</span></td><td>${Number(row.player_count)||0}</td><td><div class="admin-row-actions">${row.status!=="completed"?`<button class="admin-small-btn" type="button" data-season-edit="${safe(row.id)}">编辑</button><button class="admin-small-btn" type="button" data-season-rebuild="${safe(row.id)}">重建积分</button>${row.status==="active"&&Date.parse(row.ends_at)<=Date.now()?`<button class="admin-small-btn is-danger" type="button" data-season-finalize="${safe(row.id)}">结算并发徽章</button>`:""}`:"<small>已结算，排名与徽章已封存</small>"}</div></td></tr>`).join("")}</tbody></table></div>`:'<p class="admin-empty-note">还没有赛季。创建赛季后，将从设定的开始时间累计玩家经验。</p>';
+  }
+  function openForm(row=null){
+    const item=row||{},toInput=value=>{if(!value)return "";const date=new Date(value);if(Number.isNaN(date.getTime()))return "";const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);return local.toISOString().slice(0,16);};
+    formHost.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑赛季":"创建赛季"}</h2><p>只有进行中且处于有效时间范围内的赛季会接收新经验流水。建议提前创建为草稿，确认时间后再开启。</p></div><button type="button" class="admin-small-btn" id="adminSeasonClose">关闭</button></div><form id="adminSeasonForm" class="admin-data-form"><div class="admin-form-grid"><label class="admin-form-field"><span>赛季编号（唯一）</span><input name="season_key" required maxlength="32" pattern="[A-Za-z0-9_-]{2,32}" value="${safe(item.season_key||"")}" ${row?"readonly":""} placeholder="例如 S2026-01"></label><label class="admin-form-field"><span>赛季名称</span><input name="name" required maxlength="80" value="${safe(item.name||"")}" placeholder="青衣赛季 01"></label><label class="admin-form-field"><span>开始时间</span><input name="starts_at" type="datetime-local" required value="${safe(toInput(item.starts_at))}"></label><label class="admin-form-field"><span>结束时间</span><input name="ends_at" type="datetime-local" required value="${safe(toInput(item.ends_at))}"></label><label class="admin-form-field"><span>赛季状态</span><select name="status"><option value="draft" ${item.status==="draft"||!item.status?"selected":""}>草稿</option><option value="active" ${item.status==="active"?"selected":""}>进行中</option></select></label></div><label class="admin-form-field"><span>赛季说明</span><textarea name="description" rows="3" maxlength="1000">${safe(item.description||"")}</textarea></label><div class="admin-form-actions"><button class="primary" type="submit">保存赛季</button><button class="admin-small-btn" type="button" id="adminSeasonCancel">取消</button></div><p class="admin-form-message" data-admin-form-message role="status"></p></form></section>`;
+    const close=adminMountEditorModal(formHost);$("#adminSeasonClose")?.addEventListener("click",close);$("#adminSeasonCancel")?.addEventListener("click",close);
+    $("#adminSeasonForm")?.addEventListener("submit",async event=>{
+      event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]');button.disabled=true;
+      try{
+        const {data,error}=await supabase.rpc("qy_admin_season_save",{
+          p_season_key:form.elements.season_key.value.trim(),p_name:form.elements.name.value.trim(),p_description:form.elements.description.value,
+          p_starts_at:adminLocalDateTimeToIso(form.elements.starts_at.value),p_ends_at:adminLocalDateTimeToIso(form.elements.ends_at.value),p_status:form.elements.status.value
+        });if(error)throw error;if(!data)throw new Error("数据库未确认赛季保存");
+        close();toast("赛季资料已保存。");await load();
+      }catch(error){adminSetMessage(form,adminErrorText(error),true);button.disabled=false;}
+    });
+  }
+  try{await load();}catch(error){host.innerHTML=`<p class="admin-table-error">${safe(adminErrorText(error))}</p>`;}
+  $("#adminSeasonNew")?.addEventListener("click",()=>openForm());
+  host.addEventListener("click",async event=>{
+    const edit=event.target.closest("[data-season-edit]"),rebuild=event.target.closest("[data-season-rebuild]"),finalize=event.target.closest("[data-season-finalize]");
+    if(edit){openForm(rows.find(row=>row.id===edit.dataset.seasonEdit));return;}
+    if(rebuild){rebuild.disabled=true;try{const {data,error}=await supabase.rpc("qy_admin_rebuild_season_scores",{p_season_id:rebuild.dataset.seasonRebuild});if(error)throw error;toast(`赛季积分重建完成，统计 ${Number(data)||0} 位玩家。`);await load();}catch(error){toast(adminErrorText(error));}finally{rebuild.disabled=false;}return;}
+    if(finalize){const row=rows.find(item=>item.id===finalize.dataset.seasonFinalize);if(!confirm(`确定结算「${row?.name||"该赛季"}」吗？赛季前三名将获得限定徽章，结算后不可撤销。`))return;finalize.disabled=true;try{const {data,error}=await supabase.rpc("qy_admin_season_finalize",{p_season_id:finalize.dataset.seasonFinalize});if(error)throw error;toast(`赛季结算完成，已发放 ${Number(data?.badges_awarded)||0} 枚排名徽章。`);await load();}catch(error){toast(adminErrorText(error));}finally{finalize.disabled=false;}}
+  });
 }
 
 function supportCategoryLabel(value){
@@ -4967,7 +5140,7 @@ function route(){
       (key==="announcements"&&["announcements","new-game-announcement"].includes(activePage))||
       (key==="games"&&["games","game","game-content","game-announcement"].includes(activePage))||
       (key==="shop"&&activePage==="shop")||
-      (key==="profile"&&["profile","achievements","checkin","messages","player-followers","player-following"].includes(activePage));
+      (key==="profile"&&["profile","achievements","checkin","messages","player-followers","player-following","seasons"].includes(activePage));
     link.classList.toggle("active",active);
     if(active)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");
   });
@@ -4978,6 +5151,7 @@ function route(){
   else if(page==="shop")shopPage();
   else if(page==="profile")profilePage(id||null,subId||null);
   else if(page==="achievements")achievementsPage();
+  else if(page==="seasons")seasonPage();
   else if(page==="player"&&id)publicPlayerPage(id);
   else if(page==="player-followers"&&id)playerFollowListPage(id,"followers");
   else if(page==="player-following"&&id)playerFollowListPage(id,"following");
@@ -5547,6 +5721,7 @@ function applyRemoteContentHydration(){
 function publishRemoteContent(remoteData){
   if(!remoteData||remoteData===data)return;
   hydrateShopCatalogCache(remoteData);
+  publicGameDetailCache.clear();
   const [page,id]=location.hash.slice(1).split("/");
   const currentGameId=decodeURIComponent(id||"");
   if(["game","game-content","game-announcement"].includes(page)&&currentGameId&&!(remoteData.games||[]).some(game=>String(game.id)===currentGameId)){
@@ -5555,6 +5730,7 @@ function publishRemoteContent(remoteData){
     return;
   }
   data=remoteData;
+  publicGameDetailCache.clear();
   updateDatabaseContactLink();
   if(!isRemoteContentRoute())return;
   pendingRemoteContentHydration=true;

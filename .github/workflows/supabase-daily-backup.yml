@@ -1,0 +1,105 @@
+name: Supabase encrypted database backup
+
+on:
+  schedule:
+    # 04:00 Malaysia/Singapore time (UTC+8)
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-daily-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Create encrypted database backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      AGE_RECIPIENT: ${{ secrets.AGE_RECIPIENT }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ vars.R2_BACKUP_BUCKET }}
+      POSTGRES_IMAGE: ${{ vars.POSTGRES_IMAGE }}
+
+    steps:
+      - name: Check required backup settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_DB_URL:-}" ]]; then
+            echo "Missing GitHub secret SUPABASE_DB_URL" >&2
+            exit 1
+          fi
+          if [[ -z "${AGE_RECIPIENT:-}" ]]; then
+            echo "Missing GitHub secret AGE_RECIPIENT" >&2
+            exit 1
+          fi
+          if [[ ! "${AGE_RECIPIENT}" =~ ^age1[0-9a-z]+$ ]]; then
+            echo "AGE_RECIPIENT is not a valid age public recipient" >&2
+            exit 1
+          fi
+          if [[ "${SUPABASE_DB_URL}" != postgres://* && "${SUPABASE_DB_URL}" != postgresql://* ]]; then
+            echo "SUPABASE_DB_URL must be a PostgreSQL connection URI" >&2
+            exit 1
+          fi
+
+      - name: Install age and AWS CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -y
+          sudo apt-get install -y age awscli
+
+      - name: Create and encrypt full database dump
+        id: backup
+        shell: bash
+        env:
+          POSTGRES_IMAGE: ${{ vars.POSTGRES_IMAGE }}
+        run: |
+          set -euo pipefail
+          mkdir -p backups
+          chmod 700 backups
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          file="supabase-${stamp}.dump.age"
+          image="${POSTGRES_IMAGE:-postgres:17-alpine}"
+          echo "Using PostgreSQL client image: ${image}"
+          docker run --rm \
+            --env SUPABASE_DB_URL \
+            "$image" \
+            sh -euc 'pg_dump --format=custom --no-owner --no-acl --dbname="$SUPABASE_DB_URL"' \
+            | age -r "$AGE_RECIPIENT" -o "backups/${file}" -
+          test -s "backups/${file}"
+          echo "file=${file}" >> "$GITHUB_OUTPUT"
+          echo "Encrypted backup created: ${file}"
+
+      - name: Upload encrypted backup as GitHub artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: supabase-${{ github.run_id }}-${{ github.run_attempt }}
+          path: backups/${{ steps.backup.outputs.file }}
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Copy encrypted backup to Cloudflare R2 (optional long-term copy)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${R2_ACCOUNT_ID:-}" || -z "${R2_ACCESS_KEY_ID:-}" || -z "${R2_SECRET_ACCESS_KEY:-}" || -z "${R2_BUCKET:-}" ]]; then
+            echo "R2 credentials not configured; GitHub artifact is retained for 90 days only. Configure R2 secrets for independent long-term retention."
+            exit 0
+          fi
+          export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY"
+          export AWS_DEFAULT_REGION="auto"
+          export AWS_EC2_METADATA_DISABLED="true"
+          aws --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \
+            s3 cp "backups/${{ steps.backup.outputs.file }}" \
+            "s3://${R2_BUCKET}/qingyi-game/database/${{ steps.backup.outputs.file }}" \
+            --only-show-errors
+          echo "Encrypted backup copied to Cloudflare R2."

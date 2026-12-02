@@ -1,4 +1,5 @@
 import { supabase, authReady, ensureSupabaseReady, signUpWithEmail, signInWithEmail, sendPasswordReset, signOut, getSession, onAuthStateChange } from "./auth.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./supabase-config.js";
 
 const $ = (s, root=document) => root.querySelector(s);
 const app = $("#app");
@@ -263,39 +264,161 @@ function compareRedeemCodePublishOrder(a,b){
   if(Number.isFinite(aId)&&Number.isFinite(bId)&&aId!==bId)return aId-bId;
   return String(a?.code||"").localeCompare(String(b?.code||""),"zh-CN");
 }
-async function loadContentFromSupabase(fallback){
-  const client=supabase||await ensureSupabaseReady();
-  if(!client){contentDataSource="json";return fallback;}
-  const queries=[
-    ["games",()=>client.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,created_at,published_at").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true})],
-    ["announcements",()=>client.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,created_at").eq("is_published",true).order("sort_order",{ascending:true})],
-    ["redeemCodes",()=>client.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,is_published,content_data").eq("is_published",true).order("published_at",{ascending:true}).order("id",{ascending:true})],
-    ["settings",()=>client.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle()]
+let lastRemoteResourceStatus={games:false,announcements:false,redeemCodes:false,settings:false,shopCategories:false,shopProducts:false};
+let lastRemoteContentMetrics=null;
+const PUBLIC_CONTENT_REQUEST_TIMEOUT_MS=8000;
+
+async function fetchPublicContentTable(table,params){
+  const startedAt=performance.now();
+  const url=new URL(`${SUPABASE_URL}/rest/v1/${table}`);
+  Object.entries(params||{}).forEach(([key,value])=>url.searchParams.set(key,String(value)));
+  const controller=typeof AbortController==="function"?new AbortController():null;
+  const timeoutId=controller?window.setTimeout(()=>controller.abort(),PUBLIC_CONTENT_REQUEST_TIMEOUT_MS):null;
+  try{
+    const response=await fetch(url.href,{
+      method:"GET",
+      headers:{apikey:SUPABASE_ANON_KEY,accept:"application/json"},
+      cache:"no-store",
+      signal:controller?.signal
+    });
+    if(!response.ok){
+      const detail=(await response.text().catch(()=>"" )).slice(0,240);
+      throw new Error(`${table} HTTP ${response.status}${detail?`: ${detail}`:""}`);
+    }
+    const data=await response.json();
+    return {data,elapsedMs:Math.round(performance.now()-startedAt),payloadBytes:Number(response.headers.get("content-length"))||new Blob([JSON.stringify(data)]).size,transport:"rest"};
+  }catch(error){
+    if(error?.name==="AbortError")throw new Error(`${table} 查询超过 ${PUBLIC_CONTENT_REQUEST_TIMEOUT_MS/1000} 秒`);
+    throw error;
+  }finally{
+    if(timeoutId)window.clearTimeout(timeoutId);
+  }
+}
+
+function mergeRemoteContentWithLocal(remoteData,localData){
+  if(!remoteData)return localData||{};
+  const local=localData&&typeof localData==="object"?localData:{};
+  const remote=remoteData&&typeof remoteData==="object"?remoteData:{};
+  const localGames=new Map((Array.isArray(local.games)?local.games:[]).map(game=>[String(game.id),game]));
+  const remoteGames=Array.isArray(remote.games)?remote.games:[];
+  const games=lastRemoteResourceStatus.games&&remoteGames.length
+    ?remoteGames.map(game=>{
+      const fallback=localGames.get(String(game.id))||{};
+      return {
+        ...fallback,
+        ...game,
+        announcements:lastRemoteResourceStatus.announcements?game.announcements:(fallback.announcements||game.announcements||[]),
+        redeemCodes:lastRemoteResourceStatus.redeemCodes?game.redeemCodes:(fallback.redeemCodes||game.redeemCodes||[])
+      };
+    })
+    :(Array.isArray(local.games)?local.games:remoteGames);
+  return {
+    ...local,
+    ...remote,
+    games,
+    announcements:lastRemoteResourceStatus.announcements?remote.announcements:(local.announcements||remote.announcements||[])
+  };
+}
+
+async function loadContentFromSupabase(fallbackProvider){
+  const getFallback=()=>typeof fallbackProvider==="function"?(fallbackProvider()||{}):(fallbackProvider||{});
+  const startedAt=performance.now();
+  const fields={
+    games:"id,name,status,status_label,is_best,sort_order,content_data,created_at,published_at",
+    announcements:"source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,content_data,created_at",
+    redeemCodes:"id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,content_data",
+    shopCategories:"id,name,slug,description,icon,sort_order",
+    shopProducts:"id,category_id,sku,name,subtitle,short_description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,is_featured,sort_order,created_at"
+  };
+  const specs=[
+    {key:"games",table:"qy_games",params:{select:fields.games,is_published:"eq.true",order:"sort_order.asc,id.asc"},sdk:client=>client.from("qy_games").select(fields.games).eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true})},
+    {key:"announcements",table:"qy_announcements",params:{select:fields.announcements,is_published:"eq.true",order:"sort_order.asc"},sdk:client=>client.from("qy_announcements").select(fields.announcements).eq("is_published",true).order("sort_order",{ascending:true})},
+    {key:"redeemCodes",table:"qy_redeem_codes",params:{select:fields.redeemCodes,is_published:"eq.true",order:"published_at.asc,id.asc"},sdk:client=>client.from("qy_redeem_codes").select(fields.redeemCodes).eq("is_published",true).order("published_at",{ascending:true}).order("id",{ascending:true})},
+    {key:"settings",table:"qy_site_settings",params:{select:"value",setting_key:"eq.main",limit:"1"},sdk:async client=>{
+      const {data,error}=await client.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle();
+      return {data:data?[data]:[],error};
+    }},
+    {key:"shopCategories",table:"qy_shop_categories",params:{select:fields.shopCategories,is_active:"eq.true",order:"sort_order.asc,id.asc"},sdk:client=>client.from("qy_shop_categories").select(fields.shopCategories).eq("is_active",true).order("sort_order",{ascending:true}).order("id",{ascending:true})},
+    {key:"shopProducts",table:"qy_shop_products",params:{select:fields.shopProducts,is_published:"eq.true",is_archived:"eq.false",order:"is_featured.desc,sort_order.asc,created_at.desc"},sdk:client=>client.from("qy_shop_products").select(fields.shopProducts).eq("is_published",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("created_at",{ascending:false})}
   ];
-  const settled=await Promise.allSettled(queries.map(([,run])=>run()));
+
+  // Preferred path: one read-only, SECURITY INVOKER RPC returns all public content and shop catalogue.
+  // Older deployments fall back to six concurrent PostgREST table reads.
+  let settled=null;
+  let aggregatePayloadBytes=null;
+  let requestMode="parallel-rest-fallback";
+  try{
+    const bundleResult=await fetchPublicContentTable("rpc/qy_get_public_site_content",{});
+    const bundle=bundleResult.data;
+    if(!bundle||typeof bundle!=="object"||!Array.isArray(bundle.games)||!Array.isArray(bundle.announcements)||!Array.isArray(bundle.redeemCodes)||!Array.isArray(bundle.shopCategories)||!Array.isArray(bundle.shopProducts)){
+      throw new Error("公开内容聚合接口返回的数据结构不完整");
+    }
+    aggregatePayloadBytes=bundleResult.payloadBytes;
+    requestMode="rpc-bundle";
+    settled=[
+      {status:"fulfilled",value:{data:bundle.games,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
+      {status:"fulfilled",value:{data:bundle.announcements,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
+      {status:"fulfilled",value:{data:bundle.redeemCodes,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
+      {status:"fulfilled",value:{data:bundle.settings===null||bundle.settings===undefined?[]:[{value:bundle.settings}],elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
+      {status:"fulfilled",value:{data:bundle.shopCategories,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}},
+      {status:"fulfilled",value:{data:bundle.shopProducts,elapsedMs:bundleResult.elapsedMs,payloadBytes:0,transport:"rpc-bundle"}}
+    ];
+  }catch(error){
+    console.info("公开内容聚合 RPC 尚未部署或暂不可用，改用六组并行 REST 查询：",error?.message||error);
+  }
+
+  if(!settled){
+    const directSettled=await Promise.allSettled(specs.map(spec=>fetchPublicContentTable(spec.table,spec.params)));
+    settled=directSettled.map(item=>item.status==="fulfilled"
+      ?{status:"fulfilled",value:{data:item.value.data,elapsedMs:item.value.elapsedMs,payloadBytes:item.value.payloadBytes,transport:"rest"}}
+      :{status:"rejected",reason:item.reason});
+    const failedIndexes=settled.map((item,index)=>item.status==="rejected"?index:-1).filter(index=>index>=0);
+    let sdkFallbackClient=null;
+    if(failedIndexes.length){
+      try{sdkFallbackClient=supabase||await ensureSupabaseReady();}catch(error){console.debug("Supabase SDK 兼容回退暂不可用：",error?.message||error);}
+    }
+    if(sdkFallbackClient){
+      const fallbackResults=await Promise.allSettled(failedIndexes.map(index=>specs[index].sdk(sdkFallbackClient)));
+      fallbackResults.forEach((item,position)=>{
+        const index=failedIndexes[position];
+        if(item.status==="fulfilled"&&!item.value?.error){
+          settled[index]={status:"fulfilled",value:{data:item.value.data,elapsedMs:null,payloadBytes:null,transport:"sdk-fallback"}};
+        }else{
+          settled[index]={status:"rejected",reason:item.status==="rejected"?item.reason:item.value?.error};
+        }
+      });
+    }
+  }
   const results={};
-  queries.forEach(([key],index)=>{
+  const resourceMetrics={};
+  specs.forEach((spec,index)=>{
     const item=settled[index];
-    if(item.status==="fulfilled"&&!item.value?.error){
-      results[key]={ok:true,data:item.value.data};
+    if(item.status==="fulfilled"){
+      const raw=item.value.data;
+      results[spec.key]={ok:true,data:spec.key==="settings"?(Array.isArray(raw)?raw[0]||null:raw):raw};
+      resourceMetrics[spec.key]={ms:item.value.elapsedMs,bytes:item.value.payloadBytes,via:item.value.transport};
     }else{
-      const error=item.status==="rejected"?item.reason:item.value?.error;
-      results[key]={ok:false,error};
-      console.warn(`青衣内容库 ${key} 读取失败，单独使用本地回退资料：`,error?.message||error);
+      results[spec.key]={ok:false,error:item.reason};
+      resourceMetrics[spec.key]={error:item.reason?.message||String(item.reason)};
+      console.warn(`青衣内容库 ${spec.key} 读取失败，单独使用本地回退资料：`,item.reason?.message||item.reason);
     }
   });
 
-  const remoteGames=results.games?.ok&&Array.isArray(results.games.data)&&results.games.data.length>0
-    ?results.games.data:null;
-  if(!remoteGames){
-    console.warn("Supabase 游戏列表不可用或没有已发布游戏，使用本地游戏资料。");
-  }
+  lastRemoteResourceStatus={
+    games:!!results.games?.ok&&Array.isArray(results.games.data)&&results.games.data.length>0,
+    announcements:!!results.announcements?.ok&&Array.isArray(results.announcements.data),
+    redeemCodes:!!results.redeemCodes?.ok&&Array.isArray(results.redeemCodes.data),
+    settings:!!results.settings?.ok&&!!results.settings.data,
+    shopCategories:!!results.shopCategories?.ok&&Array.isArray(results.shopCategories.data),
+    shopProducts:!!results.shopProducts?.ok&&Array.isArray(results.shopProducts.data)
+  };
+  const fallback=getFallback();
+  const remoteGames=lastRemoteResourceStatus.games?results.games.data:null;
+  if(!remoteGames)console.warn("Supabase 游戏列表不可用或没有已发布游戏，使用本地游戏资料。");
 
-  const sourceGames=remoteGames|| (Array.isArray(fallback?.games)?fallback.games:[]);
-  const gameRows=results.announcements?.ok&&Array.isArray(results.announcements.data)
-    ?results.announcements.data:null;
-  const codeRows=results.redeemCodes?.ok&&Array.isArray(results.redeemCodes.data)
-    ?results.redeemCodes.data:null;
+  const sourceGames=remoteGames||(Array.isArray(fallback?.games)?fallback.games:[]);
+  const gameRows=lastRemoteResourceStatus.announcements?results.announcements.data:null;
+  const codeRows=lastRemoteResourceStatus.redeemCodes?results.redeemCodes.data:null;
   const announcementsByGame=new Map();
   const siteAnnouncements=[];
   if(gameRows){
@@ -336,8 +459,15 @@ async function loadContentFromSupabase(fallback){
   const settings=results.settings?.ok&&results.settings.data?.value&&typeof results.settings.data.value==="object"
     ?results.settings.data.value:{};
   const successfulResources=Object.values(results).filter(item=>item.ok).length;
-  contentDataSource=successfulResources===queries.length&&remoteGames?"supabase":successfulResources>0?"mixed":"json";
-  return {...fallback,...settings,games,announcements:gameRows?siteAnnouncements:fallbackSiteAnnouncements};
+  contentDataSource=successfulResources===specs.length&&remoteGames?"supabase":successfulResources>0?"mixed":"json";
+  const shopCatalog=lastRemoteResourceStatus.shopCategories&&lastRemoteResourceStatus.shopProducts
+    ?{categories:results.shopCategories.data||[],products:results.shopProducts.data||[]}:null;
+  const elapsedMs=Math.round(performance.now()-startedAt);
+  const totalPayloadBytes=aggregatePayloadBytes??Object.values(resourceMetrics).reduce((sum,item)=>sum+(Number(item?.bytes)||0),0);
+  lastRemoteContentMetrics={elapsedMs,totalPayloadBytes,requestMode,resources:resourceMetrics,resourceStatus:{...lastRemoteResourceStatus},targetMs:1000,withinOneSecond:elapsedMs<=1000,measuredAt:new Date().toISOString()};
+  console.info(`[青衣性能] Supabase 公共内容 ${elapsedMs} ms（目标 ≤1000 ms，响应约 ${(totalPayloadBytes/1024).toFixed(1)} KB；${requestMode}）`,resourceMetrics);
+  if(elapsedMs>1000)console.info("[青衣性能] 当前远端读取超过 1 秒；请根据各表耗时与浏览器 Network 区分网络 RTT、数据库处理和响应体传输时间。");
+  return {...fallback,...settings,games,announcements:gameRows?siteAnnouncements:fallbackSiteAnnouncements,...(shopCatalog?{shopCatalog}:{})};
 }
 function contentImageUrl(value){
   if(typeof value!=="string"||!value.trim())return "";
@@ -3146,6 +3276,12 @@ async function shopViewerState({force=false}={}){
     if(shopViewerCache===cacheEntry)cacheEntry.promise=null;
   }
 }
+function hydrateShopCatalogCache(remoteData){
+  const catalog=remoteData?.shopCatalog;
+  if(!Array.isArray(catalog?.categories)||!Array.isArray(catalog?.products))return false;
+  shopCatalogCache={loadedAt:Date.now(),data:{categories:catalog.categories,products:catalog.products},promise:null};
+  return true;
+}
 function invalidateShopCatalogCache(){
   shopCatalogCache={loadedAt:0,data:null,promise:null};
 }
@@ -3207,11 +3343,14 @@ function warmShopCatalogCache(){
   });
 }
 function scheduleShopCatalogWarmup(){
-  ensureSupabaseReady().then(client=>{
-    if(!client)return;
-    // Start as soon as the SDK is ready, in parallel with public content loading.
-    window.setTimeout(()=>warmShopCatalogCache(),0);
-  }).catch(error=>console.debug("商城预热等待 Supabase 时失败：",error?.message||error));
+  // The public-content bundle normally fills this cache first. Delay the legacy
+  // SDK warmup so it does not duplicate the bundled shop catalogue request.
+  window.setTimeout(()=>{
+    if(shopCatalogCache.data&&Date.now()-shopCatalogCache.loadedAt<SHOP_CATALOG_CACHE_TTL_MS)return;
+    ensureSupabaseReady().then(client=>{
+      if(client)warmShopCatalogCache();
+    }).catch(error=>console.debug("商城预热等待 Supabase 时失败：",error?.message||error));
+  },1200);
 }
 
 function bindShopImages(root){
@@ -4315,7 +4454,7 @@ async function adminPage(section="overview",subsection=null){
     const cards=[["游戏资料",stats.games,"已发布 "+stats.published_games,"🎮","games"],["公告内容",stats.announcements,"已发布 "+stats.published_announcements,"📢","announcements"],["兑换码",stats.redeem_codes,"按游戏分别管理","🎟️","codes"],["玩家账号",stats.players,"封禁 "+stats.banned_players,"👥","players"],["社区帖子",stats.community_posts,"评论 "+stats.community_comments,"💬","community"],["游戏测评",stats.game_reviews,"头像待审核 "+stats.pending_avatar_requests,"⭐","community/reviews"]];
     const actionLabels={insert:"新增",update:"修改",delete:"删除",ban:"封禁玩家",unban:"解除封禁",role_change:"调整玩家角色",lock:"锁定帖子",unlock:"解除锁定",player_access_update:"修改玩家权限",approve:"通过头像审核",reject:"拒绝头像申请",status:"修改帖子状态",shop_order_processing:"订单开始处理",shop_order_fulfilled:"订单完成",shop_order_cancelled:"订单取消及退款",game_operator_credentials_update:"更新游戏运营账号"};
     app.innerHTML=`<section class="admin-shell"><header class="admin-header"><div><span class="admin-eyebrow">QINGYI CONTROL CENTER</span><h1>青衣网站管理后台</h1><p>欢迎回来，${safe(activeSession.user.email||"网站管理员")}。游戏后台链接仍属于各款游戏自身，本后台只管理青衣游戏平台。</p></div><span class="admin-secure-pill">管理员权限已验证</span></header>
-      <div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>内容数据源：${contentDataSource==="supabase"?"Supabase 内容库":contentDataSource==="mixed"?"Supabase + 本地回退":"本地 JSON 回退"}</strong><p>${contentDataSource==="supabase"?"前台已读取 Supabase 中的游戏、公告、兑换码及站点设置。":contentDataSource==="mixed"?"部分远端内容读取失败，失败项目已单独回退本地资料；其他成功项目仍显示在线数据。":"当前公开内容使用本地 JSON 资料；请检查 Supabase 连接与内容库权限。"}</p></div></div>
+      <div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>内容数据源：${contentDataSource==="supabase"?"Supabase 内容库":contentDataSource==="mixed"?"Supabase + 本地回退":"本地 JSON 回退"}</strong><p>${contentDataSource==="supabase"?"前台已读取 Supabase 中的游戏、公告、兑换码、站点设置及商城目录。":contentDataSource==="mixed"?"部分远端资源读取失败；其他成功项目仍显示在线数据，缺失项目按各模块兜底策略处理。":"当前公开内容使用本地 JSON 兜底资料；请检查 Supabase 连接与公开内容 RPC/表权限。"}</p></div></div>
       <div class="admin-stats-grid">${cards.map(([label,value,sub,icon,href])=>`<a class="admin-stat-card" href="#admin/${href}"><span class="admin-stat-icon">${icon}</span><strong>${Number(value||0).toLocaleString("zh-CN")}</strong><b>${label}</b><small>${safe(sub)}</small></a>`).join("")}</div>
       <div class="admin-module-grid" aria-label="其他管理工具">
         <a class="admin-stat-card admin-module-stat-card" href="#admin/operators"><span class="admin-stat-icon">🔐</span><strong>→</strong><b>游戏运营后台模板</b><small>集中保存游戏运营地址、账号及加密密码</small></a>
@@ -5455,6 +5594,7 @@ function applyRemoteContentHydration(){
 }
 function publishRemoteContent(remoteData){
   if(!remoteData||remoteData===data)return;
+  hydrateShopCatalogCache(remoteData);
   const [page,id]=location.hash.slice(1).split("/");
   const currentGameId=decodeURIComponent(id||"");
   if(["game","game-content","game-announcement"].includes(page)&&currentGameId&&!(remoteData.games||[]).some(game=>String(game.id)===currentGameId)){
@@ -5500,14 +5640,55 @@ async function syncRemoteContent(){
   return contentSyncInFlight;
 }
 async function bootQingYiContent(){
+  let localData=null;
+  const localPromise=fetchLocalContentFallback().then(value=>({ok:true,data:value}),error=>({ok:false,error}));
+  // Begin the aggregate RPC immediately, alongside the local fallback
+  // download. The public data path no longer waits for Supabase SDK initialization.
+  const remotePromise=loadContentFromSupabase(()=>localData||{}).then(value=>({ok:contentDataSource!=="json",data:value}),error=>({ok:false,error}));
   try{
-    // Local JSON is a fast first-paint fallback. SDK loading has already started
-    // in parallel by auth.js and is awaited only by the background sync below.
-    const localData=await fetchLocalContentFallback();
-    data=localData;
-    bootDataReady=true;
-    route();
-    await syncRemoteContent();
+    const first=await Promise.race([
+      localPromise.then(result=>({source:"local",result})),
+      remotePromise.then(result=>({source:"remote",result}))
+    ]);
+    if(first.source==="local"&&first.result.ok){
+      localData=first.result.data;
+      data=localData;
+      bootDataReady=true;
+      route();
+    }else if(first.source==="remote"&&first.result.ok&&Array.isArray(first.result.data?.games)&&first.result.data.games.length){
+      data=first.result.data;
+      hydrateShopCatalogCache(data);
+      bootDataReady=true;
+      route();
+    }
+
+    const [localResult,remoteResult]=await Promise.all([localPromise,remotePromise]);
+    if(localResult.ok)localData=localResult.data;
+    if(!bootDataReady&&localData){
+      data=localData;
+      bootDataReady=true;
+      route();
+    }
+    if(remoteResult.ok){
+      const hydrated=mergeRemoteContentWithLocal(remoteResult.data,localData);
+      hydrateShopCatalogCache(hydrated);
+      if(!bootDataReady){
+        data=hydrated;
+        bootDataReady=true;
+        route();
+      }else publishRemoteContent(hydrated);
+      if(contentDataSource==="supabase"){
+        contentSyncAttempt=0;
+        if(contentSyncRetryTimer){clearTimeout(contentSyncRetryTimer);contentSyncRetryTimer=null;}
+      }else scheduleContentSyncRetry();
+      return;
+    }
+    if(bootDataReady){
+      console.warn("Supabase 首次内容同步未完成，将在后台重试：",remoteResult.error?.message||remoteResult.error||"远端内容暂不可用");
+      scheduleContentSyncRetry();
+      return;
+    }
+    throw localResult.error||remoteResult.error||new Error("本地与远端内容均无法读取");
   }catch(error){
     if(!bootDataReady)app.innerHTML=`<div class="panel empty">网站数据加载失败：${safe(error.message||"请稍后重试")}</div>`;
     else {console.warn("后台同步 Supabase 内容失败：",error?.message||error);scheduleContentSyncRetry();}
@@ -5526,5 +5707,9 @@ window.addEventListener("hashchange",()=>{
   // route therefore already renders from the latest in-memory Supabase data.
   if(pendingRemoteContentHydration&&!hasBlockingEditor())pendingRemoteContentHydration=false;
 });
+window.qyPerformance={
+  getLastPublicContentSync:()=>lastRemoteContentMetrics?JSON.parse(JSON.stringify(lastRemoteContentMetrics)):null,
+  getPublicContentSource:()=>contentDataSource
+};
 scheduleShopCatalogWarmup();
 bootQingYiContent();

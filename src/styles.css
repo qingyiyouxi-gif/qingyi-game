@@ -2798,3 +2798,12 @@ body.is-game-detail .toast{bottom:94px}
   .season-date-row{gap:7px 11px}
   .game-subscriptions-summary{align-items:flex-start;flex-direction:column}
 }
+
+/* Dual-currency shop and season prize display */
+.season-prize-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.season-prize-row>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#f7faff}
+.season-prize-row strong{font-size:13px}
+.season-prize-row span{font-weight:800;color:var(--blue);font-variant-numeric:tabular-nums}
+#shopPointsPriceField[hidden],#shopCoinsPriceField[hidden]{display:none!important}
+.shop-price-pending{color:var(--muted)}
+@media(max-width:620px){.season-prize-row{grid-template-columns:1fr}.season-prize-row>div{padding:12px}}

@@ -1647,6 +1647,8 @@ async function profileDashboardPage(){
   try{
     // Core identity and level data are loaded first; slower social statistics load after the dashboard is visible.
     const {profile,stats}=await loadProfileDashboardCore(uid);
+    let qingyiCoinWallet={balance:0,lifetime_earned:0};
+    try{const {data:wallet,error:walletError}=await supabase.rpc("qy_get_my_currency_wallet");if(walletError)throw walletError;qingyiCoinWallet=wallet||qingyiCoinWallet;}catch(error){console.debug("青衣币钱包暂时无法读取：",error?.message||error);}
     if(!host?.isConnected||activeSession?.user?.id!==uid)return;
     const level=Math.max(1,Number(stats.level)||1);
     const exp=Math.max(0,Number(stats.experience)||0);
@@ -1679,6 +1681,7 @@ async function profileDashboardPage(){
           <div class="profile-dashboard-growth-top"><div><strong>Lv.${level}</strong><span>${title}</span></div><div class="profile-dashboard-exp">${exp.toLocaleString("zh-CN")} / ${need.toLocaleString("zh-CN")} EXP</div></div>
           <div class="profile-dashboard-progress" role="progressbar" aria-label="升级进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
           <div class="profile-dashboard-growth-bottom"><span>${progress}% · 距离下一级还差 ${Math.max(0,need-exp)} EXP</span><strong>青衣积分 ${Number(stats.points)||0}</strong></div>
+          <div class="profile-dashboard-growth-bottom"><span>青衣币仅通过限时活动及赛季结算获得</span><strong>青衣币 ${Number(qingyiCoinWallet.balance)||0}</strong></div>
         </section>
         <section class="profile-dashboard-actions-section">
           <div class="profile-dashboard-section-title"><div><span class="profile-kicker">QUICK ACCESS</span><h3>常用功能</h3></div></div>
@@ -1689,7 +1692,8 @@ async function profileDashboardPage(){
             <a href="#seasons"><span>🏆</span><strong>赛季排行</strong><small>查看赛季经验与排名</small></a>
             <a href="#messages"><span>✉</span><strong>我的聊天</strong><small>一对一私信与群聊统一列表</small></a>
             <a href="#shop/orders"><span>▣</span><strong>商城订单</strong><small>查看兑换记录</small></a>
-            <a href="#profile/ledger/points"><span>◈</span><strong>积分记录</strong><small>查看积分变动</small></a>
+            <a href="#profile/ledger/points"><span>◈</span><strong>积分记录</strong><small>查看青衣积分变动</small></a>
+            <a href="#profile/ledger/qingyi-coins"><span>🪙</span><strong>青衣币记录</strong><small>查看活动与赛季奖励</small></a>
             <a href="#services"><span>◎</span><strong>玩家服务</strong><small>客服工单、我的聊天与举报申诉</small></a>
           </div>
         </section>
@@ -1811,22 +1815,22 @@ async function profileContentPage(kind="posts"){
 }
 async function profileLedgerPage(kind="points"){
   if(!activeSession){app.innerHTML=`<section class="profile-page profile-subpage"><div class="panel empty"><h2>请先登录</h2><button class="primary" id="profileLogin">登录 / 注册</button></div></section>`;$("#profileLogin")?.addEventListener("click",openAuth);return;}
-  const isXp=kind==="experience",title=isXp?"经验记录":"积分记录";
-  app.innerHTML=`<section class="profile-page profile-subpage"><a class="profile-subpage-back" href="#profile">← 返回个人中心</a><header class="profile-subpage-heading"><span class="profile-kicker">PLAYER HISTORY</span><h1>成长记录</h1><p>查询青衣积分与玩家经验的历史变动。</p></header><div class="profile-content-switch"><a class="${isXp?"":"active"}" href="#profile/ledger/points">积分记录</a><a class="${isXp?"active":""}" href="#profile/ledger/experience">经验记录</a></div><div class="profile-ledger-page panel"><div class="profile-loading">正在加载${title}…</div></div></section>`;
+  const isXp=kind==="experience",isCoin=kind==="qingyi-coins",title=isXp?"经验记录":isCoin?"青衣币记录":"青衣积分记录";
+  app.innerHTML=`<section class="profile-page profile-subpage"><a class="profile-subpage-back" href="#profile">← 返回个人中心</a><header class="profile-subpage-heading"><span class="profile-kicker">PLAYER HISTORY</span><h1>成长与货币记录</h1><p>青衣积分用于装饰类商品；青衣币仅由限时活动和赛季结算发放，用于游戏内充值福利与现金红包。</p></header><div class="profile-content-switch"><a class="${!isXp&&!isCoin?"active":""}" href="#profile/ledger/points">青衣积分</a><a class="${isCoin?"active":""}" href="#profile/ledger/qingyi-coins">青衣币</a><a class="${isXp?"active":""}" href="#profile/ledger/experience">经验记录</a></div><div class="profile-ledger-page panel"><div class="profile-loading">正在加载${title}…</div></div></section>`;
   const host=$(".profile-ledger-page"),pageSize=20;
   let offset=0,hasMore=true,loading=false;
   async function loadMore(){
     if(loading||!hasMore)return;
     loading=true;const button=$("#profileLedgerLoadMore");if(button)button.disabled=true;
     try{
-      const table=isXp?"qy_experience_transactions":"qy_point_transactions";
+      const table=isXp?"qy_experience_transactions":isCoin?"qy_qingyi_coin_transactions":"qy_point_transactions";
       const fields=isXp?"amount,source_type,description,created_at":"amount,balance_after,transaction_type,description,created_at";
       const {data:rows,error}=await supabase.from(table).select(fields).eq("user_id",activeSession.user.id).order("created_at",{ascending:false}).range(offset,offset+pageSize-1);
       if(error)throw error;
       const list=Array.isArray(rows)?rows:[];
       if(offset===0)host.innerHTML="";
-      const html=list.map(row=>`<div class="profile-ledger-row"><div><strong>${safe(row.description||row.transaction_type||row.source_type||"成长记录")}</strong><small>${safe(profileFormatDate(row.created_at))}${!isXp?` · 变动后余额 ${Number(row.balance_after)||0}`:""}</small></div><span class="${Number(row.amount)>=0?"ledger-positive":"ledger-negative"}">${Number(row.amount)>0?"+":""}${Number(row.amount)||0} ${isXp?"EXP":"积分"}</span></div>`).join("");
-      if(offset===0&&!html)host.innerHTML=`<div class="profile-empty-state"><span>${isXp?"⬆":"◈"}</span><strong>暂时没有${title}</strong><p>后续获得的${title}会记录在这里。</p></div>`;
+      const html=list.map(row=>`<div class="profile-ledger-row"><div><strong>${safe(row.description||row.transaction_type||row.source_type||"成长记录")}</strong><small>${safe(profileFormatDate(row.created_at))}${!isXp?` · 变动后余额 ${Number(row.balance_after)||0}`:""}</small></div><span class="${Number(row.amount)>=0?"ledger-positive":"ledger-negative"}">${Number(row.amount)>0?"+":""}${Number(row.amount)||0} ${isXp?"EXP":isCoin?"青衣币":"青衣积分"}</span></div>`).join("");
+      if(offset===0&&!html)host.innerHTML=`<div class="profile-empty-state"><span>${isXp?"⬆":isCoin?"🪙":"◈"}</span><strong>暂时没有${title}</strong><p>${isCoin?"青衣币只会通过限时活动奖励和赛季结算发放，不支持积分兑换、充值或玩家转账。":`后续获得的${title}会记录在这里。`}</p></div>`;
       else if(html)host.insertAdjacentHTML("beforeend",html);
       offset+=list.length;hasMore=list.length===pageSize;
       host.querySelector(".profile-load-more")?.remove();
@@ -2409,7 +2413,7 @@ async function seasonPage(){
     let selected=rows[0].season_key;
     const render=async()=>{
       const season=rows.find(item=>item.season_key===selected)||rows[0];
-      host.innerHTML=`<div class="season-toolbar"><div><span class="profile-kicker">${season.status==="completed"?"SEASON ARCHIVE":"CURRENT SEASON"}</span><h2>${safe(season.name)}</h2><p>${safe(season.description||"参与签到、社区互动及其他成长活动，积累赛季经验。")}</p></div><select id="seasonSelect" aria-label="选择赛季">${rows.map(item=>`<option value="${safe(item.season_key)}" ${item.season_key===selected?"selected":""}>${safe(item.name)}${item.status==="completed"?"（已结束）":"（进行中）"}</option>`).join("")}</select></div><div class="season-date-row"><span>开始：${safe(profileFormatDate(season.starts_at,true))}</span><span>结束：${safe(profileFormatDate(season.ends_at,true))}</span><span class="season-state ${season.status}">${season.status==="completed"?"赛季已结算":"赛季进行中"}</span></div><div class="season-rule-note">赛季经验按赛季期间实际入账的社区经验流水累计，不会扣除或改变玩家现有累计经验。赛季结束后由管理员结算前三名限定徽章。</div><div class="season-ranking-host"><div class="profile-loading">正在读取排行榜…</div></div>`;
+      host.innerHTML=`<div class="season-toolbar"><div><span class="profile-kicker">${season.status==="completed"?"SEASON ARCHIVE":"CURRENT SEASON"}</span><h2>${safe(season.name)}</h2><p>${safe(season.description||"参与签到、社区互动及其他成长活动，积累赛季经验。")}</p></div><select id="seasonSelect" aria-label="选择赛季">${rows.map(item=>`<option value="${safe(item.season_key)}" ${item.season_key===selected?"selected":""}>${safe(item.name)}${item.status==="completed"?"（已结束）":"（进行中）"}</option>`).join("")}</select></div><div class="season-date-row"><span>开始：${safe(profileFormatDate(season.starts_at,true))}</span><span>结束：${safe(profileFormatDate(season.ends_at,true))}</span><span class="season-state ${season.status}">${season.status==="completed"?"赛季已结算":"赛季进行中"}</span></div><div class="season-rule-note">赛季经验按赛季期间实际入账的社区经验流水累计，不会扣除或改变玩家现有累计经验。前三名获得赛季限定徽章及对应青衣币奖励。青衣币只能通过限时活动和赛季结算获得，不支持充值或积分兑换。</div><div class="season-prize-row"><div><strong>🥇 第一名</strong><span>${Number(season.reward_rank1_qingyi_coins||0).toLocaleString("zh-CN")} 青衣币</span></div><div><strong>🥈 第二名</strong><span>${Number(season.reward_rank2_qingyi_coins||0).toLocaleString("zh-CN")} 青衣币</span></div><div><strong>🥉 第三名</strong><span>${Number(season.reward_rank3_qingyi_coins||0).toLocaleString("zh-CN")} 青衣币</span></div></div><div class="season-ranking-host"><div class="profile-loading">正在读取排行榜…</div></div>`;
       $("#seasonSelect")?.addEventListener("change",event=>{selected=event.target.value;render();});
       const rankingHost=host.querySelector(".season-ranking-host");
       const {data:leaderboard,error:leaderboardError}=await supabase.rpc("qy_get_season_leaderboard",{p_season_key:selected,p_limit:50});
@@ -3323,19 +3327,22 @@ function shopProductImage(product,large=false){
     ? `<img class="${large?"shop-detail-image":"shop-card-image"}" data-shop-image src="${safe(src)}" alt="${safe(product.name||"商城商品")}" loading="lazy">`
     : `<div class="${large?"shop-detail-image":"shop-card-image"} shop-image-placeholder"><span>青</span></div>`;
 }
+function shopCurrencyLabel(product){return product?.currency_type==="qingyi_coin"?"青衣币":"青衣积分";}
+function shopProductGroupLabel(group){return ({cosmetic:"装饰外观",game_topup:"游戏内充值福利",cash_redemption:"现金红包"})[group]||"商城商品";}
+function shopProductPrice(product){return Math.max(0,Number(product?.currency_type==="qingyi_coin"?product?.price_qingyi_coins:product?.price_points)||0);}
 function shopProductCard(product,categoryName=""){
   const stockOut=product.stock_quantity!==null&&product.stock_quantity!==undefined&&Number(product.stock_quantity)<=0;
   const priceMarkup=product.is_price_pending
     ? '<strong class="shop-price-pending">敬请期待</strong>'
-    : `<strong>${Number(product.price_points)||0}<small> 青衣积分</small></strong>`;
+    : `<strong>${shopProductPrice(product).toLocaleString("zh-CN")}<small> ${shopCurrencyLabel(product)}</small></strong>`;
   return `<a class="shop-product-card ${product.is_price_pending?"is-price-pending":""}" href="#shop/${Number(product.id)}">
     <div class="shop-product-media">${shopProductImage(product)}${product.is_featured?'<span class="shop-featured-tag">精选</span>':""}${product.is_price_pending?'<span class="shop-soldout-tag shop-coming-soon-tag">敬请期待</span>':stockOut?'<span class="shop-soldout-tag">暂时售罄</span>':""}</div>
     <div class="shop-product-copy">
-      <div class="shop-product-meta"><span>${safe(categoryName||shopTypeLabels[product.product_type]||"商城商品")}</span><span>${safe(shopTypeLabels[product.product_type]||"商品")}</span></div>
+      <div class="shop-product-meta"><span>${safe(categoryName||shopTypeLabels[product.product_type]||"商城商品")}</span><span>${safe(shopProductGroupLabel(product.item_group))}</span></div>
       <h3>${safe(product.name||"未命名商品")}</h3>
       ${product.subtitle?`<p class="shop-product-subtitle">${safe(product.subtitle)}</p>`:""}
       <p class="shop-product-summary">${safe(product.short_description||"青衣商城精选商品")}</p>
-      <div class="shop-product-requirement">${product.is_price_pending?"积分价格待公布":`最低 Lv.${Math.max(1,Number(product.required_level)||1)} · ${safe(shopStockLabel(product))}`}</div>
+      <div class="shop-product-requirement">${product.is_price_pending?"价格待公布":`最低 Lv.${Math.max(1,Number(product.required_level)||1)} · ${safe(shopStockLabel(product))}`}</div>
       <div class="shop-product-bottom">${priceMarkup}<span>查看详情 →</span></div>
     </div>
   </a>`;
@@ -3354,7 +3361,9 @@ async function shopViewerState({force=false}={}){
   const cacheEntry=shopViewerCache;
   const request=(async()=>{
     const {profile,stats}=await loadProfileDashboardCore(uid);
-    return {signedIn:true,banned:!!profile?.is_banned,level:Math.max(1,Number(stats?.level)||1),points:Math.max(0,Number(stats?.points)||0),displayName:profile?.display_name||"青衣玩家"};
+    const {data:wallet,error:walletError}=await supabase.rpc("qy_get_my_currency_wallet");
+    if(walletError)throw walletError;
+    return {signedIn:true,banned:!!profile?.is_banned,level:Math.max(1,Number(stats?.level)||1),points:Math.max(0,Number(stats?.points)||0),qingyiCoins:Math.max(0,Number(wallet?.balance)||0),displayName:profile?.display_name||"青衣玩家"};
   })();
   cacheEntry.promise=request;
   try{
@@ -3382,7 +3391,7 @@ async function fetchShopCatalogData(){
   const [categoryResult,productResult]=await Promise.all([
     client.from("qy_shop_categories").select("id,name,slug,description,icon,sort_order").eq("is_active",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
     // Only fetch fields used by the catalogue cards, filters and sorting; long descriptions and content_data belong to the detail view.
-    client.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,is_featured,sort_order,created_at").eq("is_published",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("created_at",{ascending:false})
+    client.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,product_type,item_group,currency_type,image_url,price_points,price_qingyi_coins,is_price_pending,required_level,stock_quantity,is_featured,sort_order,created_at").eq("is_published",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("created_at",{ascending:false})
   ]);
   const failed=categoryResult.error||productResult.error;
   if(failed)throw failed;
@@ -3467,11 +3476,11 @@ function shopOrderStatusClass(status){return ({pending:"is-pending",processing:"
 
 async function shopPage(){
   app.innerHTML=`<section class="shop-page">
-    <header class="shop-hero"><div class="shop-hero-copy"><span class="shop-eyebrow">QINGYI EXCHANGE STORE</span><h1>青衣商城</h1><p>使用青衣积分兑换精选商品，探索属于玩家的专属福利。</p><div class="shop-hero-tags"><span>积分兑换</span><span>等级解锁</span><span>精选好物</span></div><a class="shop-campaign-hero-link" href="#shop/campaigns">查看限时活动与成长任务 →</a></div><div class="shop-hero-art" aria-hidden="true">青</div></header>
+    <header class="shop-hero"><div class="shop-hero-copy"><span class="shop-eyebrow">QINGYI EXCHANGE STORE</span><h1>青衣商城</h1><p>青衣积分兑换装饰外观；青衣币兑换游戏内充值福利与现金红包。</p><div class="shop-hero-tags"><span>双货币规则</span><span>等级解锁</span><span>活动专属奖励</span></div><a class="shop-campaign-hero-link" href="#shop/campaigns">查看限时活动与成长任务 →</a></div><div class="shop-hero-art" aria-hidden="true">青</div></header>
     <section class="shop-player-strip" id="shopPlayerStrip"><div><strong>玩家专属商城</strong><small>登录后可查看自己的积分与等级资格。</small></div><button type="button" class="shop-login-button" id="shopLoginButton">登录账号</button></section>
     <section class="shop-featured-section" id="shopFeaturedSection" hidden><div class="shop-section-heading"><div><span class="shop-eyebrow">FEATURED</span><h2>精选商品</h2><p>青衣商城推荐好物</p></div></div><div class="shop-featured-grid" id="shopFeaturedGrid"></div></section>
     <section class="shop-catalog-section"><div class="shop-section-heading"><div><span class="shop-eyebrow">CATALOG</span><h2>全部商品</h2><p id="shopProductCount">正在读取商品资料…</p></div></div>
-      <div class="shop-toolbar"><label class="shop-search"><span aria-hidden="true">⌕</span><input id="shopSearchInput" type="search" placeholder="搜索商品名称、介绍或 SKU"></label><label class="shop-sort-label"><span>排序</span><select id="shopSortSelect"><option value="recommended">推荐排序</option><option value="price-asc">积分由低到高</option><option value="price-desc">积分由高到低</option><option value="newest">最新上架</option></select></label></div>
+      <div class="shop-toolbar"><label class="shop-search"><span aria-hidden="true">⌕</span><input id="shopSearchInput" type="search" placeholder="搜索商品名称、介绍或 SKU"></label><label class="shop-sort-label"><span>排序</span><select id="shopSortSelect"><option value="recommended">推荐排序</option><option value="price-asc">同币种内价格由低到高</option><option value="price-desc">同币种内价格由高到低</option><option value="newest">最新上架</option></select></label></div>
       <div class="shop-category-pills" id="shopCategoryFilters"><button type="button" class="is-active" data-shop-category="all">全部商品</button></div>
       <div class="shop-product-grid" id="shopProductGrid"><div class="shop-loading">正在载入青衣商城…</div></div>
       <div class="shop-load-more-wrap" id="shopLoadMoreWrap" hidden><button type="button" class="shop-load-more" id="shopLoadMore">加载更多商品</button></div>
@@ -3500,7 +3509,7 @@ async function shopPage(){
   viewerPromise.then(viewer=>{
     if(!playerStrip.isConnected)return;
     if(viewer.signedIn&&!viewer.error){
-      playerStrip.innerHTML=`<div class="shop-player-identity"><span class="shop-player-avatar">青</span><span><strong>${safe(viewer.displayName)}</strong><small>当前等级 Lv.${viewer.level} · ${viewer.points.toLocaleString("zh-CN")} 青衣积分</small></span></div><div class="shop-player-action-buttons"><a href="#shop/campaigns" class="shop-player-action-button">活动与成长奖励 <span>→</span></a><a href="#shop/orders" class="shop-player-action-button">我的兑换订单 <span>→</span></a><a href="#profile" class="shop-player-action-button">个人中心 <span>→</span></a></div>`;
+      playerStrip.innerHTML=`<div class="shop-player-identity"><span class="shop-player-avatar">青</span><span><strong>${safe(viewer.displayName)}</strong><small>当前等级 Lv.${viewer.level} · ${viewer.points.toLocaleString("zh-CN")} 青衣积分 · ${viewer.qingyiCoins.toLocaleString("zh-CN")} 青衣币</small></span></div><div class="shop-player-action-buttons"><a href="#shop/campaigns" class="shop-player-action-button">活动与成长奖励 <span>→</span></a><a href="#shop/orders" class="shop-player-action-button">我的兑换订单 <span>→</span></a><a href="#profile" class="shop-player-action-button">个人中心 <span>→</span></a></div>`;
     }else if(viewer.signedIn){
       playerStrip.innerHTML='<div><strong>暂时无法读取玩家资格</strong><small>商品仍可浏览，请稍后刷新以查看积分与等级。</small></div>';
     }
@@ -3518,8 +3527,8 @@ async function shopPage(){
       const text=`${row.name||""} ${row.subtitle||""} ${row.short_description||""} ${row.sku||""}`.toLowerCase();
       return categoryOk&&(!query||text.includes(query));
     });
-    if(sortMode==="price-asc")list.sort((a,b)=>(Number(a.price_points)||0)-(Number(b.price_points)||0));
-    else if(sortMode==="price-desc")list.sort((a,b)=>(Number(b.price_points)||0)-(Number(a.price_points)||0));
+    if(sortMode==="price-asc")list.sort((a,b)=>(a.currency_type===b.currency_type?shopProductPrice(a)-shopProductPrice(b):(a.currency_type==="points"?-1:1)));
+    else if(sortMode==="price-desc")list.sort((a,b)=>(a.currency_type===b.currency_type?shopProductPrice(b)-shopProductPrice(a):(a.currency_type==="qingyi_coin"?-1:1)));
     else if(sortMode==="newest")list.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
     else list.sort((a,b)=>(Number(b.is_featured)-Number(a.is_featured))||(Number(a.sort_order)||0)-(Number(b.sort_order)||0));
     return list;
@@ -3558,7 +3567,7 @@ async function shopProductPage(productId){
     :Promise.resolve({data:[],error:null});
   const loadingNode=$(".shop-detail-loading");
   const [productResult,categoryResult,viewer,historyResult]=await Promise.all([
-    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,content_data,created_at").eq("id",id).eq("is_published",true).eq("is_archived",false).maybeSingle(),
+    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,item_group,currency_type,image_url,price_points,price_qingyi_coins,is_price_pending,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,content_data,created_at").eq("id",id).eq("is_published",true).eq("is_archived",false).maybeSingle(),
     supabase.from("qy_shop_categories").select("id,name").eq("is_active",true),
     viewerPromise,
     historyPromise
@@ -3572,7 +3581,7 @@ async function shopProductPage(productId){
   const category=categories.find(row=>Number(row.id)===Number(product.category_id));
   const stockOut=product.stock_quantity!==null&&product.stock_quantity!==undefined&&Number(product.stock_quantity)<=0;
   const pricePending=!!product.is_price_pending;
-  const requiredLevel=Math.max(1,Number(product.required_level)||1),price=Math.max(0,Number(product.price_points)||0);
+  const requiredLevel=Math.max(1,Number(product.required_level)||1),price=shopProductPrice(product),currencyLabel=shopCurrencyLabel(product),balance=product.currency_type==="qingyi_coin"?Number(viewer.qingyiCoins)||0:Number(viewer.points)||0;
   const purchaseLimit=Math.max(0,Number(product.purchase_limit_per_user)||0);
   const content=product.content_data&&typeof product.content_data==="object"?product.content_data:{};
   const features=Array.isArray(content.features)?content.features.filter(x=>typeof x==="string"&&x.trim()):[];
@@ -3588,39 +3597,39 @@ async function shopProductPage(productId){
   const remainingStock=product.stock_quantity===null||product.stock_quantity===undefined?99:Math.max(0,Number(product.stock_quantity)||0);
   const maxQuantity=Math.min(99,remainingLimit,remainingStock);
   let baseEligible=true,eligibility="",eligibilityClass="shop-eligibility-neutral",loginNeeded=false;
-  if(pricePending){eligibility="该商品的青衣积分价格尚未确定，敬请期待。";baseEligible=false;}
-  else if(!viewer.signedIn){eligibility="登录后可以查看自己的青衣积分、等级及兑换资格。";loginNeeded=true;baseEligible=false;}
+  if(pricePending){eligibility=`该商品的${currencyLabel}价格尚未确定，敬请期待。`;baseEligible=false;}
+  else if(!viewer.signedIn){eligibility=`登录后可以查看自己的${currencyLabel}余额、等级及兑换资格。`;loginNeeded=true;baseEligible=false;}
   else if(viewer.error){eligibility="暂时无法核实你的积分和等级，请稍后刷新页面。";baseEligible=false;}
   else if(viewer.banned){eligibility="当前账号受到平台互动限制，暂不能参与商城兑换。";eligibilityClass="shop-eligibility-blocked";baseEligible=false;}
   else if(viewer.level<requiredLevel){eligibility=`当前等级 Lv.${viewer.level}，该商品要求 Lv.${requiredLevel}，暂不符合等级条件。`;eligibilityClass="shop-eligibility-blocked";baseEligible=false;}
   else if(purchaseHistoryError){eligibility="暂时无法核实你的累计兑换数量，请稍后刷新页面。";eligibilityClass="shop-eligibility-blocked";baseEligible=false;}
   else if(maxQuantity<=0&&purchaseLimit>0&&remainingLimit<=0){eligibility=`已达到该商品每人累计兑换上限（${purchaseLimit} 件）。`;eligibilityClass="shop-eligibility-blocked";baseEligible=false;}
   else if(stockOut){eligibility="该商品目前库存不足，暂时无法兑换。";eligibilityClass="shop-eligibility-blocked";baseEligible=false;}
-  else if(viewer.points<price){eligibility=`当前有 ${viewer.points.toLocaleString("zh-CN")} 积分，还差 ${(price-viewer.points).toLocaleString("zh-CN")} 积分。`;eligibilityClass="shop-eligibility-blocked";baseEligible=false;}
-  else{eligibility=`基础条件符合：当前 Lv.${viewer.level}，积分 ${viewer.points.toLocaleString("zh-CN")}。${purchaseLimit>0?`已累计兑换 ${purchasedQuantity}/${purchaseLimit} 件。`:""}`;eligibilityClass="shop-eligibility-ready";}
+  else if(balance<price){eligibility=`当前有 ${balance.toLocaleString("zh-CN")} ${currencyLabel}，还差 ${(price-balance).toLocaleString("zh-CN")} ${currencyLabel}。`;eligibilityClass="shop-eligibility-blocked";baseEligible=false;}
+  else{eligibility=`基础条件符合：当前 Lv.${viewer.level}，${currencyLabel} ${balance.toLocaleString("zh-CN")}。${purchaseLimit>0?`已累计兑换 ${purchasedQuantity}/${purchaseLimit} 件。`:""}`;eligibilityClass="shop-eligibility-ready";}
 
   app.innerHTML=`<section class="shop-page shop-detail-page">
     <div class="shop-detail-top"><a href="#shop" class="shop-back-link">← 返回青衣商城</a><div class="shop-detail-top-actions"><a href="#shop/orders" class="shop-profile-link">我的兑换订单</a><span class="shop-eyebrow">QINGYI EXCHANGE STORE</span></div></div>
     <div class="shop-detail-layout">
       <div class="shop-detail-media">${shopProductImage(product,true)}</div>
       <div class="shop-detail-main">
-        <div class="shop-product-meta"><span>${safe(category?.name||"青衣商城")}</span><span>${safe(shopTypeLabels[product.product_type]||"商品")}</span>${product.is_featured?'<span class="shop-featured-tag-inline">精选商品</span>':""}</div>
+        <div class="shop-product-meta"><span>${safe(category?.name||"青衣商城")}</span><span>${safe(shopProductGroupLabel(product.item_group))}</span>${product.is_featured?'<span class="shop-featured-tag-inline">精选商品</span>':""}</div>
         <h1>${safe(product.name)}</h1>
         ${product.subtitle?`<p class="shop-detail-subtitle">${safe(product.subtitle)}</p>`:""}
         <p class="shop-detail-description">${safe(product.description||product.short_description||"暂无详细介绍。")}</p>
-        <div class="shop-detail-price ${pricePending?"is-pending":""}"><strong>${pricePending?"敬请期待":price.toLocaleString("zh-CN")}</strong><span>${pricePending?"积分价格待公布":"青衣积分 / 件"}</span></div>
+        <div class="shop-detail-price ${pricePending?"is-pending":""}"><strong>${pricePending?"敬请期待":price.toLocaleString("zh-CN")}</strong><span>${pricePending?"价格待公布":`${currencyLabel} / 件`}</span></div>
         <div class="shop-detail-terms">
           <div><small>兑换等级</small><strong>Lv.${requiredLevel} 及以上</strong></div>
           <div><small>库存状态</small><strong>${safe(shopStockLabel(product))}</strong></div>
           <div><small>每人累计上限</small><strong>${purchaseLimit>0?`${purchaseLimit} 件`:"不限"}</strong></div>
         </div>
-        <section class="shop-eligibility ${eligibilityClass}" id="shopEligibility" aria-live="polite"><strong>兑换资格</strong><p>${safe(eligibility)}</p>${viewer.signedIn&&!viewer.error?`<small>当前账户：${safe(viewer.displayName)} · Lv.${viewer.level} · ${viewer.points.toLocaleString("zh-CN")} 积分</small>`:""}</section>
-        ${pricePending?'<section class="shop-purchase-box shop-coming-soon-panel"><strong>敬请期待</strong><p>商品已上架展示，积分价格确定后开放兑换。</p></section>':loginNeeded?'<button type="button" class="shop-login-button shop-detail-login" id="shopDetailLogin">登录后兑换</button>':`<section class="shop-purchase-box">
-          <div class="shop-purchase-fields"><label>兑换数量<input id="shopPurchaseQuantity" type="number" min="1" max="${Math.max(1,maxQuantity)}" step="1" value="1" ${!baseEligible?"disabled":""}></label><div class="shop-purchase-total"><small>本次合计</small><strong id="shopPurchaseTotal">${price.toLocaleString("zh-CN")} 积分</strong></div></div>
+        <section class="shop-eligibility ${eligibilityClass}" id="shopEligibility" aria-live="polite"><strong>兑换资格</strong><p>${safe(eligibility)}</p>${viewer.signedIn&&!viewer.error?`<small>当前账户：${safe(viewer.displayName)} · Lv.${viewer.level} · ${viewer.points.toLocaleString("zh-CN")} 青衣积分 · ${viewer.qingyiCoins.toLocaleString("zh-CN")} 青衣币</small>`:""}</section>
+        ${pricePending?`<section class="shop-purchase-box shop-coming-soon-panel"><strong>敬请期待</strong><p>商品已上架展示，${currencyLabel}价格确定后开放兑换。</p></section>`:loginNeeded?'<button type="button" class="shop-login-button shop-detail-login" id="shopDetailLogin">登录后兑换</button>':`<section class="shop-purchase-box">
+          <div class="shop-purchase-fields"><label>兑换数量<input id="shopPurchaseQuantity" type="number" min="1" max="${Math.max(1,maxQuantity)}" step="1" value="1" ${!baseEligible?"disabled":""}></label><div class="shop-purchase-total"><small>本次合计</small><strong id="shopPurchaseTotal">${price.toLocaleString("zh-CN")} ${currencyLabel}</strong></div></div>
           ${maxQuantity>0?`<small class="shop-purchase-hint">本次最多可兑换 ${maxQuantity} 件${purchaseLimit>0?` · 已兑换 ${purchasedQuantity} 件`:""}</small>`:""}
           <label class="shop-buyer-note">订单备注（选填）<textarea id="shopBuyerNote" rows="2" maxlength="500" placeholder="如有领取或联系方面的说明，可填写在这里。" ${!baseEligible?"disabled":""}></textarea></label>
           <button type="button" class="shop-purchase-cta" id="shopPurchaseBtn" ${!baseEligible?"disabled":""}>${baseEligible?"确认兑换":"暂时无法兑换"}</button>
-          <p class="shop-purchase-message" id="shopPurchaseMessage" role="status" aria-live="polite">兑换成功后会生成订单，并在同一事务中扣除积分和库存。</p>
+          <p class="shop-purchase-message" id="shopPurchaseMessage" role="status" aria-live="polite">兑换成功后会生成订单，并在同一事务中扣除对应货币和库存。游戏充值福利与现金红包由管理员人工核验及交付。</p>
         </section>`}
       </div>
     </div>
@@ -3649,26 +3658,26 @@ async function shopProductPage(productId){
       const quantity=Number(quantityInput.value),retrying=!!pendingRequestKey&&pendingRequestQuantity===quantity;
       const valid=Number.isInteger(quantity)&&quantity>=1&&quantity<=99&&(quantity<=maxQuantity||retrying);
       const total=valid?price*quantity:0;
-      if(purchaseTotal)purchaseTotal.textContent=`${total.toLocaleString("zh-CN")} 积分`;
-      const affordable=valid&&(retrying||total<=viewer.points);
+      if(purchaseTotal)purchaseTotal.textContent=`${total.toLocaleString("zh-CN")} ${currencyLabel}`;
+      const affordable=valid&&(retrying||total<=balance);
       purchaseButton.disabled=!(retrying||(baseEligible&&valid&&affordable));
       if(!valid&&maxQuantity>0)purchaseMessage.textContent=`请输入 1 至 ${maxQuantity} 之间的整数数量。`;
-      else if(valid&&!affordable)purchaseMessage.textContent=`积分不足：本次需要 ${total.toLocaleString("zh-CN")} 积分，当前只有 ${viewer.points.toLocaleString("zh-CN")} 积分。`;
-      else if(retrying)purchaseMessage.textContent="正在重试上一次请求编号；若原订单已成功，系统只会返回该订单，不会重复扣积分。";
-      else purchaseMessage.textContent="确认后将立即生成订单并扣除相应积分；待处理订单可在订单记录中取消。";
+      else if(valid&&!affordable)purchaseMessage.textContent=`${currencyLabel}不足：本次需要 ${total.toLocaleString("zh-CN")}，当前只有 ${balance.toLocaleString("zh-CN")}。`;
+      else if(retrying)purchaseMessage.textContent="正在重试上一次请求编号；若原订单已成功，系统只会返回该订单，不会重复扣对应货币。";
+      else purchaseMessage.textContent=`确认后将立即生成订单并扣除相应${currencyLabel}；待处理订单可在订单记录中取消。`;
       return {quantity,total,valid:valid&&affordable};
     };
     quantityInput.addEventListener("input",syncPurchaseState);syncPurchaseState();
-    if(pendingRequestKey)purchaseMessage.textContent="检测到上一次尚未确认的兑换请求。重试会使用原请求编号，不会重复扣积分；请勿修改兑换数量。";
+    if(pendingRequestKey)purchaseMessage.textContent="检测到上一次尚未确认的兑换请求。重试会使用原请求编号，不会重复扣对应货币；请勿修改兑换数量。";
     purchaseButton.addEventListener("click",async()=>{
       const current=syncPurchaseState();if(!current.valid||!activeSession?.user?.id)return;
-      if(!confirm(`确认兑换「${product.name}」× ${current.quantity} 件？本次将扣除 ${current.total.toLocaleString("zh-CN")} 青衣积分。`))return;
+      if(!confirm(`确认兑换「${product.name}」× ${current.quantity} 件？本次将扣除 ${current.total.toLocaleString("zh-CN")} ${currencyLabel}。`))return;
       if(!pendingRequestKey){
         pendingRequestKey=newShopRequestKey();pendingRequestQuantity=current.quantity;
         if(requestStorageKey){try{sessionStorage.setItem(requestStorageKey,JSON.stringify({key:pendingRequestKey,quantity:pendingRequestQuantity,createdAt:Date.now()}));}catch{}}
       }
       if(pendingRequestQuantity!==current.quantity){purchaseMessage.textContent="上一次兑换请求尚未确认。请先使用原数量重试，或前往订单记录核对，避免重复兑换。";return;}
-      purchaseButton.disabled=true;purchaseButton.textContent="正在提交兑换…";purchaseMessage.textContent="正在进行积分、等级、库存及兑换上限核验，请勿关闭页面。";
+      purchaseButton.disabled=true;purchaseButton.textContent="正在提交兑换…";purchaseMessage.textContent=`正在核验${currencyLabel}、等级、库存及兑换上限，请勿关闭页面。`;
       try{
         const {data:result,error:purchaseError}=await supabase.rpc("qy_shop_purchase",{
           p_product_id:id,p_quantity:current.quantity,p_request_key:pendingRequestKey,p_buyer_note:$("#shopBuyerNote")?.value.trim()||""
@@ -3684,7 +3693,7 @@ async function shopProductPage(productId){
       }catch(error){
         purchaseMessage.textContent=shopPurchaseErrorText(error);
         const message=String(error?.message||"");
-        const definitive=/(积分不足|等级不足|库存不足|兑换上限|账号已被限制|商品当前不可兑换|参数无效|不能超过|兑换数量必须)/.test(message);
+        const definitive=/(积分不足|青衣币余额不足|余额不足|等级不足|库存不足|兑换上限|账号已被限制|商品当前不可兑换|商品价格尚未确定|参数无效|不能超过|兑换数量必须)/.test(message);
         if(definitive){
           pendingRequestKey=null;pendingRequestQuantity=null;
           if(requestStorageKey){try{sessionStorage.removeItem(requestStorageKey);}catch{}}
@@ -3702,7 +3711,7 @@ async function shopOrdersPage(pageNumber=1){
   const host=$("#shopOrdersContent");
   if(!activeSession?.user?.id){host.innerHTML='<div class="shop-empty-state"><strong>登录后查看兑换订单</strong><p>订单仅对下单玩家本人及管理员开放。</p><button class="shop-login-button" id="shopOrdersLogin" type="button">登录账号</button></div>';$("#shopOrdersLogin")?.addEventListener("click",openAuth);return;}
   if(!supabase){host.innerHTML='<div class="shop-empty-state"><strong>订单服务暂时不可用</strong><p>请稍后重试。</p></div>';return;}
-  const {data:orders,error,count}=await supabase.from("qy_shop_orders").select("id,order_number,user_id,product_id,product_snapshot,quantity,unit_price_points,total_points,status,buyer_note,fulfillment_message,created_at,fulfilled_at,cancelled_at",{count:"exact"}).eq("user_id",activeSession.user.id).order("created_at",{ascending:false}).order("id",{ascending:false}).range(from,from+pageSize-1);
+  const {data:orders,error,count}=await supabase.from("qy_shop_orders").select("id,order_number,user_id,product_id,product_snapshot,quantity,currency_type,unit_price_points,total_points,unit_price_qingyi_coins,total_qingyi_coins,status,buyer_note,fulfillment_message,created_at,fulfilled_at,cancelled_at",{count:"exact"}).eq("user_id",activeSession.user.id).order("created_at",{ascending:false}).order("id",{ascending:false}).range(from,from+pageSize-1);
   if(error){host.innerHTML=`<div class="shop-empty-state"><strong>订单读取失败</strong><p>${safe(shopPurchaseErrorText(error))}</p><button class="shop-load-more" id="shopOrdersRetry" type="button">重新加载</button></div>`;$("#shopOrdersRetry")?.addEventListener("click",()=>shopOrdersPage(page));return;}
   const rows=orders||[];
   if(!rows.length){host.innerHTML='<div class="shop-empty-state"><strong>还没有兑换订单</strong><p>你兑换的商品会显示在这里。</p><a class="shop-load-more" href="#shop">前往青衣商城</a></div>';return;}
@@ -3710,19 +3719,19 @@ async function shopOrdersPage(pageNumber=1){
     const snap=order.product_snapshot&&typeof order.product_snapshot==="object"?order.product_snapshot:{};
     const image=contentImageUrl(snap.image_url);
     const status=shopOrderStatusLabels[order.status]||order.status;
-    return `<article class="shop-order-card"><div class="shop-order-main"><div class="shop-order-image">${image?`<img src="${safe(image)}" alt="${safe(snap.name||"商品")}" loading="lazy">`:'<span>青</span>'}</div><div class="shop-order-copy"><div class="shop-order-head"><strong>${safe(snap.name||"商城商品")}</strong><span class="shop-order-status ${shopOrderStatusClass(order.status)}">${safe(status)}</span></div><small>订单号：${safe(order.order_number)}</small><small>下单时间：${safe(shopOrderDate(order.created_at))}</small><small>数量：${Number(order.quantity)} 件 · 单价：${Number(order.unit_price_points).toLocaleString("zh-CN")} 积分</small><b class="shop-order-total">合计 ${Number(order.total_points).toLocaleString("zh-CN")} 青衣积分</b></div></div>${order.buyer_note?`<div class="shop-order-note"><strong>我的备注：</strong>${safe(order.buyer_note)}</div>`:""}${order.fulfillment_message?`<div class="shop-order-fulfillment"><strong>领取 / 处理说明</strong><p>${safe(order.fulfillment_message)}</p></div>`:""}<div class="shop-order-actions">${order.status==="pending"?`<button type="button" class="shop-order-cancel" data-shop-cancel-order="${Number(order.id)}" data-shop-order-page="${page}">取消订单并退回积分</button>`:""}${order.fulfilled_at?`<small>完成时间：${safe(shopOrderDate(order.fulfilled_at))}</small>`:""}</div></article>`;
+    return `<article class="shop-order-card"><div class="shop-order-main"><div class="shop-order-image">${image?`<img src="${safe(image)}" alt="${safe(snap.name||"商品")}" loading="lazy">`:'<span>青</span>'}</div><div class="shop-order-copy"><div class="shop-order-head"><strong>${safe(snap.name||"商城商品")}</strong><span class="shop-order-status ${shopOrderStatusClass(order.status)}">${safe(status)}</span></div><small>订单号：${safe(order.order_number)}</small><small>下单时间：${safe(shopOrderDate(order.created_at))}</small><small>数量：${Number(order.quantity)} 件 · 单价：${order.currency_type==="qingyi_coin"?Number(order.unit_price_qingyi_coins):Number(order.unit_price_points)} ${order.currency_type==="qingyi_coin"?"青衣币":"青衣积分"}</small><b class="shop-order-total">合计 ${Number(order.currency_type==="qingyi_coin"?order.total_qingyi_coins:order.total_points).toLocaleString("zh-CN")} ${order.currency_type==="qingyi_coin"?"青衣币":"青衣积分"}</b></div></div>${order.buyer_note?`<div class="shop-order-note"><strong>我的备注：</strong>${safe(order.buyer_note)}</div>`:""}${order.fulfillment_message?`<div class="shop-order-fulfillment"><strong>领取 / 处理说明</strong><p>${safe(order.fulfillment_message)}</p></div>`:""}<div class="shop-order-actions">${order.status==="pending"?`<button type="button" class="shop-order-cancel" data-shop-cancel-order="${Number(order.id)}" data-shop-order-page="${page}">取消订单并退回对应货币</button>`:""}${order.fulfilled_at?`<small>完成时间：${safe(shopOrderDate(order.fulfilled_at))}</small>`:""}</div></article>`;
   }).join("")}</div><div class="shop-orders-pagination"><button type="button" class="shop-load-more" id="shopOrdersPrev" ${page<=1?"disabled":""}>上一页</button><span>第 ${page} 页 · 共 ${Number(count)||0} 笔订单</span><button type="button" class="shop-load-more" id="shopOrdersNext" ${(from+pageSize)>=Number(count||0)?"disabled":""}>下一页</button></div>`;
   host.querySelectorAll("img").forEach(image=>image.addEventListener("error",()=>{const fallback=document.createElement("span");fallback.textContent="青";image.replaceWith(fallback)},{once:true}));
   $("#shopOrdersPrev")?.addEventListener("click",()=>shopOrdersPage(page-1));
   $("#shopOrdersNext")?.addEventListener("click",()=>shopOrdersPage(page+1));
   host.querySelectorAll("[data-shop-cancel-order]").forEach(button=>button.addEventListener("click",async()=>{
     const orderId=Number(button.dataset.shopCancelOrder);
-    if(!confirm("确定取消这笔待处理订单吗？积分会原路退回，有限库存也会恢复。"))return;
+    if(!confirm("确定取消这笔待处理订单吗？对应货币会原路退回，有限库存也会恢复。"))return;
     button.disabled=true;button.textContent="正在取消…";
     const {error:cancelError}=await supabase.rpc("qy_shop_cancel_order",{p_order_id:orderId});
-    if(cancelError){toast(shopPurchaseErrorText(cancelError));button.disabled=false;button.textContent="取消订单并退回积分";return;}
-    invalidateProfileDashboardCache();
-    toast("订单已取消，积分已退回。");await shopOrdersPage(page);
+    if(cancelError){toast(shopPurchaseErrorText(cancelError));button.disabled=false;button.textContent="取消订单并退回对应货币";return;}
+    invalidateProfileDashboardCache();invalidateShopViewerCache();
+    toast("订单已取消，对应货币已退回。");await shopOrdersPage(page);
   }));
 }
 
@@ -3742,7 +3751,7 @@ function shopCampaignTimeState(row){
 async function shopCampaignsPage(){
   app.innerHTML=`<section class="shop-page shop-campaign-page">
     <div class="shop-detail-top"><a href="#shop" class="shop-back-link">← 返回青衣商城</a><span class="shop-eyebrow">QINGYI EVENTS & GROWTH</span></div>
-    <header class="shop-campaign-hero"><div><span class="shop-eyebrow">LIMITED EVENTS · PLAYER GROWTH</span><h1>商城活动与成长任务</h1><p>参与限时专题，完成签到、社区交流、游戏测评或商城兑换任务，领取青衣积分与成长经验。</p><div class="shop-hero-tags"><span>限时活动</span><span>一次性奖励</span><span>进度自动核验</span></div></div><div class="shop-campaign-hero-art" aria-hidden="true">青</div></header>
+    <header class="shop-campaign-hero"><div><span class="shop-eyebrow">LIMITED EVENTS · PLAYER GROWTH</span><h1>限时活动与成长任务</h1><p>青衣币仅通过限时活动奖励与赛季结算获得，可用于兑换游戏内充值福利或现金红包。</p><div class="shop-hero-tags"><span>限时活动</span><span>一次性奖励</span><span>进度自动核验</span></div></div><div class="shop-campaign-hero-art" aria-hidden="true">青</div></header>
     <section class="shop-campaign-viewer" id="shopCampaignViewer"><strong>正在读取玩家资格…</strong></section>
     <div class="shop-campaign-list" id="shopCampaignList"><div class="shop-loading">正在读取活动…</div></div>
     <p class="shop-stage-note">成长进度来自青衣游戏已有签到、社区、测评及已完成订单记录。奖励由 Supabase 安全事务发放，每位玩家每个成长任务仅可领取一次。</p>
@@ -3752,7 +3761,7 @@ async function shopCampaignsPage(){
   try{
     const viewerPromise=shopViewerState();
     const [{data:campaigns,error:campaignError},{data:links,error:linksError}]=await Promise.all([
-      supabase.from("qy_shop_campaigns").select("id,slug,title,subtitle,description,banner_url,campaign_type,metric_key,target_value,reward_points,reward_experience,starts_at,ends_at,max_participants,is_featured,sort_order,content_data").eq("is_active",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("starts_at",{ascending:false}),
+      supabase.from("qy_shop_campaigns").select("id,slug,title,subtitle,description,banner_url,campaign_type,metric_key,target_value,reward_points,reward_experience,reward_qingyi_coins,starts_at,ends_at,max_participants,is_featured,sort_order,content_data").eq("is_active",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("starts_at",{ascending:false}),
       supabase.from("qy_shop_campaign_products").select("campaign_id,product_id")
     ]);
     if(campaignError)throw campaignError;if(linksError)throw linksError;
@@ -3762,7 +3771,7 @@ async function shopCampaignsPage(){
       ?supabase.rpc("qy_shop_get_my_campaign_status")
       :Promise.resolve({data:[],error:null});
     const productsPromise=productIds.length
-      ?supabase.from("qy_shop_products").select("id,name,image_url,price_points,required_level,stock_quantity").in("id",productIds).eq("is_published",true).eq("is_archived",false)
+      ?supabase.from("qy_shop_products").select("id,name,image_url,price_points,price_qingyi_coins,currency_type,item_group,required_level,stock_quantity").in("id",productIds).eq("is_published",true).eq("is_archived",false)
       :Promise.resolve({data:[],error:null});
     const [statusResult,productsResult,viewer]=await Promise.all([statusPromise,productsPromise,viewerPromise]);
     let statusMap=new Map(),statusWarning="";
@@ -3773,7 +3782,7 @@ async function shopCampaignsPage(){
     const viewerHost=$("#shopCampaignViewer");
     if(!viewer.signedIn)viewerHost.innerHTML='<div><strong>登录后查看成长进度</strong><small>游客可以浏览活动；登录后可查看任务进度并领取奖励。</small></div><button type="button" class="shop-login-button" id="shopCampaignLogin">登录账号</button>';
     else if(viewer.error)viewerHost.innerHTML='<div><strong>玩家资料暂时不可用</strong><small>活动仍可浏览，请稍后刷新以查看积分和等级。</small></div>';
-    else viewerHost.innerHTML=`<div class="shop-campaign-player"><span class="shop-player-avatar">青</span><span><strong>${safe(viewer.displayName)}</strong><small>Lv.${viewer.level} · ${viewer.points.toLocaleString("zh-CN")} 青衣积分${viewer.banned?" · 账号互动受限":""}</small></span></div>${viewer.banned?'<span class="shop-campaign-restricted">账号已受限制，暂时不能领取活动奖励</span>':'<a class="shop-profile-link" href="#shop/orders">我的兑换订单 ↗</a>'}`;
+    else viewerHost.innerHTML=`<div class="shop-campaign-player"><span class="shop-player-avatar">青</span><span><strong>${safe(viewer.displayName)}</strong><small>Lv.${viewer.level} · ${viewer.points.toLocaleString("zh-CN")} 青衣积分 · ${viewer.qingyiCoins.toLocaleString("zh-CN")} 青衣币${viewer.banned?" · 账号互动受限":""}</small></span></div>${viewer.banned?'<span class="shop-campaign-restricted">账号已受限制，暂时不能领取活动奖励</span>':'<a class="shop-profile-link" href="#shop/orders">我的兑换订单 ↗</a>'}`;
     $("#shopCampaignLogin")?.addEventListener("click",openAuth);
     const stateLabels={live:"进行中",upcoming:"即将开始",ended:"已结束",invalid:"时间未设置"};
     const campaignHtml=rows.map(row=>{
@@ -3781,7 +3790,7 @@ async function shopCampaignsPage(){
       const linked=productLinks.filter(x=>Number(x.campaign_id)===Number(row.id)).map(x=>productMap.get(Number(x.product_id))).filter(Boolean);
       const stateClass=state==="live"?"is-live":state==="upcoming"?"is-upcoming":"is-ended";
       const banner=contentImageUrl(row.banner_url);
-      const linkedHtml=linked.length?`<div class="shop-campaign-products">${linked.map(product=>`<a class="shop-campaign-product" href="#shop/${Number(product.id)}"><span>${safe(product.name)}</span><small>${Number(product.price_points).toLocaleString("zh-CN")} 积分 · Lv.${Number(product.required_level)||1}</small></a>`).join("")}</div>`:"";
+      const linkedHtml=linked.length?`<div class="shop-campaign-products">${linked.map(product=>`<a class="shop-campaign-product" href="#shop/${Number(product.id)}"><span>${safe(product.name)}</span><small>${shopProductPrice(product).toLocaleString("zh-CN")} ${shopCurrencyLabel(product)} · Lv.${Number(product.required_level)||1}</small></a>`).join("")}</div>`:"";
       if(row.campaign_type==="promotion"){
         return `<article class="shop-campaign-card shop-campaign-promo ${row.is_featured?"is-featured":""}">${banner?`<img class="shop-campaign-banner" src="${safe(banner)}" alt="${safe(row.title)}" loading="lazy">`:""}<div class="shop-campaign-card-body"><div class="shop-campaign-card-tags"><span class="shop-campaign-kind">商城专题</span><span class="shop-campaign-state ${stateClass}">${stateLabels[state]}</span>${row.is_featured?'<span class="shop-campaign-featured">精选活动</span>':""}</div><h2>${safe(row.title)}</h2>${row.subtitle?`<p class="shop-campaign-subtitle">${safe(row.subtitle)}</p>`:""}<p class="shop-campaign-description">${safe(row.description||"查看本期精选商品与活动说明。")}</p><div class="shop-campaign-period">活动时间：${safe(shopCampaignDate(row.starts_at))} – ${safe(shopCampaignDate(row.ends_at))}</div>${content.terms?`<div class="shop-campaign-terms">${safe(content.terms)}</div>`:""}${linkedHtml}</div></article>`;
       }
@@ -3800,7 +3809,7 @@ async function shopCampaignsPage(){
       else if(full)claimButton='<span class="shop-campaign-restricted">奖励名额已领完</span>';
       else if(canClaim)claimButton=`<button type="button" class="shop-campaign-claim" data-shop-campaign-claim="${Number(row.id)}">领取奖励</button>`;
       else claimButton=`<a class="shop-campaign-progress-link" href="${safe(taskLink)}">继续完成任务 →</a>`;
-      return `<article class="shop-campaign-card shop-campaign-mission ${row.is_featured?"is-featured":""}">${banner?`<img class="shop-campaign-banner" src="${safe(banner)}" alt="${safe(row.title)}" loading="lazy">`:""}<div class="shop-campaign-card-body"><div class="shop-campaign-card-tags"><span class="shop-campaign-kind">成长任务</span><span class="shop-campaign-state ${stateClass}">${stateLabels[state]}</span>${row.is_featured?'<span class="shop-campaign-featured">精选活动</span>':""}</div><h2>${safe(row.title)}</h2>${row.subtitle?`<p class="shop-campaign-subtitle">${safe(row.subtitle)}</p>`:""}<p class="shop-campaign-description">${safe(row.description||"完成目标即可领取奖励。")}</p><div class="shop-campaign-period">活动时间：${safe(shopCampaignDate(row.starts_at))} – ${safe(shopCampaignDate(row.ends_at))}</div><div class="shop-campaign-progress-head"><strong>${safe(shopCampaignMetricLabels[row.metric_key]||"任务进度")}</strong><span>${safe(progressText)}</span></div><div class="shop-campaign-progress"><span style="width:${statusReadable?percent:0}%"></span></div><div class="shop-campaign-rewards">${Number(row.reward_points)>0?`<span>+${Number(row.reward_points).toLocaleString("zh-CN")} 青衣积分</span>`:""}${Number(row.reward_experience)>0?`<span>+${Number(row.reward_experience).toLocaleString("zh-CN")} EXP</span>`:""}${row.max_participants?`<small>限 ${Number(row.max_participants)} 人 · 已领取 ${Number(status?.claimed_count)||0}</small>`:""}</div><div class="shop-campaign-actions">${claimButton}</div>${linkedHtml}</div></article>`;
+      return `<article class="shop-campaign-card shop-campaign-mission ${row.is_featured?"is-featured":""}">${banner?`<img class="shop-campaign-banner" src="${safe(banner)}" alt="${safe(row.title)}" loading="lazy">`:""}<div class="shop-campaign-card-body"><div class="shop-campaign-card-tags"><span class="shop-campaign-kind">成长任务</span><span class="shop-campaign-state ${stateClass}">${stateLabels[state]}</span>${row.is_featured?'<span class="shop-campaign-featured">精选活动</span>':""}</div><h2>${safe(row.title)}</h2>${row.subtitle?`<p class="shop-campaign-subtitle">${safe(row.subtitle)}</p>`:""}<p class="shop-campaign-description">${safe(row.description||"完成目标即可领取奖励。")}</p><div class="shop-campaign-period">活动时间：${safe(shopCampaignDate(row.starts_at))} – ${safe(shopCampaignDate(row.ends_at))}</div><div class="shop-campaign-progress-head"><strong>${safe(shopCampaignMetricLabels[row.metric_key]||"任务进度")}</strong><span>${safe(progressText)}</span></div><div class="shop-campaign-progress"><span style="width:${statusReadable?percent:0}%"></span></div><div class="shop-campaign-rewards">${Number(row.reward_points)>0?`<span>+${Number(row.reward_points).toLocaleString("zh-CN")} 青衣积分</span>`:""}${Number(row.reward_experience)>0?`<span>+${Number(row.reward_experience).toLocaleString("zh-CN")} EXP</span>`:""}${Number(row.reward_qingyi_coins)>0?`<span>+${Number(row.reward_qingyi_coins).toLocaleString("zh-CN")} 青衣币</span>`:""}${row.max_participants?`<small>限 ${Number(row.max_participants)} 人 · 已领取 ${Number(status?.claimed_count)||0}</small>`:""}</div><div class="shop-campaign-actions">${claimButton}</div>${linkedHtml}</div></article>`;
     }).join("");
     $("#shopCampaignList").innerHTML=statusWarning?`<div class="shop-campaign-warning">${safe(statusWarning)}</div>`:"";
     $("#shopCampaignList").innerHTML+=(campaignHtml||'<div class="shop-empty-state"><strong>暂时没有进行中的商城活动</strong><p>新活动开放后会在这里显示，记得回来看看。</p><a class="shop-load-more" href="#shop">返回青衣商城</a></div>');
@@ -3810,8 +3819,8 @@ async function shopCampaignsPage(){
       button.disabled=true;button.textContent="正在领取…";
       const {data:result,error:claimError}=await supabase.rpc("qy_shop_claim_campaign",{p_campaign_id:id});
       if(claimError){toast(shopPurchaseErrorText(claimError));button.disabled=false;button.textContent="领取成长奖励";return;}
-      const awarded=[];if(Number(result?.reward_points)>0)awarded.push(`+${Number(result.reward_points).toLocaleString("zh-CN")} 积分`);if(Number(result?.reward_experience)>0)awarded.push(`+${Number(result.reward_experience).toLocaleString("zh-CN")} EXP`);
-      invalidateProfileDashboardCache();
+      const awarded=[];if(Number(result?.reward_points)>0)awarded.push(`+${Number(result.reward_points).toLocaleString("zh-CN")} 青衣积分`);if(Number(result?.reward_experience)>0)awarded.push(`+${Number(result.reward_experience).toLocaleString("zh-CN")} EXP`);if(Number(result?.reward_qingyi_coins)>0)awarded.push(`+${Number(result.reward_qingyi_coins).toLocaleString("zh-CN")} 青衣币`);
+      invalidateProfileDashboardCache();invalidateShopViewerCache();
       toast(`奖励领取成功：${awarded.join(" · ")||"已完成"}`);refreshNotificationBadge();await shopCampaignsPage();
     }));
   }catch(error){$("#shopCampaignList").innerHTML=`<div class="shop-empty-state"><strong>活动读取失败</strong><p>${safe(adminErrorText(error))}</p><button class="shop-load-more" id="shopCampaignRetry" type="button">重试</button></div>`;$("#shopCampaignRetry")?.addEventListener("click",shopCampaignsPage);}
@@ -3821,7 +3830,7 @@ async function shopCampaignsPage(){
 // QingYi Game · Stage 6A shop catalog administration
 async function adminLoadShopCatalog(){
   const [{data:products,error:productError},{data:categories,error:categoryError}]=await Promise.all([
-    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,sort_order,content_data,updated_at").order("sort_order",{ascending:true}).order("id",{ascending:false}),
+    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,description,product_type,item_group,currency_type,image_url,price_points,price_qingyi_coins,is_price_pending,required_level,stock_quantity,purchase_limit_per_user,is_featured,is_published,is_archived,sort_order,content_data,updated_at").order("sort_order",{ascending:true}).order("id",{ascending:false}),
     supabase.from("qy_shop_categories").select("id,slug,name,description,icon,sort_order,is_active,updated_at").order("sort_order",{ascending:true}).order("id",{ascending:true})
   ]);
   if(productError)throw productError;if(categoryError)throw categoryError;
@@ -3833,7 +3842,7 @@ async function adminShopPage(section="overview"){
   if(section==="categories"){await adminShopCategoriesPage();return}
   if(section==="orders"){await adminShopOrdersPage();return}
   if(section==="campaigns"){await adminShopCampaignsPage();return}
-  app.innerHTML=`<section class="admin-shell">${adminPageHeader("青衣商城管理","维护商品、分类、限时活动、成长任务及兑换订单。玩家兑换由数据库安全事务完成。")}<div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>商品数据源：Supabase</strong><p>商品、活动与领取记录由数据库保存，管理员负责运营配置，玩家进度由现有行为记录自动核验。</p></div></div><div class="admin-module-grid admin-shop-module-grid"><a href="#admin/shop/products"><strong>商品管理</strong><span>新增商品、定价、等级门槛、库存设定、封面及发布状态。</span><b>管理商品 →</b></a><a href="#admin/shop/categories"><strong>商品分类</strong><span>管理分类名称、说明、图标、排序及启用状态。</span><b>管理分类 →</b></a><a href="#admin/shop/campaigns"><strong>活动与成长任务</strong><span>设置限时专题、任务目标、积分/经验奖励及活动名额。</span><b>管理活动 →</b></a><a href="#admin/shop/orders"><strong>兑换订单</strong><span>查看玩家订单、处理交付、取消订单并安全退回积分。</span><b>管理订单 →</b></a></div><div class="admin-shop-scope-note"><strong>6C / 6D 运营说明</strong><p>商品兑换由数据库原子事务结算。活动奖励根据活动期间的真实行为进度核验；专题活动只关联展示商品，不自动改变商品售价。</p></div><div class="admin-crud-card"><div class="admin-section-heading"><div><h2>商城目录概览</h2><p>读取商品、分类及活动数量。</p></div><button class="admin-small-btn" id="adminShopRefresh" type="button">刷新</button></div><div class="admin-shop-kpis" id="adminShopKpis"><div class="admin-shop-kpi-skeleton">正在读取…</div></div></div></section>`;
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("青衣商城管理","维护商品、分类、限时活动、成长任务及兑换订单。玩家兑换由数据库安全事务完成。")}<div class="admin-source-banner"><span class="admin-source-dot"></span><div><strong>商品数据源：Supabase</strong><p>商品、活动与领取记录由数据库保存，管理员负责运营配置，玩家进度由现有行为记录自动核验。</p></div></div><div class="admin-module-grid admin-shop-module-grid"><a href="#admin/shop/products"><strong>商品管理</strong><span>新增商品、定价、等级门槛、库存设定、封面及发布状态。</span><b>管理商品 →</b></a><a href="#admin/shop/categories"><strong>商品分类</strong><span>管理分类名称、说明、图标、排序及启用状态。</span><b>管理分类 →</b></a><a href="#admin/shop/campaigns"><strong>活动与成长任务</strong><span>设置限时专题、任务目标、积分/经验/青衣币奖励及活动名额。</span><b>管理活动 →</b></a><a href="#admin/shop/orders"><strong>兑换订单</strong><span>查看玩家订单、处理交付、取消订单并安全退回对应货币。</span><b>管理订单 →</b></a></div><div class="admin-shop-scope-note"><strong>6C / 6D 运营说明</strong><p>商品兑换由数据库原子事务结算。活动奖励根据活动期间的真实行为进度核验；专题活动只关联展示商品，不自动改变商品售价。</p></div><div class="admin-crud-card"><div class="admin-section-heading"><div><h2>商城目录概览</h2><p>读取商品、分类及活动数量。</p></div><button class="admin-small-btn" id="adminShopRefresh" type="button">刷新</button></div><div class="admin-shop-kpis" id="adminShopKpis"><div class="admin-shop-kpi-skeleton">正在读取…</div></div></div></section>`;
   try{
     const [{products,categories},{data:campaigns,error:campaignError}]=await Promise.all([adminLoadShopCatalog(),supabase.from("qy_shop_campaigns").select("id,is_active,is_archived")]);
     if(campaignError)throw campaignError;
@@ -3847,16 +3856,16 @@ async function adminShopPage(section="overview"){
 }
 async function adminShopOrdersPage(){
   const pageSize=50;let currentPage=0;
-  app.innerHTML=`<section class="admin-shell">${adminPageHeader("商城兑换订单","查看玩家兑换记录、处理交付或取消订单。取消待处理/处理中的订单会在同一数据库事务中退回积分并恢复有限库存。")}
+  app.innerHTML=`<section class="admin-shell">${adminPageHeader("商城兑换订单","查看玩家兑换记录、处理交付或取消订单。取消待处理/处理中的订单会在同一数据库事务中退回对应货币并恢复有限库存。")}
     <div class="admin-shop-subnav"><a href="#admin/shop" class="admin-back">商城总览</a><a href="#admin/shop/products" class="admin-back">商品管理</a><a href="#admin/shop/categories" class="admin-back">商品分类</a><a href="#admin/shop/campaigns" class="admin-back">活动与任务</a></div>
     <div class="admin-crud-toolbar admin-shop-order-filters"><label class="admin-search-field"><span>订单号 / 玩家 UID</span><input id="adminShopOrderSearch" type="search" placeholder="QY20261130-… 或 UUID"></label><select id="adminShopOrderStatus" class="admin-toolbar-select"><option value="">全部状态</option><option value="pending">待处理</option><option value="processing">处理中</option><option value="fulfilled">已完成</option><option value="cancelled">已取消</option></select><button class="primary" id="adminShopOrderSearchBtn" type="button">查询订单</button><button class="admin-small-btn" id="adminShopOrderReset" type="button">重置</button></div>
-    <div class="admin-crud-card"><div class="admin-section-heading"><div><h2>玩家兑换订单</h2><p id="adminShopOrderCount">正在读取订单…</p></div><span class="admin-audit-page-label" id="adminShopOrderPageLabel"></span></div><div class="admin-table-wrap"><table class="admin-data-table admin-shop-orders-table"><thead><tr><th>订单</th><th>玩家</th><th>商品</th><th>数量 / 积分</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody id="adminShopOrderRows"><tr><td colspan="7">正在读取订单…</td></tr></tbody></table></div><div class="admin-pagination" id="adminShopOrderPagination"></div><p class="admin-inline-note">兑换订单由数据库安全 RPC 处理。后台不能直接修改订单余额或库存；取消订单会自动退回积分、恢复有限库存并写入管理日志。</p></div></section>`;
+    <div class="admin-crud-card"><div class="admin-section-heading"><div><h2>玩家兑换订单</h2><p id="adminShopOrderCount">正在读取订单…</p></div><span class="admin-audit-page-label" id="adminShopOrderPageLabel"></span></div><div class="admin-table-wrap"><table class="admin-data-table admin-shop-orders-table"><thead><tr><th>订单</th><th>玩家</th><th>商品</th><th>数量 / 支付货币</th><th>状态</th><th>时间</th><th>操作</th></tr></thead><tbody id="adminShopOrderRows"><tr><td colspan="7">正在读取订单…</td></tr></tbody></table></div><div class="admin-pagination" id="adminShopOrderPagination"></div><p class="admin-inline-note">兑换订单由数据库安全 RPC 处理。后台不能直接修改订单余额或库存；取消订单会自动退回对应货币、恢复有限库存并写入管理日志。</p></div></section>`;
   const body=$("#adminShopOrderRows");
   const load=async(nextPage=currentPage)=>{
     currentPage=Math.max(0,nextPage);body.innerHTML='<tr><td colspan="7">正在读取订单…</td></tr>';
     try{
       const search=$("#adminShopOrderSearch").value.trim(),status=$("#adminShopOrderStatus").value;
-      let query=supabase.from("qy_shop_orders").select("id,order_number,user_id,product_id,product_snapshot,quantity,unit_price_points,total_points,status,buyer_note,fulfillment_message,created_at,fulfilled_at,cancelled_at",{count:"exact"}).order("created_at",{ascending:false}).order("id",{ascending:false});
+      let query=supabase.from("qy_shop_orders").select("id,order_number,user_id,product_id,product_snapshot,quantity,currency_type,unit_price_points,total_points,unit_price_qingyi_coins,total_qingyi_coins,status,buyer_note,fulfillment_message,created_at,fulfilled_at,cancelled_at",{count:"exact"}).order("created_at",{ascending:false}).order("id",{ascending:false});
       if(status)query=query.eq("status",status);
       if(search){
         if(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(search))query=query.eq("user_id",search);
@@ -3869,7 +3878,7 @@ async function adminShopOrdersPage(){
         const snapshot=order.product_snapshot&&typeof order.product_snapshot==="object"?order.product_snapshot:{};
         const statusLabel=shopOrderStatusLabels[order.status]||order.status;
         const actions=order.status==="pending"?`<button type="button" class="admin-small-btn" data-shop-order-action="processing" data-shop-order-id="${Number(order.id)}">开始处理</button><button type="button" class="admin-small-btn" data-shop-order-action="fulfilled" data-shop-order-id="${Number(order.id)}">标记完成</button><button type="button" class="admin-small-btn is-danger" data-shop-order-action="cancelled" data-shop-order-id="${Number(order.id)}">取消并退款</button>`:order.status==="processing"?`<button type="button" class="admin-small-btn" data-shop-order-action="fulfilled" data-shop-order-id="${Number(order.id)}">标记完成</button><button type="button" class="admin-small-btn is-danger" data-shop-order-action="cancelled" data-shop-order-id="${Number(order.id)}">取消并退款</button>`:'<span class="admin-cell-sub">已结束</span>';
-        return `<tr><td><strong>${safe(order.order_number)}</strong><small class="admin-cell-sub">#${Number(order.id)}</small>${order.buyer_note?`<small class="admin-cell-sub admin-order-buyer-note">备注：${safe(order.buyer_note)}</small>`:""}</td><td><strong>${safe(`玩家 ${String(order.user_id||"").slice(0,8)}`)}</strong><small class="admin-cell-sub">${safe(order.user_id)}</small></td><td><strong>${safe(snapshot.name||"商城商品")}</strong><small class="admin-cell-sub">${safe(snapshot.sku||snapshot.product_type||"")}</small></td><td>${Number(order.quantity)} 件<small class="admin-cell-sub">${Number(order.total_points).toLocaleString("zh-CN")} 积分</small></td><td><span class="shop-order-status ${shopOrderStatusClass(order.status)}">${safe(statusLabel)}</span></td><td>${safe(shopOrderDate(order.created_at))}</td><td><div class="admin-row-actions">${actions}</div></td></tr>`;
+        return `<tr><td><strong>${safe(order.order_number)}</strong><small class="admin-cell-sub">#${Number(order.id)}</small>${order.buyer_note?`<small class="admin-cell-sub admin-order-buyer-note">备注：${safe(order.buyer_note)}</small>`:""}</td><td><strong>${safe(`玩家 ${String(order.user_id||"").slice(0,8)}`)}</strong><small class="admin-cell-sub">${safe(order.user_id)}</small></td><td><strong>${safe(snapshot.name||"商城商品")}</strong><small class="admin-cell-sub">${safe(snapshot.sku||snapshot.product_type||"")}</small></td><td>${Number(order.quantity)} 件<small class="admin-cell-sub">${Number(order.currency_type==="qingyi_coin"?order.total_qingyi_coins:order.total_points).toLocaleString("zh-CN")} ${order.currency_type==="qingyi_coin"?"青衣币":"青衣积分"}</small></td><td><span class="shop-order-status ${shopOrderStatusClass(order.status)}">${safe(statusLabel)}</span></td><td>${safe(shopOrderDate(order.created_at))}</td><td><div class="admin-row-actions">${actions}</div></td></tr>`;
       }).join("")||'<tr><td colspan="7" class="admin-table-empty">没有找到符合条件的订单。</td></tr>';
       const total=Number(count)||0,totalPages=Math.max(1,Math.ceil(total/pageSize));
       $("#adminShopOrderCount").textContent=`共 ${total.toLocaleString("zh-CN")} 笔订单`;
@@ -3886,14 +3895,14 @@ async function adminShopOrdersPage(){
         }else if(nextStatus==="processing"){
           if(!confirm("确认将此订单标记为处理中？"))return;
         }else{
-          message=prompt("填写取消原因（选填；积分将自动退回，有限库存将恢复）：","订单已由管理员取消，积分已退回。");
+          message=prompt("填写取消原因（选填；对应货币将自动退回，有限库存将恢复）：","订单已由管理员取消，对应货币已退回。");
           if(message===null)return;
-          if(!confirm("确定取消此订单并退回玩家积分吗？"))return;
+          if(!confirm("确定取消此订单并退回玩家对应货币吗？"))return;
         }
         button.disabled=true;button.textContent="处理中…";
         const {error:statusError}=await supabase.rpc("qy_admin_set_shop_order_status",{p_order_id:orderId,p_status:nextStatus,p_fulfillment_message:message});
         if(statusError){toast(adminErrorText(statusError));button.disabled=false;button.textContent=nextStatus==="fulfilled"?"标记完成":nextStatus==="processing"?"开始处理":"取消并退款";return;}
-        toast(nextStatus==="fulfilled"?"订单已标记完成，交付说明已发送给玩家。":nextStatus==="processing"?"订单已进入处理中。":"订单已取消，积分已退回并恢复有限库存。");
+        toast(nextStatus==="fulfilled"?"订单已标记完成，交付说明已发送给玩家。":nextStatus==="processing"?"订单已进入处理中。":"订单已取消，对应货币已退回并恢复有限库存。");
         await load(currentPage);
       }));
     }catch(error){body.innerHTML=`<tr><td colspan="7" class="admin-table-error">${safe(adminErrorText(error))}</td></tr>`;$("#adminShopOrderCount").textContent="订单读取失败";$("#adminShopOrderPagination").innerHTML="";}
@@ -3920,7 +3929,7 @@ async function adminShopProductsPage(){
         const state=row.is_archived?"archived":row.is_published?"published":"draft";
         return matches&&catMatch&&(!status||state===status);
       });
-      tbody.innerHTML=rows.map(row=>`<tr><td><div class="admin-game-cell">${row.image_url?`<img src="${safe(row.image_url)}" alt="" loading="lazy">`:'<span class="admin-table-thumb">礼</span>'}<span><strong>${safe(row.name)}</strong><small>${safe(row.sku||`商品 #${row.id}`)}</small></span></div></td><td><div class="admin-primary-cell"><strong>${safe(catMap.get(Number(row.category_id))||"未分类")}</strong><small>${safe(({digital:"虚拟商品",physical:"实物商品",service:"服务",voucher:"兑换券"})[row.product_type]||row.product_type)}</small></div></td><td><strong class="admin-code-text">${row.is_price_pending?"待定 · 敬请期待":`${Number(row.price_points).toLocaleString("zh-CN")} 积分`}</strong></td><td>Lv.${Number(row.required_level)||1}</td><td>${row.stock_quantity===null?"不限库存":Number(row.stock_quantity)===0?'<span class="admin-status-pill is-off">无库存</span>':Number(row.stock_quantity).toLocaleString("zh-CN")}</td><td><span class="admin-status-pill ${row.is_archived||!row.is_published?"is-off":"is-live"}">${row.is_archived?"已归档":row.is_published?"已发布":"草稿"}</span>${row.is_featured?'<br><span class="admin-status-pill is-featured">精选</span>':""}</td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-edit-shop-product="${row.id}">编辑</button>${row.is_archived?`<button type="button" class="admin-small-btn" data-admin-restore-shop-product="${row.id}">恢复</button>`:`<button type="button" class="admin-small-btn" data-admin-toggle-shop-product="${row.id}">${row.is_published?"下架":"发布"}</button><button type="button" class="admin-small-btn is-danger" data-admin-archive-shop-product="${row.id}">归档</button>`}</div></td></tr>`).join("")||'<tr><td colspan="7" class="admin-table-empty">没有找到商品。可以新增商品，或调整搜索和筛选条件。</td></tr>';
+      tbody.innerHTML=rows.map(row=>`<tr><td><div class="admin-game-cell">${row.image_url?`<img src="${safe(row.image_url)}" alt="" loading="lazy">`:'<span class="admin-table-thumb">礼</span>'}<span><strong>${safe(row.name)}</strong><small>${safe(row.sku||`商品 #${row.id}`)}</small></span></div></td><td><div class="admin-primary-cell"><strong>${safe(catMap.get(Number(row.category_id))||"未分类")}</strong><small>${safe(shopProductGroupLabel(row.item_group))} · ${safe(({digital:"虚拟商品",physical:"实物商品",service:"服务",voucher:"兑换券"})[row.product_type]||row.product_type)}</small></div></td><td><strong class="admin-code-text">${row.is_price_pending?"待定 · 敬请期待":`${shopProductPrice(row).toLocaleString("zh-CN")} ${shopCurrencyLabel(row)}`}</strong></td><td>Lv.${Number(row.required_level)||1}</td><td>${row.stock_quantity===null?"不限库存":Number(row.stock_quantity)===0?'<span class="admin-status-pill is-off">无库存</span>':Number(row.stock_quantity).toLocaleString("zh-CN")}</td><td><span class="admin-status-pill ${row.is_archived||!row.is_published?"is-off":"is-live"}">${row.is_archived?"已归档":row.is_published?"已发布":"草稿"}</span>${row.is_featured?'<br><span class="admin-status-pill is-featured">精选</span>':""}</td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-edit-shop-product="${row.id}">编辑</button>${row.is_archived?`<button type="button" class="admin-small-btn" data-admin-restore-shop-product="${row.id}">恢复</button>`:`<button type="button" class="admin-small-btn" data-admin-toggle-shop-product="${row.id}">${row.is_published?"下架":"发布"}</button><button type="button" class="admin-small-btn is-danger" data-admin-archive-shop-product="${row.id}">归档</button>`}</div></td></tr>`).join("")||'<tr><td colspan="7" class="admin-table-empty">没有找到商品。可以新增商品，或调整搜索和筛选条件。</td></tr>';
     };
     paint();$("#adminShopProductSearch")?.addEventListener("input",paint);$("#adminShopProductCategory")?.addEventListener("change",paint);$("#adminShopProductStatus")?.addEventListener("change",paint);
     $("#adminShopNewProduct")?.addEventListener("click",()=>adminShopProductEditor(null));
@@ -3937,29 +3946,36 @@ function adminShopProductEditor(productId){
   const row=productId?adminCache.shopProducts.find(x=>Number(x.id)===Number(productId)):null;if(productId&&!row){toast("找不到这件商品。");return}
   const host=$("#adminShopProductFormHost");if(!host)return;
   const categories=adminCache.shopCategories||[],extra=row?.content_data&&typeof row.content_data==="object"?row.content_data:{};
-  host.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑商品":"新增商城商品"}</h2><p>商品价格使用青衣积分；等级要求在后续玩家兑换时进行服务器端校验。</p></div><button type="button" class="admin-small-btn" id="adminShopCloseProduct">关闭</button></div><form id="adminShopProductForm" class="admin-data-form"><div class="admin-form-grid">
+  host.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑商品":"新增商城商品"}</h2><p>头像框、徽章、聊天框等装饰品仅使用青衣积分；游戏内充值福利和现金红包仅使用青衣币。</p></div><button type="button" class="admin-small-btn" id="adminShopCloseProduct">关闭</button></div><form id="adminShopProductForm" class="admin-data-form"><div class="admin-form-grid">
     ${adminHtmlField("商品名称","name",row?.name||"","text",'required maxlength="160"')}${adminHtmlField("SKU（可选，唯一）","sku",row?.sku||"","text",'maxlength="80" placeholder="例如 QY-GIFT-001"')}
     <label class="admin-form-field"><span>商品分类</span><select name="category_id"><option value="">未分类</option>${categories.map(x=>`<option value="${x.id}" ${Number(row?.category_id)===Number(x.id)?"selected":""} ${!x.is_active?"disabled":""}>${safe(x.name)}${x.is_active?"":"（已停用）"}</option>`).join("")}</select></label>
     <label class="admin-form-field"><span>商品类型</span><select name="product_type"><option value="digital" ${!row||row.product_type==="digital"?"selected":""}>虚拟商品</option><option value="physical" ${row?.product_type==="physical"?"selected":""}>实物商品</option><option value="service" ${row?.product_type==="service"?"selected":""}>服务</option><option value="voucher" ${row?.product_type==="voucher"?"selected":""}>兑换券</option></select></label>
-    <label class="admin-form-field"><span>积分价格状态</span><select name="price_mode"><option value="fixed" ${!row?.is_price_pending?"selected":""}>已确定积分价格</option><option value="pending" ${row?.is_price_pending?"selected":""}>待定 · 敬请期待</option></select></label>
-    ${adminHtmlField("所需青衣积分","price_points",row?.price_points??0,"number",'required min="0" step="1"')}${adminHtmlField("最低玩家等级","required_level",row?.required_level??1,"number",'required min="1" step="1"')}${adminHtmlField("库存数量（留空表示不限）","stock_quantity",row?.stock_quantity??"","number",'min="0" step="1" placeholder="留空 = 不限库存"')}${adminHtmlField("每位玩家累计兑换上限（0不限）","purchase_limit_per_user",row?.purchase_limit_per_user??0,"number",'min="0" step="1"')}${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}${adminHtmlField("商品图片地址","image_url",row?.image_url||"","text",'placeholder="images/… 或 https://…"')}
+    <label class="admin-form-field"><span>商品用途（决定可用货币）</span><select name="item_group"><option value="cosmetic" ${!row||row.item_group==="cosmetic"?"selected":""}>装饰外观（头像框 / 徽章 / 聊天框）— 青衣积分</option><option value="game_topup" ${row?.item_group==="game_topup"?"selected":""}>游戏内充值福利 — 青衣币</option><option value="cash_redemption" ${row?.item_group==="cash_redemption"?"selected":""}>现金红包 — 青衣币</option></select></label>
+    <label class="admin-form-field"><span>价格状态</span><select name="price_mode"><option value="fixed" ${!row?.is_price_pending?"selected":""}>已确定价格</option><option value="pending" ${row?.is_price_pending?"selected":""}>待定 · 敬请期待</option></select></label>
+    <div id="shopPointsPriceField">${adminHtmlField("所需青衣积分","price_points",row?.price_points??0,"number",'min="0" step="1"')}</div><div id="shopCoinsPriceField">${adminHtmlField("所需青衣币","price_qingyi_coins",row?.price_qingyi_coins??0,"number",'min="1" step="1"')}</div>${adminHtmlField("最低玩家等级","required_level",row?.required_level??1,"number",'required min="1" step="1"')}${adminHtmlField("库存数量（留空表示不限）","stock_quantity",row?.stock_quantity??"","number",'min="0" step="1" placeholder="留空 = 不限库存"')}${adminHtmlField("每位玩家累计兑换上限（0不限）","purchase_limit_per_user",row?.purchase_limit_per_user??0,"number",'min="0" step="1"')}${adminHtmlField("排序值","sort_order",row?.sort_order??0,"number",'step="1"')}${adminHtmlField("商品图片地址","image_url",row?.image_url||"","text",'placeholder="images/… 或 https://…"')}
   </div><label class="admin-form-field admin-file-field"><span>上传商品图片（JPG / PNG / WEBP / GIF，最大 10 MB）</span><input name="image_file" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
   ${adminHtmlField("副标题","subtitle",row?.subtitle||"","text",'maxlength="160"')}${adminHtmlTextarea("简短介绍","short_description",row?.short_description||"",'rows="2" maxlength="240"')}${adminHtmlTextarea("商品详细说明","description",row?.description||"",'rows="5"')}${adminHtmlTextarea("公开扩展资料 JSON","content_data",JSON.stringify(extra,null,2),'rows="5" spellcheck="false"')}
   <p class="admin-inline-note">公开扩展资料会随商品展示。请勿在此填写仅应在成功兑换后提供的私密兑换码、领取密钥或个人资料。</p>
   <div class="admin-form-checks">${adminCheck("设为商城精选商品","is_featured",!!row?.is_featured)}${adminCheck("发布到玩家商城","is_published",!!row?.is_published&&!row?.is_archived)}</div>
   <div class="admin-form-actions"><button class="primary" type="submit">保存商品</button><button class="admin-small-btn" type="button" id="adminShopCancelProduct">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p></form></section>`;
   const form=$("#adminShopProductForm"),close=()=>{host.innerHTML=""};$("#adminShopCloseProduct").onclick=close;$("#adminShopCancelProduct").onclick=close;
-  const priceMode=form.elements.price_mode,priceInput=form.elements.price_points;
-  const syncPriceMode=()=>{const pending=priceMode.value==="pending";priceInput.disabled=pending;priceInput.required=!pending;priceInput.closest(".admin-form-field")?.classList.toggle("is-price-pending",pending);};
-  priceMode.addEventListener("change",syncPriceMode);syncPriceMode();
+  const priceMode=form.elements.price_mode,itemGroup=form.elements.item_group,pointsInput=form.elements.price_points,coinsInput=form.elements.price_qingyi_coins;
+  const syncPriceMode=()=>{
+    const pending=priceMode.value==="pending",cosmetic=itemGroup.value==="cosmetic";
+    pointsInput.disabled=pending||!cosmetic;pointsInput.required=!pending&&cosmetic;
+    coinsInput.disabled=pending||cosmetic;coinsInput.required=!pending&&!cosmetic;
+    $("#shopPointsPriceField").hidden=!cosmetic;$("#shopCoinsPriceField").hidden=cosmetic;
+  };
+  priceMode.addEventListener("change",syncPriceMode);itemGroup.addEventListener("change",syncPriceMode);syncPriceMode();
   form.addEventListener("submit",async event=>{
     event.preventDefault();const submit=form.querySelector('[type="submit"]');submit.disabled=true;
     try{
       const name=form.elements.name.value.trim(),sku=form.elements.sku.value.trim()||null;
-      const pricePending=priceMode.value==="pending";
-      const price=pricePending?Math.max(0,Number(row?.price_points)||0):Number(form.elements.price_points.value),requiredLevel=Number(form.elements.required_level.value),stockRaw=form.elements.stock_quantity.value.trim(),limit=Number(form.elements.purchase_limit_per_user.value),sort=Number(form.elements.sort_order.value)||0;
+      const pricePending=priceMode.value==="pending",itemGroupValue=itemGroup.value,currencyType=itemGroupValue==="cosmetic"?"points":"qingyi_coin";
+      const pointsPrice=pricePending?Math.max(0,Number(row?.price_points)||0):Number(form.elements.price_points.value),coinPrice=pricePending?Math.max(0,Number(row?.price_qingyi_coins)||0):Number(form.elements.price_qingyi_coins.value),requiredLevel=Number(form.elements.required_level.value),stockRaw=form.elements.stock_quantity.value.trim(),limit=Number(form.elements.purchase_limit_per_user.value),sort=Number(form.elements.sort_order.value)||0;
       if(!name)throw new Error("请填写商品名称。");
-      if(!pricePending&&(!Number.isSafeInteger(price)||price<0))throw new Error("青衣积分价格必须为非负整数。");
+      if(!pricePending&&currencyType==="points"&&(!Number.isSafeInteger(pointsPrice)||pointsPrice<0))throw new Error("装饰商品的青衣积分价格必须为非负整数。");
+      if(!pricePending&&currencyType==="qingyi_coin"&&(!Number.isSafeInteger(coinPrice)||coinPrice<1))throw new Error("游戏充值福利或现金红包的青衣币价格必须为正整数。");
       if(!Number.isSafeInteger(requiredLevel)||requiredLevel<1)throw new Error("最低等级必须是大于等于1的整数。");
       if(stockRaw!==""&&(!Number.isSafeInteger(Number(stockRaw))||Number(stockRaw)<0))throw new Error("库存必须是非负整数，留空表示不限库存。");
       if(!Number.isSafeInteger(limit)||limit<0)throw new Error("每位玩家兑换上限必须为非负整数。");
@@ -3968,7 +3984,7 @@ function adminShopProductEditor(productId){
       if(imageUrl&&!contentImageUrl(imageUrl))throw new Error("商品图片地址必须是 images/ 下的项目图片路径或有效 HTTP(S) 地址。");
       const contentData=adminJsonObject(form.elements.content_data.value,"商品公开扩展资料");
       const categoryRaw=form.elements.category_id.value;
-      const payload={category_id:categoryRaw?Number(categoryRaw):null,sku,name,subtitle:form.elements.subtitle.value.trim(),short_description:form.elements.short_description.value.trim(),description:form.elements.description.value.trim(),product_type:form.elements.product_type.value,image_url:imageUrl,price_points:price,is_price_pending:pricePending,required_level:requiredLevel,stock_quantity:stockRaw===""?null:Number(stockRaw),purchase_limit_per_user:limit,is_featured:form.elements.is_featured.checked,is_published:row?.is_archived?false:form.elements.is_published.checked,is_archived:!!row?.is_archived,sort_order:sort,content_data:contentData,updated_by:activeSession.user.id};
+      const payload={category_id:categoryRaw?Number(categoryRaw):null,sku,name,subtitle:form.elements.subtitle.value.trim(),short_description:form.elements.short_description.value.trim(),description:form.elements.description.value.trim(),product_type:form.elements.product_type.value,item_group:itemGroupValue,currency_type:currencyType,image_url:imageUrl,price_points:currencyType==="points"?pointsPrice:0,price_qingyi_coins:currencyType==="qingyi_coin"?coinPrice:0,is_price_pending:pricePending,required_level:requiredLevel,stock_quantity:stockRaw===""?null:Number(stockRaw),purchase_limit_per_user:limit,is_featured:form.elements.is_featured.checked,is_published:row?.is_archived?false:form.elements.is_published.checked,is_archived:!!row?.is_archived,sort_order:sort,content_data:contentData,updated_by:activeSession.user.id};
       if(!row)payload.created_by=activeSession.user.id;
       const result=row?await supabase.from("qy_shop_products").update(payload).eq("id",row.id):await supabase.from("qy_shop_products").insert(payload);
       if(result.error)throw result.error;
@@ -4013,7 +4029,7 @@ async function adminShopCampaignsPage(){
   const body=$("#adminShopCampaignRows");let campaigns=[],links=[],products=[];
   try{
     const [{data:campaignRows,error:campaignError},{data:linkRows,error:linkError},catalog]=await Promise.all([
-      supabase.from("qy_shop_campaigns").select("id,slug,title,subtitle,campaign_type,metric_key,target_value,reward_points,reward_experience,starts_at,ends_at,max_participants,is_active,is_archived,is_featured,sort_order,updated_at").order("sort_order",{ascending:true}).order("starts_at",{ascending:false}),
+      supabase.from("qy_shop_campaigns").select("id,slug,title,subtitle,campaign_type,metric_key,target_value,reward_points,reward_experience,reward_qingyi_coins,starts_at,ends_at,max_participants,is_active,is_archived,is_featured,sort_order,updated_at").order("sort_order",{ascending:true}).order("starts_at",{ascending:false}),
       supabase.from("qy_shop_campaign_products").select("campaign_id,product_id"),
       adminLoadShopCatalog()
     ]);
@@ -4025,7 +4041,7 @@ async function adminShopCampaignsPage(){
       body.innerHTML=filtered.map(row=>{
         const state=adminCampaignState(row),productCount=links.filter(x=>Number(x.campaign_id)===Number(row.id)).length;
         const target=row.campaign_type==="mission"?`${safe(adminCampaignMetricLabels[row.metric_key]||row.metric_key)} · ${Number(row.target_value).toLocaleString("zh-CN")}`:`关联商品 ${productCount} 件`;
-        const rewards=row.campaign_type==="mission"?[Number(row.reward_points)>0?`${Number(row.reward_points).toLocaleString("zh-CN")} 积分`:"",Number(row.reward_experience)>0?`${Number(row.reward_experience).toLocaleString("zh-CN")} EXP`:""].filter(Boolean).join(" + "):"专题展示";
+        const rewards=row.campaign_type==="mission"?[Number(row.reward_points)>0?`${Number(row.reward_points).toLocaleString("zh-CN")} 积分`:"",Number(row.reward_experience)>0?`${Number(row.reward_experience).toLocaleString("zh-CN")} EXP`:"",Number(row.reward_qingyi_coins)>0?`${Number(row.reward_qingyi_coins).toLocaleString("zh-CN")} 青衣币`:""].filter(Boolean).join(" + "):"专题展示";
         return `<tr><td><div class="admin-primary-cell"><strong>${safe(row.title)}</strong><small>${safe(row.slug)}</small>${row.is_featured?'<span class="admin-status-pill is-featured">精选</span>':""}</div></td><td><strong>${row.campaign_type==="mission"?"成长任务":"商城专题"}</strong><small class="admin-cell-sub">${target}</small></td><td>${safe(rewards||"—")}</td><td><small>${safe(shopCampaignDate(row.starts_at))}</small><small class="admin-cell-sub">至 ${safe(shopCampaignDate(row.ends_at))}</small></td><td>${row.max_participants?`最多 ${Number(row.max_participants)} 人`:`不限人数`}</td><td><span class="admin-status-pill ${state.cls}">${state.label}</span></td><td><div class="admin-row-actions"><button type="button" class="admin-small-btn" data-admin-edit-campaign="${Number(row.id)}">编辑</button>${row.is_archived?`<button type="button" class="admin-small-btn" data-admin-restore-campaign="${Number(row.id)}">恢复</button>`:`<button type="button" class="admin-small-btn" data-admin-toggle-campaign="${Number(row.id)}" data-active="${row.is_active}">${row.is_active?"停用":"启用"}</button><button type="button" class="admin-small-btn is-danger" data-admin-archive-campaign="${Number(row.id)}">归档</button>`}</div></td></tr>`;
       }).join("")||'<tr><td colspan="7" class="admin-table-empty">暂无符合条件的活动。</td></tr>';
       $("#adminShopCampaignCount").textContent=`共 ${campaigns.length} 个活动 · 当前筛选 ${filtered.length} 个`;
@@ -4050,7 +4066,7 @@ function adminShopCampaignEditor(campaignId,campaigns,links,products){
   const build=async()=>{
     if(row){const {count,error}=await supabase.from("qy_shop_campaign_claims").select("id",{count:"exact",head:true}).eq("campaign_id",row.id);if(error)throw error;hasClaims=(Number(count)||0)>0;}
     const content=row?.content_data&&typeof row.content_data==="object"?row.content_data:{};
-    host.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑商城活动":"新增商城活动"}</h2><p>专题活动用于展示精选商品；成长任务按活动期间的真实行为进度发放积分和经验。</p></div><button type="button" class="admin-small-btn" id="adminShopCloseCampaign">关闭</button></div>
+    host.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑商城活动":"新增商城活动"}</h2><p>专题活动用于展示精选商品；成长任务按活动期间的真实行为进度发放积分、经验或青衣币。青衣币只能奖励发放，不可通过购买或积分兑换获得。</p></div><button type="button" class="admin-small-btn" id="adminShopCloseCampaign">关闭</button></div>
       <form id="adminShopCampaignForm" class="admin-data-form"><div class="admin-form-grid">
         ${adminHtmlField("活动标题","title",row?.title||"","text",'required maxlength="160"')}
         ${adminHtmlField("活动唯一标识","slug",row?.slug||"","text",'required pattern="[a-z0-9-]{2,80}" maxlength="80"')}
@@ -4068,9 +4084,10 @@ function adminShopCampaignEditor(campaignId,campaigns,links,products){
         ${adminHtmlField("目标数值","target_value",row?.target_value??1,"number",`required min="1" max="1000000000" step="1" ${hasClaims?"disabled":""}`)}
         ${adminHtmlField("奖励青衣积分","reward_points",row?.reward_points??100,"number",`min="0" max="1000000000" step="1" ${hasClaims?"disabled":""}`)}
         ${adminHtmlField("奖励经验 EXP","reward_experience",row?.reward_experience??10,"number",`min="0" max="5000" step="1" ${hasClaims?"disabled":""}`)}
+        ${adminHtmlField("限时活动奖励青衣币","reward_qingyi_coins",row?.reward_qingyi_coins??0,"number",`min="0" max="1000000000" step="1" ${hasClaims?"disabled":""}`)}
         ${adminHtmlField("活动人数上限（留空不限）","max_participants",row?.max_participants??"","number",'min="1" step="1"')}
       </div><p class="admin-inline-note">签到任务读取 qy_daily_checkins；社区任务读取帖子/评论；测评任务读取 game_reviews；商城任务只统计已完成订单。取消订单不会计入完成兑换。</p></section>
-      <section class="admin-campaign-products"><div class="admin-section-heading"><div><h3>关联商品（可多选）</h3><p>活动展示关联商品入口；不自动打折，也不会改动商品积分价格。</p></div></div><div class="admin-campaign-product-picks">${products.map(product=>`<label><input type="checkbox" name="product_ids" value="${Number(product.id)}" ${selected.has(Number(product.id))?"checked":""}><span><strong>${safe(product.name)}</strong><small>${Number(product.price_points).toLocaleString("zh-CN")} 积分 · ${product.is_published?"已发布":"草稿"}</small></span></label>`).join("")||'<p class="admin-inline-note">暂无可关联商品，请先在商品管理中新增商品。</p>'}</div></section>
+      <section class="admin-campaign-products"><div class="admin-section-heading"><div><h3>关联商品（可多选）</h3><p>活动展示关联商品入口；不自动打折，也不会改动商品价格。</p></div></div><div class="admin-campaign-product-picks">${products.map(product=>`<label><input type="checkbox" name="product_ids" value="${Number(product.id)}" ${selected.has(Number(product.id))?"checked":""}><span><strong>${safe(product.name)}</strong><small>${shopProductPrice(product).toLocaleString("zh-CN")} ${shopCurrencyLabel(product)} · ${product.is_published?"已发布":"草稿"}</small></span></label>`).join("")||'<p class="admin-inline-note">暂无可关联商品，请先在商品管理中新增商品。</p>'}</div></section>
       <div class="admin-form-checks">${adminCheck("精选活动","is_featured",!!row?.is_featured)}${adminCheck("保存后立即启用（按时间自动显示状态）","is_active",!!row?.is_active)}</div>
       ${hasClaims?'<p class="admin-inline-note">该活动已有玩家领取。为保护已发放奖励，不能更改活动类型、任务指标、目标数值、奖励数值或活动时间；可以调整说明、横幅和关联商品。</p>':""}
       <div class="admin-form-actions"><button class="primary" type="submit">保存活动</button><button class="admin-small-btn" type="button" id="adminCancelCampaignEditor">取消</button></div><p class="admin-form-message" data-admin-form-message role="status" aria-live="polite"></p></form></section>`;
@@ -4091,10 +4108,11 @@ function adminShopCampaignEditor(campaignId,campaigns,links,products){
           target_value:type==="mission"?Number(form.elements.target_value.value)||0:0,
           reward_points:type==="mission"?Number(form.elements.reward_points.value)||0:0,
           reward_experience:type==="mission"?Number(form.elements.reward_experience.value)||0:0,
+          reward_qingyi_coins:type==="mission"?Number(form.elements.reward_qingyi_coins.value)||0:0,
           starts_at:start,ends_at:end,max_participants:type==="mission"&&form.elements.max_participants.value.trim()?Number(form.elements.max_participants.value):null,
           is_featured:form.elements.is_featured.checked,is_active:form.elements.is_active.checked,sort_order:Number(form.elements.sort_order.value)||0,
           content_data:{...(content||{}),terms:form.elements.terms.value.trim()}};
-        if(type==="mission"&&(payload.target_value<1||payload.reward_points<0||payload.reward_experience<0||(payload.reward_points===0&&payload.reward_experience===0)))throw new Error("成长任务必须设置目标，并至少设置一种积分或经验奖励。");
+        if(type==="mission"&&(payload.target_value<1||payload.reward_points<0||payload.reward_experience<0||payload.reward_qingyi_coins<0||(payload.reward_points===0&&payload.reward_experience===0&&payload.reward_qingyi_coins===0)))throw new Error("限时任务必须设置目标，并至少设置一种积分、经验或青衣币奖励。");
         const {data:result,error}=await supabase.rpc("qy_admin_save_shop_campaign",{p_campaign_id:row?.id??null,p_payload:payload,p_product_ids:productIds});
         if(error)throw error;toast(row?"活动已更新。":"活动已创建。");await adminShopCampaignsPage();
       }catch(error){adminSetMessage(form,adminErrorText(error),true);submit.disabled=false;return;}
@@ -4585,18 +4603,19 @@ async function adminSeasonsPage(){
   const host=$("#adminSeasonRows"),formHost=$("#adminSeasonFormHost");let rows=[];
   async function load(){
     const {data,error}=await supabase.rpc("qy_admin_seasons_list");if(error)throw error;rows=Array.isArray(data)?data:[];
-    host.innerHTML=rows.length?`<div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>赛季</th><th>时间</th><th>状态</th><th>参与人数</th><th>操作</th></tr></thead><tbody>${rows.map(row=>`<tr><td><div class="admin-primary-cell"><strong>${safe(row.name)}</strong><small>${safe(row.season_key)}</small></div></td><td>${safe(profileFormatDate(row.starts_at,true))}<br>至 ${safe(profileFormatDate(row.ends_at,true))}</td><td><span class="admin-status-pill ${row.status==="active"?"is-live":row.status==="completed"?"is-off":""}">${({draft:"草稿",active:"进行中",completed:"已结束"})[row.status]}</span></td><td>${Number(row.player_count)||0}</td><td><div class="admin-row-actions">${row.status!=="completed"?`<button class="admin-small-btn" type="button" data-season-edit="${safe(row.id)}">编辑</button><button class="admin-small-btn" type="button" data-season-rebuild="${safe(row.id)}">重建积分</button>${row.status==="active"&&Date.parse(row.ends_at)<=Date.now()?`<button class="admin-small-btn is-danger" type="button" data-season-finalize="${safe(row.id)}">结算并发徽章</button>`:""}`:"<small>已结算，排名与徽章已封存</small>"}</div></td></tr>`).join("")}</tbody></table></div>`:'<p class="admin-empty-note">还没有赛季。创建赛季后，将从设定的开始时间累计玩家经验。</p>';
+    host.innerHTML=rows.length?`<div class="admin-table-wrap"><table class="admin-data-table"><thead><tr><th>赛季</th><th>时间</th><th>状态</th><th>参与人数</th><th>前三名青衣币奖励</th><th>操作</th></tr></thead><tbody>${rows.map(row=>`<tr><td><div class="admin-primary-cell"><strong>${safe(row.name)}</strong><small>${safe(row.season_key)}</small></div></td><td>${safe(profileFormatDate(row.starts_at,true))}<br>至 ${safe(profileFormatDate(row.ends_at,true))}</td><td><span class="admin-status-pill ${row.status==="active"?"is-live":row.status==="completed"?"is-off":""}">${({draft:"草稿",active:"进行中",completed:"已结束"})[row.status]}</span></td><td>${Number(row.player_count)||0}</td><td>🥇 ${Number(row.reward_rank1_qingyi_coins||0).toLocaleString("zh-CN")}<br>🥈 ${Number(row.reward_rank2_qingyi_coins||0).toLocaleString("zh-CN")}<br>🥉 ${Number(row.reward_rank3_qingyi_coins||0).toLocaleString("zh-CN")}</td><td><div class="admin-row-actions">${row.status!=="completed"?`<button class="admin-small-btn" type="button" data-season-edit="${safe(row.id)}">编辑</button><button class="admin-small-btn" type="button" data-season-rebuild="${safe(row.id)}">重建积分</button>${row.status==="active"&&Date.parse(row.ends_at)<=Date.now()?`<button class="admin-small-btn is-danger" type="button" data-season-finalize="${safe(row.id)}">结算并发放奖励</button>`:""}`:"<small>已结算，排名与徽章已封存</small>"}</div></td></tr>`).join("")}</tbody></table></div>`:'<p class="admin-empty-note">还没有赛季。创建赛季后，将从设定的开始时间累计玩家经验。</p>';
   }
   function openForm(row=null){
     const item=row||{},toInput=value=>{if(!value)return "";const date=new Date(value);if(Number.isNaN(date.getTime()))return "";const local=new Date(date.getTime()-date.getTimezoneOffset()*60000);return local.toISOString().slice(0,16);};
-    formHost.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑赛季":"创建赛季"}</h2><p>只有进行中且处于有效时间范围内的赛季会接收新经验流水。建议提前创建为草稿，确认时间后再开启。</p></div><button type="button" class="admin-small-btn" id="adminSeasonClose">关闭</button></div><form id="adminSeasonForm" class="admin-data-form"><div class="admin-form-grid"><label class="admin-form-field"><span>赛季编号（唯一）</span><input name="season_key" required maxlength="32" pattern="[A-Za-z0-9_-]{2,32}" value="${safe(item.season_key||"")}" ${row?"readonly":""} placeholder="例如 S2026-01"></label><label class="admin-form-field"><span>赛季名称</span><input name="name" required maxlength="80" value="${safe(item.name||"")}" placeholder="青衣赛季 01"></label><label class="admin-form-field"><span>开始时间</span><input name="starts_at" type="datetime-local" required value="${safe(toInput(item.starts_at))}"></label><label class="admin-form-field"><span>结束时间</span><input name="ends_at" type="datetime-local" required value="${safe(toInput(item.ends_at))}"></label><label class="admin-form-field"><span>赛季状态</span><select name="status"><option value="draft" ${item.status==="draft"||!item.status?"selected":""}>草稿</option><option value="active" ${item.status==="active"?"selected":""}>进行中</option></select></label></div><label class="admin-form-field"><span>赛季说明</span><textarea name="description" rows="3" maxlength="1000">${safe(item.description||"")}</textarea></label><div class="admin-form-actions"><button class="primary" type="submit">保存赛季</button><button class="admin-small-btn" type="button" id="adminSeasonCancel">取消</button></div><p class="admin-form-message" data-admin-form-message role="status"></p></form></section>`;
+    formHost.innerHTML=`<section class="admin-crud-card admin-editor-card"><div class="admin-section-heading"><div><h2>${row?"编辑赛季":"创建赛季"}</h2><p>只有进行中且处于有效时间范围内的赛季会接收新经验流水。建议提前创建为草稿，确认时间后再开启。</p></div><button type="button" class="admin-small-btn" id="adminSeasonClose">关闭</button></div><form id="adminSeasonForm" class="admin-data-form"><div class="admin-form-grid"><label class="admin-form-field"><span>赛季编号（唯一）</span><input name="season_key" required maxlength="32" pattern="[A-Za-z0-9_-]{2,32}" value="${safe(item.season_key||"")}" ${row?"readonly":""} placeholder="例如 S1"></label><label class="admin-form-field"><span>赛季名称</span><input name="name" required maxlength="80" value="${safe(item.name||"")}" placeholder="例如 青衣启元"></label><label class="admin-form-field"><span>开始时间</span><input name="starts_at" type="datetime-local" required value="${safe(toInput(item.starts_at))}"></label><label class="admin-form-field"><span>结束时间</span><input name="ends_at" type="datetime-local" required value="${safe(toInput(item.ends_at))}"></label><label class="admin-form-field"><span>赛季状态</span><select name="status"><option value="draft" ${item.status==="draft"||!item.status?"selected":""}>草稿</option><option value="active" ${item.status==="active"?"selected":""}>进行中</option></select></label>${adminHtmlField("第一名青衣币奖励","reward_rank1_qingyi_coins",item.reward_rank1_qingyi_coins??0,"number",'min="0" max="1000000000" step="1"')}${adminHtmlField("第二名青衣币奖励","reward_rank2_qingyi_coins",item.reward_rank2_qingyi_coins??0,"number",'min="0" max="1000000000" step="1"')}${adminHtmlField("第三名青衣币奖励","reward_rank3_qingyi_coins",item.reward_rank3_qingyi_coins??0,"number",'min="0" max="1000000000" step="1"')}</div><label class="admin-form-field"><span>赛季说明</span><textarea name="description" rows="3" maxlength="1000">${safe(item.description||"")}</textarea></label><div class="admin-form-actions"><button class="primary" type="submit">保存赛季</button><button class="admin-small-btn" type="button" id="adminSeasonCancel">取消</button></div><p class="admin-form-message" data-admin-form-message role="status"></p></form></section>`;
     const close=adminMountEditorModal(formHost);$("#adminSeasonClose")?.addEventListener("click",close);$("#adminSeasonCancel")?.addEventListener("click",close);
     $("#adminSeasonForm")?.addEventListener("submit",async event=>{
       event.preventDefault();const form=event.currentTarget,button=form.querySelector('[type="submit"]');button.disabled=true;
       try{
-        const {data,error}=await supabase.rpc("qy_admin_season_save",{
+        const {data,error}=await supabase.rpc("qy_admin_season_save_with_coin_rewards",{
           p_season_key:form.elements.season_key.value.trim(),p_name:form.elements.name.value.trim(),p_description:form.elements.description.value,
-          p_starts_at:adminLocalDateTimeToIso(form.elements.starts_at.value),p_ends_at:adminLocalDateTimeToIso(form.elements.ends_at.value),p_status:form.elements.status.value
+          p_starts_at:adminLocalDateTimeToIso(form.elements.starts_at.value),p_ends_at:adminLocalDateTimeToIso(form.elements.ends_at.value),p_status:form.elements.status.value,
+          p_reward_rank1_qingyi_coins:Number(form.elements.reward_rank1_qingyi_coins.value)||0,p_reward_rank2_qingyi_coins:Number(form.elements.reward_rank2_qingyi_coins.value)||0,p_reward_rank3_qingyi_coins:Number(form.elements.reward_rank3_qingyi_coins.value)||0
         });if(error)throw error;if(!data)throw new Error("数据库未确认赛季保存");
         close();toast("赛季资料已保存。");await load();
       }catch(error){adminSetMessage(form,adminErrorText(error),true);button.disabled=false;}
@@ -4608,7 +4627,7 @@ async function adminSeasonsPage(){
     const edit=event.target.closest("[data-season-edit]"),rebuild=event.target.closest("[data-season-rebuild]"),finalize=event.target.closest("[data-season-finalize]");
     if(edit){openForm(rows.find(row=>row.id===edit.dataset.seasonEdit));return;}
     if(rebuild){rebuild.disabled=true;try{const {data,error}=await supabase.rpc("qy_admin_rebuild_season_scores",{p_season_id:rebuild.dataset.seasonRebuild});if(error)throw error;toast(`赛季积分重建完成，统计 ${Number(data)||0} 位玩家。`);await load();}catch(error){toast(adminErrorText(error));}finally{rebuild.disabled=false;}return;}
-    if(finalize){const row=rows.find(item=>item.id===finalize.dataset.seasonFinalize);if(!confirm(`确定结算「${row?.name||"该赛季"}」吗？赛季前三名将获得限定徽章，结算后不可撤销。`))return;finalize.disabled=true;try{const {data,error}=await supabase.rpc("qy_admin_season_finalize",{p_season_id:finalize.dataset.seasonFinalize});if(error)throw error;toast(`赛季结算完成，已发放 ${Number(data?.badges_awarded)||0} 枚排名徽章。`);await load();}catch(error){toast(adminErrorText(error));}finally{finalize.disabled=false;}}
+    if(finalize){const row=rows.find(item=>item.id===finalize.dataset.seasonFinalize);if(!confirm(`确定结算「${row?.name||"该赛季"}」吗？赛季前三名将获得限定徽章及配置的青衣币奖励，结算后不可撤销。`))return;finalize.disabled=true;try{const {data,error}=await supabase.rpc("qy_admin_season_finalize",{p_season_id:finalize.dataset.seasonFinalize});if(error)throw error;toast(`赛季结算完成：${Number(data?.badges_awarded)||0} 枚排名徽章、${Number(data?.qingyi_coins_awarded)||0} 青衣币已发放。`);await load();}catch(error){toast(adminErrorText(error));}finally{finalize.disabled=false;}}
   });
 }
 

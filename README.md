@@ -275,3 +275,14 @@ python -m http.server 8000
 - 数据库迁移：`supabase/migrations/202612020060_qy_operations_seasons_sources_and_summary_data.sql`。先确认 001–059 已成功部署，再备份并执行 060。
 - 备份、解密、Staging 恢复演练及上线验收步骤见 `docs/operations/SECURITY-BACKUP-AND-RESTORE-20261202.md`、`docs/operations/DEPLOY-060-AND-BACKUP-CHECKLIST-20261202.md` 和 `NEXT-PHASE-IMPLEMENTATION-20261202.md`。
 - PostgreSQL dump 不包含 Supabase Storage 对象文件；Storage Bucket 仍需单独制定备份与恢复策略。
+
+
+## 2026-12-02 青衣商城双货币体系（迁移 061）
+
+- 青衣积分仅用于头像框、徽章、聊天框等装饰类商品；青衣币仅用于游戏内充值福利与现金红包。
+- 青衣币只由有有效起止时间的限时成长任务与赛季前三名结算发放，不支持充值、积分兑换或玩家互转。
+- 新增独立青衣币钱包及只追加交易账本；购买、退款、活动领奖、赛季结算均由数据库安全 RPC 原子处理。
+- 管理后台商品编辑器、限时活动奖励设置、赛季前三名奖励配置、个人中心钱包及流水已接入。赛季奖励默认 0，须管理员主动配置。
+- 迁移 061 依赖 001–060；备份后执行一次 `supabase/migrations/202612020061_qy_dual_currency_shop_and_rewards.sql`，再部署前端。
+- 上线指南与验收清单：`DUAL-CURRENCY-SHOP-SETUP-20261202.md`。
+- 游戏充值福利/现金红包本次采用后台订单人工交付，不包含第三方支付或自动发放通道。

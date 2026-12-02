@@ -286,3 +286,7 @@ python -m http.server 8000
 - 迁移 061 依赖 001–060；备份后执行一次 `supabase/migrations/202612020061_qy_dual_currency_shop_and_rewards.sql`，再部署前端。
 - 上线指南与验收清单：`DUAL-CURRENCY-SHOP-SETUP-20261202.md`。
 - 游戏充值福利/现金红包本次采用后台订单人工交付，不包含第三方支付或自动发放通道。
+
+## 个人中心体验优化（2026-12-02）
+
+个人中心已调整为身份与成长、社区统计、双钱包、快捷入口和最近动态的分层布局，并加入桌面/平板/手机响应式规则。实施说明见 `PROFILE-CENTER-UX-OPTIMIZATION-20261202.md`，回归检查可运行 `node test-profile-dashboard.cjs`。

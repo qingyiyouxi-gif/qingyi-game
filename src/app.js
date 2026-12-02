@@ -1642,13 +1642,16 @@ async function profileDashboardPage(){
     return;
   }
   const uid=activeSession.user.id;
-  app.innerHTML=`<section class="profile-page profile-dashboard-page"><header class="profile-dashboard-heading"><div><span class="profile-kicker">PLAYER CENTER</span><h1>个人中心</h1><p>你的玩家身份、成长进度与近期活动。</p></div></header><div class="profile-dashboard-loading panel"><span class="profile-loading">正在读取玩家资料…</span></div></section>`;
+  app.innerHTML=`<section class="profile-page profile-dashboard-page"><header class="profile-dashboard-heading"><div><span class="profile-kicker">PLAYER CENTER</span><h1>个人中心</h1><p>管理你的玩家身份、成长资产与社区活动。</p></div></header><div class="profile-dashboard-loading panel"><span class="profile-loading">正在读取玩家资料…</span></div></section>`;
   const host=$(".profile-dashboard-loading");
   try{
-    // Core identity and level data are loaded first; slower social statistics load after the dashboard is visible.
+    // Start the independent wallet request together with the core profile query.
+    // The dashboard can render as soon as identity and level data are ready.
+    const walletPromise=supabase.rpc("qy_get_my_currency_wallet").then(({data,error})=>{
+      if(error)throw error;
+      return {wallet:data||null,error:null};
+    }).catch(error=>({wallet:null,error}));
     const {profile,stats}=await loadProfileDashboardCore(uid);
-    let qingyiCoinWallet={balance:0,lifetime_earned:0};
-    try{const {data:wallet,error:walletError}=await supabase.rpc("qy_get_my_currency_wallet");if(walletError)throw walletError;qingyiCoinWallet=wallet||qingyiCoinWallet;}catch(error){console.debug("青衣币钱包暂时无法读取：",error?.message||error);}
     if(!host?.isConnected||activeSession?.user?.id!==uid)return;
     const level=Math.max(1,Number(stats.level)||1);
     const exp=Math.max(0,Number(stats.experience)||0);
@@ -1656,6 +1659,7 @@ async function profileDashboardPage(){
     const progress=Math.max(0,Math.min(100,Math.floor(exp/need*100)));
     const title=level>=50?"青衣宗师":level>=30?"一代名侠":level>=20?"江湖高手":level>=10?"青衣侠客":level>=5?"江湖新秀":"初入江湖";
     const avatar=profileAvatarHtml(profile.avatar_url,profile.display_name||"青衣玩家","profile-dashboard-avatar");
+    const joinedAt=profile.created_at?profileFormatDate(profile.created_at,false):"";
     host.outerHTML=`
       <div class="profile-dashboard-content" data-profile-dashboard-user="${safe(uid)}">
         <section class="profile-dashboard-identity panel">
@@ -1664,59 +1668,139 @@ async function profileDashboardPage(){
             <div class="profile-dashboard-identity-copy">
               <span class="profile-kicker">QINGYI PLAYER</span>
               <h2>${safe(profile.display_name||"青衣玩家")}</h2>
-              <div class="profile-dashboard-badges"><span class="pill">Lv.${level} · ${title}</span><span data-profile-featured></span>${profile.is_banned?'<span class="profile-status-banned">互动受限</span>':""}</div>
+              <div class="profile-dashboard-badges">
+                <span class="pill">Lv.${level} · ${title}</span>
+                ${profile.role==="admin"?'<span class="profile-role-badge">青衣管理员</span>':""}
+                <span data-profile-featured></span>
+                ${profile.is_banned?'<span class="profile-status-banned">互动受限</span>':""}
+              </div>
             </div>
           </div>
           <p class="profile-dashboard-bio" data-profile-bio>正在读取个人简介…</p>
-          <div class="profile-dashboard-identity-actions"><a class="primary" href="#profile/edit">编辑个人资料</a></div>
-        </section>
-        <section class="profile-dashboard-stats" aria-label="玩家数据">
-          <a href="#profile/content/posts"><strong data-profile-post-count>—</strong><span>我的帖子</span></a>
-          <a href="#profile/content/reviews"><strong data-profile-review-count>—</strong><span>游戏测评</span></a>
-          <a href="#player-followers/${uid}"><strong data-profile-follower-count>—</strong><span>粉丝</span></a>
-          <a href="#player-following/${uid}"><strong data-profile-following-count>—</strong><span>关注</span></a>
-        </section>
-        <section class="profile-dashboard-growth panel">
-          <div class="profile-dashboard-section-title"><div><span class="profile-kicker">PLAYER GROWTH</span><h3>我的成长</h3></div><a href="#profile/ledger/experience">成长记录 →</a></div>
-          <div class="profile-dashboard-growth-top"><div><strong>Lv.${level}</strong><span>${title}</span></div><div class="profile-dashboard-exp">${exp.toLocaleString("zh-CN")} / ${need.toLocaleString("zh-CN")} EXP</div></div>
-          <div class="profile-dashboard-progress" role="progressbar" aria-label="升级进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
-          <div class="profile-dashboard-growth-bottom"><span>${progress}% · 距离下一级还差 ${Math.max(0,need-exp)} EXP</span><strong>青衣积分 ${Number(stats.points)||0}</strong></div>
-          <div class="profile-dashboard-growth-bottom"><span>青衣币仅通过限时活动及赛季结算获得</span><strong>青衣币 ${Number(qingyiCoinWallet.balance)||0}</strong></div>
-        </section>
-        <section class="profile-dashboard-actions-section">
-          <div class="profile-dashboard-section-title"><div><span class="profile-kicker">QUICK ACCESS</span><h3>常用功能</h3></div></div>
-          <div class="profile-dashboard-actions">
-            <a href="#checkin"><span>日</span><strong>每日签到</strong><small>领取每日奖励</small></a>
-            <a href="#achievements"><span>🏅</span><strong>我的成就</strong><small>称号与徽章</small></a>
-            <a href="#profile/subscriptions"><span>🔔</span><strong>游戏订阅</strong><small>管理关注的游戏通知</small></a>
-            <a href="#seasons"><span>🏆</span><strong>赛季排行</strong><small>查看赛季经验与排名</small></a>
-            <a href="#messages"><span>✉</span><strong>我的聊天</strong><small>一对一私信与群聊统一列表</small></a>
-            <a href="#shop/orders"><span>▣</span><strong>商城订单</strong><small>查看兑换记录</small></a>
-            <a href="#profile/ledger/points"><span>◈</span><strong>积分记录</strong><small>查看青衣积分变动</small></a>
-            <a href="#profile/ledger/qingyi-coins"><span>🪙</span><strong>青衣币记录</strong><small>查看活动与赛季奖励</small></a>
-            <a href="#services"><span>◎</span><strong>玩家服务</strong><small>客服工单、我的聊天与举报申诉</small></a>
+          <div class="profile-dashboard-identity-footer">
+            <div class="profile-dashboard-joined">${joinedAt?`加入青衣 · ${safe(joinedAt)}`:"欢迎来到青衣游戏"}</div>
+            <div class="profile-dashboard-identity-actions">
+              <a class="primary" href="#profile/edit">编辑资料</a>
+              <a class="ghost" href="#player/${encodeURIComponent(uid)}">查看公开主页 ↗</a>
+            </div>
           </div>
         </section>
+
+        <section class="profile-dashboard-growth panel" aria-label="玩家成长">
+          <div class="profile-dashboard-section-title">
+            <div><span class="profile-kicker">PLAYER GROWTH</span><h3>我的成长</h3></div>
+            <a href="#profile/ledger/experience">成长记录 →</a>
+          </div>
+          <div class="profile-dashboard-growth-top">
+            <div><strong>Lv.${level}</strong><span>${title}</span></div>
+            <div class="profile-dashboard-exp">${exp.toLocaleString("zh-CN")} / ${need.toLocaleString("zh-CN")} EXP</div>
+          </div>
+          <div class="profile-dashboard-progress" role="progressbar" aria-label="升级进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress}"><span style="width:${progress}%"></span></div>
+          <div class="profile-dashboard-growth-bottom">
+            <span>${progress}% 已完成</span>
+            <strong>还差 ${Math.max(0,need-exp).toLocaleString("zh-CN")} EXP 升级</strong>
+          </div>
+        </section>
+
+        <section class="profile-dashboard-stats" aria-label="社区数据">
+          <a href="#profile/content/posts"><strong data-profile-post-count>—</strong><span>我的帖子</span></a>
+          <a href="#profile/content/reviews"><strong data-profile-review-count>—</strong><span>游戏测评</span></a>
+          <a href="#player-followers/${encodeURIComponent(uid)}"><strong data-profile-follower-count>—</strong><span>粉丝</span></a>
+          <a href="#player-following/${encodeURIComponent(uid)}"><strong data-profile-following-count>—</strong><span>关注</span></a>
+        </section>
+
+        <section class="profile-dashboard-wallets" aria-label="我的资产">
+          <div class="profile-dashboard-section-title">
+            <div><span class="profile-kicker">MY WALLET</span><h3>我的资产</h3></div>
+            <span class="profile-dashboard-wallet-note">两种货币，用途不同</span>
+          </div>
+          <div class="profile-dashboard-wallet-grid">
+            <a class="profile-wallet-card profile-wallet-points" href="#profile/ledger/points">
+              <span class="profile-wallet-icon" aria-hidden="true">◈</span>
+              <span class="profile-wallet-copy">
+                <small>青衣积分</small>
+                <strong data-profile-points-balance>${(Number(stats.points)||0).toLocaleString("zh-CN")}</strong>
+                <em>用于头像框、徽章、聊天框等装饰</em>
+              </span>
+              <span class="profile-wallet-link">积分记录 →</span>
+            </a>
+            <a class="profile-wallet-card profile-wallet-coins" href="#profile/ledger/qingyi-coins">
+              <span class="profile-wallet-icon" aria-hidden="true">🪙</span>
+              <span class="profile-wallet-copy">
+                <small>青衣币</small>
+                <strong data-profile-coin-balance>读取中…</strong>
+                <em data-profile-coin-desc>限时活动与赛季结算获得，可兑换充值福利或现金红包</em>
+              </span>
+              <span class="profile-wallet-link">青衣币记录 →</span>
+            </a>
+          </div>
+        </section>
+
+        <section class="profile-dashboard-actions-section">
+          <div class="profile-dashboard-section-title">
+            <div><span class="profile-kicker">QUICK ACCESS</span><h3>快捷入口</h3></div>
+            <span class="profile-dashboard-wallet-note">常用功能一站直达</span>
+          </div>
+          <div class="profile-dashboard-actions">
+            <a href="#checkin"><span aria-hidden="true">日</span><strong>每日签到</strong><small>领取每日奖励</small></a>
+            <a href="#achievements"><span aria-hidden="true">🏅</span><strong>我的成就</strong><small>查看称号与徽章</small></a>
+            <a href="#profile/subscriptions"><span aria-hidden="true">🔔</span><strong>游戏订阅</strong><small>管理关注的游戏通知</small></a>
+            <a href="#seasons"><span aria-hidden="true">🏆</span><strong>赛季排行</strong><small>查看赛季排名与奖励</small></a>
+            <a href="#messages"><span aria-hidden="true">✉</span><strong>我的聊天</strong><small>私信与群聊统一管理</small></a>
+            <a href="#shop/orders"><span aria-hidden="true">▣</span><strong>商城订单</strong><small>查看购买与兑换记录</small></a>
+            <a href="#profile/ledger/points"><span aria-hidden="true">◈</span><strong>积分记录</strong><small>查看青衣积分变动</small></a>
+            <a href="#profile/ledger/qingyi-coins"><span aria-hidden="true">🪙</span><strong>青衣币记录</strong><small>查看活动与赛季奖励</small></a>
+            <a href="#services"><span aria-hidden="true">◎</span><strong>玩家服务</strong><small>客服工单与举报申诉</small></a>
+          </div>
+        </section>
+
         <section class="profile-dashboard-recent panel">
-          <div class="profile-dashboard-section-title"><div><span class="profile-kicker">RECENT ACTIVITY</span><h3>最近发布</h3></div><a href="#profile/content/posts">查看全部 →</a></div>
-          <div class="profile-dashboard-recent-grid"><div><div class="profile-dashboard-subtitle">我的帖子 <span data-profile-post-total>—</span></div><div data-profile-post-preview><span class="profile-loading">正在读取…</span></div><a class="profile-dashboard-more" href="#profile/content/posts">全部帖子 →</a></div><div><div class="profile-dashboard-subtitle">游戏测评 <span data-profile-review-total>—</span></div><div data-profile-review-preview><span class="profile-loading">正在读取…</span></div><a class="profile-dashboard-more" href="#profile/content/reviews">全部测评 →</a></div></div>
+          <div class="profile-dashboard-section-title">
+            <div><span class="profile-kicker">RECENT ACTIVITY</span><h3>最近动态</h3></div>
+            <a href="#profile/content/posts">管理我的内容 →</a>
+          </div>
+          <div class="profile-dashboard-recent-grid">
+            <div>
+              <div class="profile-dashboard-subtitle">我的帖子 <span data-profile-post-total>—</span></div>
+              <div data-profile-post-preview><span class="profile-loading">正在读取…</span></div>
+              <a class="profile-dashboard-more" href="#profile/content/posts">查看全部帖子 →</a>
+            </div>
+            <div>
+              <div class="profile-dashboard-subtitle">游戏测评 <span data-profile-review-total>—</span></div>
+              <div data-profile-review-preview><span class="profile-loading">正在读取…</span></div>
+              <a class="profile-dashboard-more" href="#profile/content/reviews">查看全部测评 →</a>
+            </div>
+          </div>
         </section>
       </div>`;
     const dashboard=$(".profile-dashboard-content");
     if(!dashboard)return;
+    const setText=(selector,value)=>{const node=dashboard.querySelector(selector);if(node)node.textContent=String(value);};
+
+    // Wallet failure is explicit; never present an unavailable balance as a real zero.
+    walletPromise.then(({wallet,error})=>{
+      if(!dashboard.isConnected||activeSession?.user?.id!==uid)return;
+      if(error||!wallet){
+        setText("[data-profile-coin-balance]","暂不可用");
+        setText("[data-profile-coin-desc]","钱包暂时无法读取，请刷新页面重试");
+        return;
+      }
+      setText("[data-profile-coin-balance]",(Number(wallet.balance)||0).toLocaleString("zh-CN"));
+      setText("[data-profile-coin-desc]",`累计获得 ${(Number(wallet.lifetime_earned)||0).toLocaleString("zh-CN")} · 活动 / 赛季奖励，可兑换充值福利或红包`);
+    });
+
     const extras=await loadProfileDashboardExtras(uid);
     if(!dashboard.isConnected||activeSession?.user?.id!==uid)return;
-    const publicInfo=extras.publicInfo||{};
-    const bio=typeof publicInfo.bio==="string"?publicInfo.bio:"";
+    const publicInfo=extras.publicInfo||null;
+    const bio=typeof publicInfo?.bio==="string"?publicInfo.bio:"";
     const posts=extras.posts||[],reviews=extras.reviews||[];
     const postTotal=publicInfo?Number(publicInfo.post_count)||0:"—";
     const reviewTotal=Number.isFinite(extras.reviewCount)?extras.reviewCount:(publicInfo?Number(publicInfo.review_count)||0:"—");
-    const followers=Number(extras.followInfo?.follower_count)||0;
-    const following=Number(extras.followInfo?.following_count)||0;
+    const followers=extras.followInfo?Number(extras.followInfo.follower_count)||0:"—";
+    const following=extras.followInfo?Number(extras.followInfo.following_count)||0:"—";
     const gameName=id=>(data.games||[]).find(game=>game.id===id)?.name||"青衣游戏";
-    const postPreview=posts.length?posts.slice(0,2).map(row=>`<a class="profile-mini-activity" href="#community-post/${row.id}"><span class="profile-mini-activity-type">${safe(communityCategoryLabel(row.category))} · ${safe(communityPostTargetLabel(row))}</span><strong>${safe(row.title||"未命名帖子")}</strong><small>${safe(profileFormatDate(row.created_at))} · 浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</small></a>`).join(""):'<div class="profile-mini-empty">还没有发布帖子。你可以在个人内容页查看已有记录。</div>';
-    const reviewPreview=reviews.length?reviews.slice(0,2).map(row=>{const rating=Math.max(1,Math.min(5,Number(row.rating)||0));return `<a class="profile-mini-activity" href="#profile/content/reviews"><span class="profile-mini-activity-type">游戏测评 · ${safe(gameName(row.game_id))}</span><strong>${"★".repeat(rating)}${"☆".repeat(5-rating)} <small>${rating}/5</small></strong><small>${safe((row.comment||"未填写文字评价").slice(0,68))}${(row.comment||"").length>68?"…":""}</small></a>`}).join(""):'<div class="profile-mini-empty">还没有游戏测评。<a href="#games">去浏览游戏 →</a></div>';
-    const setText=(selector,value)=>{const node=dashboard.querySelector(selector);if(node)node.textContent=String(value);};
+    const postPreview=posts.length?posts.slice(0,2).map(row=>`<a class="profile-mini-activity" href="#community-post/${row.id}"><span class="profile-mini-activity-type">${safe(communityCategoryLabel(row.category))} · ${safe(communityPostTargetLabel(row))}</span><strong>${safe(row.title||"未命名帖子")}</strong><small>${safe(profileFormatDate(row.created_at))} · 浏览 ${Number(row.view_count)||0} · 点赞 ${Number(row.like_count)||0}</small></a>`).join(""):'<div class="profile-mini-empty">还没有发布帖子。发布内容后，会在这里显示最近动态。</div>';
+    const reviewPreview=reviews.length?reviews.slice(0,2).map(row=>{const rating=Math.max(1,Math.min(5,Number(row.rating)||0));return `<a class="profile-mini-activity" href="#profile/content/reviews"><span class="profile-mini-activity-type">游戏测评 · ${safe(gameName(row.game_id))}</span><strong>${"★".repeat(rating)}${"☆".repeat(5-rating)} <small>${rating}/5</small></strong><small>${safe((row.comment||"未填写文字评价").slice(0,68))}${(row.comment||"").length>68?"…":""}</small></a>`}).join(""):'<div class="profile-mini-empty">还没有游戏测评。<a href="#games">浏览游戏并发布测评 →</a></div>';
     setText("[data-profile-bio]",bio||"还没有填写个人简介，介绍一下自己，让其他玩家更了解你。");
     setText("[data-profile-post-count]",postTotal);setText("[data-profile-review-count]",reviewTotal);
     setText("[data-profile-follower-count]",followers);setText("[data-profile-following-count]",following);

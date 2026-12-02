@@ -1,11 +1,10 @@
-import { supabase, authReady, signUpWithEmail, signInWithEmail, sendPasswordReset, signOut, getSession, onAuthStateChange } from "./auth.js";
+import { supabase, authReady, ensureSupabaseReady, signUpWithEmail, signInWithEmail, sendPasswordReset, signOut, getSession, onAuthStateChange } from "./auth.js";
 
 const $ = (s, root=document) => root.querySelector(s);
 const app = $("#app");
 let data, currentGame = null;
 let contentDataSource = "json";
 let bootDataReady = false;
-let bootPageInteracted = false;
 let currentViewerIsBanned = false;
 const VIEWER_BAN_CACHE_TTL_MS = 20000;
 let viewerBanCache = {userId:null, checkedAt:0, value:false, promise:null};
@@ -265,12 +264,13 @@ function compareRedeemCodePublishOrder(a,b){
   return String(a?.code||"").localeCompare(String(b?.code||""),"zh-CN");
 }
 async function loadContentFromSupabase(fallback){
-  if(!supabase)return fallback;
+  const client=supabase||await ensureSupabaseReady();
+  if(!client){contentDataSource="json";return fallback;}
   const queries=[
-    ["games",()=>supabase.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,created_at,published_at").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true})],
-    ["announcements",()=>supabase.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,created_at").eq("is_published",true).order("sort_order",{ascending:true})],
-    ["redeemCodes",()=>supabase.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,is_published,content_data").eq("is_published",true).order("published_at",{ascending:true}).order("id",{ascending:true})],
-    ["settings",()=>supabase.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle()]
+    ["games",()=>client.from("qy_games").select("id,name,status,status_label,is_best,sort_order,is_published,content_data,created_at,published_at").eq("is_published",true).order("sort_order",{ascending:true}).order("id",{ascending:true})],
+    ["announcements",()=>client.from("qy_announcements").select("source_key,scope,game_id,category,title,date,publish_time,content,pinned,banner_images,sort_order,is_published,content_data,created_at").eq("is_published",true).order("sort_order",{ascending:true})],
+    ["redeemCodes",()=>client.from("qy_redeem_codes").select("id,game_id,code,reward,expires_at,source,sort_order,published_at,created_at,is_published,content_data").eq("is_published",true).order("published_at",{ascending:true}).order("id",{ascending:true})],
+    ["settings",()=>client.from("qy_site_settings").select("value").eq("setting_key","main").maybeSingle()]
   ];
   const settled=await Promise.allSettled(queries.map(([,run])=>run()));
   const results={};
@@ -946,7 +946,8 @@ async function adminReturnToGameDetail(gameId){
 }
 async function ensureActiveSession(){
   if(activeSession?.user?.id)return activeSession;
-  if(!supabase)return null;
+  const client=supabase||await ensureSupabaseReady();
+  if(!client)return null;
   if(!sessionResolutionPromise){
     sessionResolutionPromise=getSession().then(session=>{
       if(!activeSession?.user?.id&&session?.user?.id){
@@ -3149,10 +3150,12 @@ function invalidateShopCatalogCache(){
   shopCatalogCache={loadedAt:0,data:null,promise:null};
 }
 async function fetchShopCatalogData(){
+  const client=supabase||await ensureSupabaseReady();
+  if(!client)throw new Error("Supabase 暂时无法连接，请稍后重试。");
   const [categoryResult,productResult]=await Promise.all([
-    supabase.from("qy_shop_categories").select("id,name,slug,description,icon,sort_order").eq("is_active",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
+    client.from("qy_shop_categories").select("id,name,slug,description,icon,sort_order").eq("is_active",true).order("sort_order",{ascending:true}).order("id",{ascending:true}),
     // Only fetch fields used by the catalogue cards, filters and sorting; long descriptions and content_data belong to the detail view.
-    supabase.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,is_featured,sort_order,created_at").eq("is_published",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("created_at",{ascending:false})
+    client.from("qy_shop_products").select("id,category_id,sku,name,subtitle,short_description,product_type,image_url,price_points,is_price_pending,required_level,stock_quantity,is_featured,sort_order,created_at").eq("is_published",true).eq("is_archived",false).order("is_featured",{ascending:false}).order("sort_order",{ascending:true}).order("created_at",{ascending:false})
   ]);
   const failed=categoryResult.error||productResult.error;
   if(failed)throw failed;
@@ -3204,9 +3207,11 @@ function warmShopCatalogCache(){
   });
 }
 function scheduleShopCatalogWarmup(){
-  if(!supabase)return;
-  // Start beside local homepage loading instead of waiting until the home page has finished.
-  window.setTimeout(()=>warmShopCatalogCache(),0);
+  ensureSupabaseReady().then(client=>{
+    if(!client)return;
+    // Start as soon as the SDK is ready, in parallel with public content loading.
+    window.setTimeout(()=>warmShopCatalogCache(),0);
+  }).catch(error=>console.debug("商城预热等待 Supabase 时失败：",error?.message||error));
 }
 
 function bindShopImages(root){
@@ -3262,8 +3267,10 @@ async function shopPage(){
     <p class="shop-stage-note">所有兑换由 Supabase 安全事务结算。订单、积分流水及库存变化会在一次数据库事务中完成。</p>
   </section>`;
   $("#shopLoginButton")?.addEventListener("click",()=>activeSession?location.hash="profile":openAuth());
-  if(!supabase){
-    $("#shopProductGrid").innerHTML='<div class="shop-empty-state"><strong>商城暂时无法连接</strong><p>请稍后重试。</p></div>';
+  const client=supabase||await ensureSupabaseReady();
+  if(!client){
+    $("#shopProductGrid").innerHTML='<div class="shop-empty-state"><strong>商城暂时无法连接</strong><p>请稍后重试。</p><button type="button" class="shop-load-more" id="shopRetryConnection">重新连接</button></div>';
+    $("#shopRetryConnection")?.addEventListener("click",()=>shopPage());
     return;
   }
   const viewerPromise=shopViewerState();
@@ -3532,7 +3539,8 @@ async function shopCampaignsPage(){
     <div class="shop-campaign-list" id="shopCampaignList"><div class="shop-loading">正在读取活动…</div></div>
     <p class="shop-stage-note">成长进度来自青衣游戏已有签到、社区、测评及已完成订单记录。奖励由 Supabase 安全事务发放，每位玩家每个成长任务仅可领取一次。</p>
   </section>`;
-  if(!supabase){$("#shopCampaignList").innerHTML='<div class="shop-empty-state"><strong>活动暂时无法连接</strong><p>请稍后重试。</p></div>';return;}
+  const client=supabase||await ensureSupabaseReady();
+  if(!client){$("#shopCampaignList").innerHTML='<div class="shop-empty-state"><strong>活动暂时无法连接</strong><p>请稍后重试。</p></div>';return;}
   try{
     const viewerPromise=shopViewerState();
     const [{data:campaigns,error:campaignError},{data:links,error:linksError}]=await Promise.all([
@@ -4769,7 +4777,7 @@ async function notificationsPage(){
 }
 
 async function communityPostPage(postId){
-  if(!authReady()){app.innerHTML='<div class="panel empty">社区服务尚未配置。</div>';return}
+  if(!supabase&&!await ensureSupabaseReady()){app.innerHTML='<div class="panel empty">社区服务暂时无法连接，请稍后重试。</div>';return}
   app.innerHTML='<div class="profile-loading">正在加载帖子…</div>';
   try{
     const {data:p,error}=await supabase.from("community_posts")
@@ -5245,7 +5253,8 @@ authForm.addEventListener("submit",async e=>{
   const email=$("#authEmail").value.trim(),password=$("#authPassword").value;
   const submit=$("#authSubmit");submit.disabled=true;showAuthMessage("正在处理，请稍候…");
   try{
-    if(!authReady())throw new Error("账号系统尚未启用：请先配置 src/supabase-config.js 中的 Supabase URL 和 anon/public key。");
+    const client=supabase||await ensureSupabaseReady();
+    if(!client)throw new Error("账号服务暂时无法连接，请检查网络后重试。");
     if(authMode==="signup"){
       const displayName=$("#authDisplayName").value.trim();
       if(!displayName)throw new Error("请填写玩家昵称。");
@@ -5326,11 +5335,14 @@ function qyStartBuildVersionWatcher(){
 }
 qyStartBuildVersionWatcher();
 
-if(authReady()){
+ensureSupabaseReady().then(client=>{
+  if(!client)return;
   ensureActiveSession().then(session=>{
     const uid=session?.user?.id;
     if(uid)loadProfileDashboardCore(uid).catch(error=>console.debug("个人中心资料预热未完成：",error?.message||error));
-  }).catch(()=>{});
+    const page=location.hash.slice(1).split("/")[0]||"home";
+    if(["shop","profile","messages","support","appeals","notifications","achievements","community-post"].includes(page)&&!hasBlockingEditor())route();
+  }).catch(error=>console.debug("登录状态恢复失败：",error?.message||error));
   onAuthStateChange((_event,session)=>{
     const previousUserId=activeSession?.user?.id||null;
     activeSession=session;
@@ -5342,15 +5354,13 @@ if(authReady()){
     if(activeSession?.user?.id)loadProfileDashboardCore(activeSession.user.id).catch(()=>{});
     if(["shop","notifications"].includes(location.hash.slice(1).split("/")[0]))route();
   });
-}
+}).catch(error=>console.debug("Supabase 启动初始化尚未完成，后台同步会重试：",error?.message||error));
 updateAuthUI();
 bindQyContentReportDelegation();
 
 window.addEventListener("hashchange",route);
 window.addEventListener("hashchange",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});
 window.addEventListener("pageshow",()=>{if(activeSession?.user?.id)touchPlayerActivity(activeSession.user.id,{force:true});});
-document.addEventListener("click",()=>{if(bootDataReady)bootPageInteracted=true;},{capture:true});
-document.addEventListener("input",()=>{if(bootDataReady)bootPageInteracted=true;},{capture:true});
 async function fetchLocalContentFallback(){
   const paths=["./data/data.json","./data.json"];
   const failures=[];
@@ -5368,31 +5378,153 @@ async function fetchLocalContentFallback(){
   }
   throw new Error(`本地数据文件无法读取：${failures.join("；")||"未知错误"}`);
 }
+const CONTENT_SYNC_RETRY_DELAYS=[3500,8000,18000,40000,60000];
+let contentSyncRetryTimer=null;
+let contentSyncAttempt=0;
+let contentSyncInFlight=null;
+let pendingRemoteContentHydration=false;
+function isRemoteContentRoute(){
+  const page=(location.hash.slice(1).split("/")[0]||"home");
+  return ["home","games","game","game-content","game-announcement","announcements","new-game-announcement"].includes(page);
+}
+function hasBlockingEditor(){
+  if(document.querySelector(".qy-report-backdrop,.admin-modal-backdrop,[data-admin-editor-backdrop]"))return true;
+  if(authBackdrop&&!authBackdrop.hidden)return true;
+  // Protect real form edits, but do not let harmless search/filter inputs block
+  // the Supabase hydration indefinitely.
+  for(const form of app.querySelectorAll("form")){
+    for(const field of form.elements||[]){
+      if(field.disabled)continue;
+      if(field.type==="file"&&field.files?.length)return true;
+      if(field.type==="checkbox"||field.type==="radio"){
+        if(field.checked!==field.defaultChecked)return true;
+      }else if(field.tagName==="SELECT"){
+        const current=[...field.options].map(option=>option.selected);
+        const initial=[...field.options].map(option=>option.defaultSelected);
+        if(current.some((value,index)=>value!==initial[index]))return true;
+      }else if("defaultValue" in field&&field.value!==field.defaultValue)return true;
+    }
+  }
+  const active=document.activeElement;
+  return Boolean(active&&app.contains(active)&&active.closest("form")&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName));
+}
+function captureContentPageState(){
+  const page=(location.hash.slice(1).split("/")[0]||"home");
+  return {
+    page,scrollY:Math.max(0,window.scrollY||0),
+    homeFilter:page==="home"?$("#homeGameFilters [data-home-filter].is-active")?.dataset.homeFilter:null,
+    homeExpanded:page==="home"?Boolean($("#homeHallExpand")&&!$("#homeHallExpand").hidden&&$("#homeHallExpand").textContent.includes("收起")):false,
+    gameSearch:page==="games"?$("#gameSearch")?.value:null,
+    gameType:page==="games"?$("#gameType")?.value:null,
+    gameStatus:page==="games"?$("#gameStatus")?.value:null,
+    gameSort:page==="games"?$("#gameSort")?.value:null,
+    gameNewsFilter:page==="game"?$("#gameAnnouncementFilters [data-game-news-filter].is-active")?.dataset.gameNewsFilter:null
+  };
+}
+function restoreContentPageState(state){
+  if(!state)return;
+  if(state.page==="home"&&state.homeFilter){
+    const filter=$(`#homeGameFilters [data-home-filter="${CSS.escape(state.homeFilter)}"]`);
+    if(filter&&!filter.classList.contains("is-active"))filter.click();
+    if(state.homeExpanded){const expand=$("#homeHallExpand");if(expand&&!expand.textContent.includes("收起"))expand.click();}
+  }
+  if(state.page==="games"){
+    const search=$("#gameSearch"),type=$("#gameType"),status=$("#gameStatus"),sort=$("#gameSort");
+    if(search&&state.gameSearch!==null)search.value=state.gameSearch;
+    if(type&&state.gameType!==null)type.value=state.gameType;
+    if(status&&state.gameStatus!==null)status.value=state.gameStatus;
+    if(sort&&state.gameSort!==null)sort.value=state.gameSort;
+    search?.dispatchEvent(new Event("input",{bubbles:true}));
+    [type,status,sort].forEach(el=>el?.dispatchEvent(new Event("change",{bubbles:true})));
+  }
+  if(state.page==="game"&&state.gameNewsFilter){
+    const button=[...app.querySelectorAll("[data-game-news-filter]")].find(item=>item.dataset.gameNewsFilter===state.gameNewsFilter);
+    if(button&&!button.classList.contains("is-active"))button.click();
+  }
+  requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo({top:state.scrollY,behavior:"auto"})));
+}
+function applyRemoteContentHydration(){
+  if(!pendingRemoteContentHydration||!bootDataReady||!isRemoteContentRoute())return false;
+  if(document.visibilityState!=="visible"||hasBlockingEditor())return false;
+  pendingRemoteContentHydration=false;
+  const state=captureContentPageState();
+  pendingGameScrollRestore=state.scrollY;
+  route();
+  restoreContentPageState(state);
+  return true;
+}
+function publishRemoteContent(remoteData){
+  if(!remoteData||remoteData===data)return;
+  const [page,id]=location.hash.slice(1).split("/");
+  const currentGameId=decodeURIComponent(id||"");
+  if(["game","game-content","game-announcement"].includes(page)&&currentGameId&&!(remoteData.games||[]).some(game=>String(game.id)===currentGameId)){
+    data=remoteData;
+    location.hash="games";
+    return;
+  }
+  data=remoteData;
+  if(!isRemoteContentRoute())return;
+  pendingRemoteContentHydration=true;
+  if(!applyRemoteContentHydration()){
+    console.debug("Supabase 内容已同步到内存；当前页面有未完成操作，稍后安全更新界面。");
+  }
+}
+function scheduleContentSyncRetry(){
+  if(contentSyncRetryTimer)clearTimeout(contentSyncRetryTimer);
+  if(document.visibilityState!=="visible")return;
+  const delay=CONTENT_SYNC_RETRY_DELAYS[Math.min(contentSyncAttempt,CONTENT_SYNC_RETRY_DELAYS.length-1)];
+  contentSyncAttempt+=1;
+  contentSyncRetryTimer=window.setTimeout(()=>{contentSyncRetryTimer=null;syncRemoteContent();},delay);
+}
+async function syncRemoteContent(){
+  if(!bootDataReady||document.visibilityState!=="visible")return null;
+  if(contentSyncInFlight)return contentSyncInFlight;
+  contentSyncInFlight=(async()=>{
+    try{
+      const fallback=data||{};
+      const remoteData=await loadContentFromSupabase(fallback);
+      if(contentDataSource!=="json"){
+        publishRemoteContent(remoteData);
+        if(contentDataSource==="supabase"){
+          contentSyncAttempt=0;
+          if(contentSyncRetryTimer){clearTimeout(contentSyncRetryTimer);contentSyncRetryTimer=null;}
+        }else scheduleContentSyncRetry();
+      }else scheduleContentSyncRetry();
+      return remoteData;
+    }catch(error){
+      console.warn("Supabase 内容同步失败，将自动重试：",error?.message||error);
+      scheduleContentSyncRetry();
+      return null;
+    }
+  })().finally(()=>{contentSyncInFlight=null;});
+  return contentSyncInFlight;
+}
 async function bootQingYiContent(){
   try{
+    // Local JSON is a fast first-paint fallback. SDK loading has already started
+    // in parallel by auth.js and is awaited only by the background sync below.
     const localData=await fetchLocalContentFallback();
     data=localData;
     bootDataReady=true;
-    const firstHash=location.hash;
     route();
-
-    // 先用本地 JSON 完成首屏渲染；Supabase 内容在后台并行读取，避免首屏等待所有远端表。
-    const remoteData=await loadContentFromSupabase(localData);
-    if(remoteData!==localData){
-      data=remoteData;
-      // 如果玩家尚未操作当前页面，允许用最新在线内容静默替换首屏；
-      // 已切换路由或正在操作表单时只更新内存数据，不打断用户。
-      const active=document.activeElement;
-      const editing=active&&app.contains(active)&&/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
-      if(location.hash===firstHash&&!bootPageInteracted&&!editing){
-        pendingGameScrollRestore=window.scrollY||0;
-        route();
-      }
-    }
+    await syncRemoteContent();
   }catch(error){
     if(!bootDataReady)app.innerHTML=`<div class="panel empty">网站数据加载失败：${safe(error.message||"请稍后重试")}</div>`;
-    else console.warn("后台同步 Supabase 内容失败：",error?.message||error);
+    else {console.warn("后台同步 Supabase 内容失败：",error?.message||error);scheduleContentSyncRetry();}
   }
 }
+window.addEventListener("online",()=>{if(bootDataReady){contentSyncAttempt=0;syncRemoteContent();}});
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"){
+    applyRemoteContentHydration();
+    if(bootDataReady&&!contentSyncInFlight){if(contentSyncRetryTimer){clearTimeout(contentSyncRetryTimer);contentSyncRetryTimer=null;}syncRemoteContent();}
+  }
+});
+document.addEventListener("focusout",()=>window.setTimeout(applyRemoteContentHydration,0),true);
+window.addEventListener("hashchange",()=>{
+  // route() is registered immediately before this listener; the destination
+  // route therefore already renders from the latest in-memory Supabase data.
+  if(pendingRemoteContentHydration&&!hasBlockingEditor())pendingRemoteContentHydration=false;
+});
 scheduleShopCatalogWarmup();
 bootQingYiContent();

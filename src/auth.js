@@ -5,14 +5,15 @@ const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SUPABASE_URL)
   && SUPABASE_ANON_KEY.length > 30
   && !SUPABASE_ANON_KEY.includes("YOUR_");
 
-// Keep the application module graph alive when the optional auth CDN is unreachable.
-// The timeout is deliberately bounded: public pages can still boot from local JSON.
-const SUPABASE_SDK_URL = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+// Load the optional Supabase SDK in the background. Do not block the whole
+// application module graph on a third-party CDN; local JSON can paint first.
+const SUPABASE_SDK_CANDIDATES = [
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+  "https://esm.sh/@supabase/supabase-js@2?bundle"
+];
 const SDK_LOAD_TIMEOUT_MS = 4000;
-const SUPABASE_REQUEST_TIMEOUT_MS = 20000;
+const SUPABASE_REQUEST_TIMEOUT_MS = 12000;
 
-// Put a ceiling on every Supabase REST/Auth request so a stalled connection
-// cannot leave a page control spinning forever. Preserve any caller abort signal.
 async function fetchSupabaseWithTimeout(input, init = {}) {
   if (typeof AbortController !== "function") return fetch(input, init);
   const controller = new AbortController();
@@ -38,48 +39,87 @@ async function fetchSupabaseWithTimeout(input, init = {}) {
 
 export let supabase = null;
 export let authLoadError = null;
+let supabaseInitPromise = null;
+let sdkLoadAttempt = 0;
 
-if (configured) {
+function timeoutPromise(ms, label) {
   let timeoutId;
-  try {
-    const sdk = await Promise.race([
-      import(SUPABASE_SDK_URL),
-      new Promise((_, reject) => {
-        timeoutId = globalThis.setTimeout(
-          () => reject(new Error(`Supabase SDK 加载超过 ${SDK_LOAD_TIMEOUT_MS / 1000} 秒`)),
-          SDK_LOAD_TIMEOUT_MS
-        );
-      })
-    ]);
-    if (typeof sdk?.createClient !== "function") {
-      throw new Error("Supabase SDK 未提供 createClient 方法");
-    }
-    supabase = sdk.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-      global: { fetch: fetchSupabaseWithTimeout }
-    });
-  } catch (error) {
-    authLoadError = error;
-    console.warn("青衣游戏认证模块暂不可用；公开内容将继续使用本地数据：", error?.message || error);
-  } finally {
-    if (timeoutId) globalThis.clearTimeout(timeoutId);
-  }
+  const promise = new Promise((_, reject) => {
+    timeoutId = globalThis.setTimeout(() => reject(new Error(`${label}超过 ${ms / 1000} 秒`)), ms);
+  });
+  return { promise, clear: () => globalThis.clearTimeout(timeoutId) };
 }
+
+export function ensureSupabaseReady() {
+  if (supabase) return Promise.resolve(supabase);
+  if (!configured) {
+    authLoadError = new Error("Supabase URL 或 Publishable key 尚未正确配置。");
+    return Promise.resolve(null);
+  }
+  if (supabaseInitPromise) return supabaseInitPromise;
+
+  supabaseInitPromise = (async () => {
+    const failures = [];
+    const sdkAttempts = SUPABASE_SDK_CANDIDATES.map(async baseUrl => {
+      sdkLoadAttempt += 1;
+      const attemptUrl = `${baseUrl}${baseUrl.includes("?") ? "&" : "?"}qy_retry=${Date.now()}-${sdkLoadAttempt}`;
+      const timeout = timeoutPromise(SDK_LOAD_TIMEOUT_MS, "Supabase SDK 加载");
+      try {
+        const sdk = await Promise.race([import(attemptUrl), timeout.promise]);
+        if (typeof sdk?.createClient !== "function") throw new Error("Supabase SDK 未提供 createClient 方法");
+        return sdk;
+      } catch (error) {
+        failures.push(error?.message || String(error));
+        throw error;
+      } finally {
+        timeout.clear();
+      }
+    });
+    try {
+      // Race the two CDN mirrors so a slow or blocked primary source does not
+      // hold the content sync for two sequential timeout windows.
+      const sdk = await Promise.any(sdkAttempts);
+      supabase = sdk.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        global: { fetch: fetchSupabaseWithTimeout }
+      });
+      authLoadError = null;
+      console.info("青衣游戏 Supabase SDK 已连接。");
+      return supabase;
+    } catch {
+      authLoadError = new Error(`Supabase SDK 暂时无法加载：${failures.join("；")}`);
+      console.warn("青衣游戏将暂时使用本地内容，并在后台重试 Supabase。", authLoadError.message);
+      return null;
+    }
+  })().finally(() => {
+    supabaseInitPromise = null;
+  });
+
+  return supabaseInitPromise;
+}
+
+// Start downloading immediately, but do not use top-level await. The page can
+// render its local fallback while the SDK is being fetched.
+if (configured) ensureSupabaseReady().catch(error => {
+  authLoadError = error;
+  console.warn("Supabase SDK 后台初始化失败：", error?.message || error);
+});
 
 export function authReady() {
   return Boolean(supabase);
 }
 
-function requireSupabase() {
-  if (!supabase) {
+async function requireSupabase() {
+  const client = supabase || await ensureSupabaseReady();
+  if (!client) {
     const detail = authLoadError?.message ? `（${authLoadError.message}）` : "";
-    throw new Error(`账号服务暂时不可用，请检查网络后刷新页面${detail}。`);
+    throw new Error(`账号服务暂时不可用，请检查网络后重试${detail}。`);
   }
-  return supabase;
+  return client;
 }
 
 export async function signUpWithEmail(email, password, displayName) {
-  const client = requireSupabase();
+  const client = await requireSupabase();
   const { data, error } = await client.auth.signUp({
     email,
     password,
@@ -90,14 +130,14 @@ export async function signUpWithEmail(email, password, displayName) {
 }
 
 export async function signInWithEmail(email, password) {
-  const client = requireSupabase();
+  const client = await requireSupabase();
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error) throw error;
   return data;
 }
 
 export async function sendPasswordReset(email) {
-  const client = requireSupabase();
+  const client = await requireSupabase();
   const { error } = await client.auth.resetPasswordForEmail(email, {
     redirectTo: location.origin + location.pathname
   });
@@ -105,14 +145,16 @@ export async function sendPasswordReset(email) {
 }
 
 export async function signOut() {
-  if (!supabase) return;
-  const { error } = await supabase.auth.signOut();
+  const client = supabase || await ensureSupabaseReady();
+  if (!client) return;
+  const { error } = await client.auth.signOut();
   if (error) throw error;
 }
 
 export async function getSession() {
-  if (!supabase) return null;
-  const { data, error } = await supabase.auth.getSession();
+  const client = supabase || await ensureSupabaseReady();
+  if (!client) return null;
+  const { data, error } = await client.auth.getSession();
   if (error) throw error;
   return data.session;
 }
